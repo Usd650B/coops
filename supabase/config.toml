@@ -419,7 +419,7 @@ enabled = true
 client_id = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_CLIENT_ID)"
 secret = "env(SUPABASE_AUTH_EXTERNAL_GOOGLE_SECRET)"
 redirect_uri = ""
-skip_nonce_check = true
+skip_nonce_check = false
 
 # Custom email templates need custom SMTP (Resend) on the free plan. Once SMTP is set up,
 # uncomment so links go straight to /auth/confirm (works across devices):
