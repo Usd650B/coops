@@ -1,0 +1,110 @@
+import { z } from "zod";
+
+/**
+ * Environment validation. Public vars are inlined at build time by Next.js, so they must
+ * be referenced explicitly (process.env.NEXT_PUBLIC_X), never via dynamic access.
+ *
+ * Set SKIP_ENV_VALIDATION=1 for lint/typecheck in CI where secrets are absent.
+ */
+
+const skip = process.env.SKIP_ENV_VALIDATION === "1";
+
+const publicSchema = z.object({
+  NEXT_PUBLIC_SUPABASE_URL: z.string().url(),
+  NEXT_PUBLIC_SUPABASE_ANON_KEY: z.string().min(20),
+  NEXT_PUBLIC_SITE_URL: z.string().url(),
+  NEXT_PUBLIC_SENTRY_DSN: z.string().url().optional(),
+});
+
+const serverSchema = z
+  .object({
+    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
+
+    // Email
+    RESEND_API_KEY: z.string().optional(),
+    EMAIL_FROM: z.string().default("Coops <no-reply@coops.local>"),
+
+    // Jobs
+    INNGEST_EVENT_KEY: z.string().optional(),
+    INNGEST_SIGNING_KEY: z.string().optional(),
+
+    // Transcription
+    TRANSCRIPTION_PROVIDER: z.enum(["deepgram", "assemblyai", "whisper"]).default("deepgram"),
+    DEEPGRAM_API_KEY: z.string().optional(),
+    ASSEMBLYAI_API_KEY: z.string().optional(),
+    OPENAI_API_KEY: z.string().optional(),
+
+    // Grading
+    LLM_PROVIDER: z.enum(["anthropic"]).default("anthropic"),
+    ANTHROPIC_API_KEY: z.string().optional(),
+    ANTHROPIC_MODEL: z.string().default("claude-sonnet-5-5"),
+
+    // Payments
+    PAYMENT_PROVIDER: z.enum(["dpo", "flutterwave"]).default("dpo"),
+    DPO_COMPANY_TOKEN: z.string().optional(),
+    DPO_SERVICE_TYPE: z.string().optional(),
+    FLUTTERWAVE_SECRET_KEY: z.string().optional(),
+    FLUTTERWAVE_WEBHOOK_HASH: z.string().optional(),
+
+    // Observability
+    SENTRY_DSN: z.string().url().optional(),
+  })
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV !== "production") return;
+    const need = (key: keyof typeof env, when: boolean) => {
+      if (when && !env[key]) {
+        ctx.addIssue({ code: "custom", path: [key], message: `${key} is required in production` });
+      }
+    };
+    need("RESEND_API_KEY", true);
+    need("INNGEST_SIGNING_KEY", true);
+    need("ANTHROPIC_API_KEY", true);
+    need("DEEPGRAM_API_KEY", env.TRANSCRIPTION_PROVIDER === "deepgram");
+    need("ASSEMBLYAI_API_KEY", env.TRANSCRIPTION_PROVIDER === "assemblyai");
+    need("OPENAI_API_KEY", env.TRANSCRIPTION_PROVIDER === "whisper");
+  });
+
+function format(error: z.ZodError) {
+  return error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
+}
+
+function parsePublic() {
+  const raw = {
+    NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+    NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN || undefined,
+  };
+  if (skip) return raw as z.infer<typeof publicSchema>;
+  const parsed = publicSchema.safeParse(raw);
+  if (!parsed.success) {
+    throw new Error(`Invalid public environment variables:\n${format(parsed.error)}`);
+  }
+  return parsed.data;
+}
+
+export const publicEnv = parsePublic();
+
+let cachedServerEnv: z.infer<typeof serverSchema> | undefined;
+
+/** Server-only env. Call inside server code; throws in the browser. */
+export function serverEnv() {
+  if (typeof window !== "undefined") {
+    throw new Error("serverEnv() must not be called in the browser");
+  }
+  if (cachedServerEnv) return cachedServerEnv;
+  const cleaned = Object.fromEntries(
+    Object.entries(process.env).map(([k, v]) => [k, v === "" ? undefined : v]),
+  );
+  if (skip) {
+    cachedServerEnv = serverSchema.parse({ ...cleaned, SUPABASE_SERVICE_ROLE_KEY: cleaned.SUPABASE_SERVICE_ROLE_KEY ?? "x".repeat(20) });
+    return cachedServerEnv;
+  }
+  const parsed = serverSchema.safeParse(cleaned);
+  if (!parsed.success) {
+    throw new Error(`Invalid server environment variables:\n${format(parsed.error)}`);
+  }
+  cachedServerEnv = parsed.data;
+  return cachedServerEnv;
+}

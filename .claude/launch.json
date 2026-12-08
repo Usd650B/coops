@@ -1,0 +1,17 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "coops-dev",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["run", "dev", "--", "--port", "3100"],
+      "port": 3100,
+      "env": {
+        "NEXT_PUBLIC_SITE_URL": "http://localhost:3100",
+        "NEXT_PUBLIC_SUPABASE_URL": "http://127.0.0.1:54321",
+        "NEXT_PUBLIC_SUPABASE_ANON_KEY": "placeholder-anon-key-000000000",
+        "SUPABASE_SERVICE_ROLE_KEY": "placeholder-service-key-0000000"
+      }
+    }
+  ]
+}
