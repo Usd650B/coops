@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, Banknote, Building2, Globe2, HeartPulse, Landmark, Languages, Lock, MapPin, Plus, Radio, Shield, Smartphone, Users, Zap } from "lucide-react";
@@ -5,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand/logo";
 import { localePath, type MarketingDict } from "@/i18n/marketing";
 import type { Locale, Testimonial, UgcPhoto, UgcVideo } from "@/lib/marketing/data";
-import { DevPlaceholder, Eyebrow, Lead, Section, SectionTitle } from "./primitives";
+import { DevPlaceholder, Eyebrow, Lead, Section, SectionTitle, WRAP } from "./primitives";
 import { Reveal } from "./reveal";
 import { ProblemDots } from "./problem-dots";
 import { UgcVideoWall } from "./ugc-video-wall";
@@ -38,7 +39,7 @@ export function UgcSection({ videos, dict }: { videos: UgcVideo[]; dict: Marketi
 
 export function ProblemSection({ dict }: { dict: MarketingDict["problem"] }) {
   return (
-    <Section tone="dark" labelledBy="problem-title">
+    <Section id="problem" tone="dark" labelledBy="problem-title">
       <div className="grid items-center gap-12 lg:grid-cols-12">
         <div className="lg:col-span-5">
           <Eyebrow>{dict.eyebrow}</Eyebrow>
@@ -57,7 +58,7 @@ const EA_ICONS = [Languages, MapPin, Globe2, Smartphone, Banknote];
 
 export function EastAfricaSection({ dict }: { dict: MarketingDict["eastAfrica"] }) {
   return (
-    <Section tone="dark" labelledBy="ea-title">
+    <Section id="east-africa" tone="dark" labelledBy="ea-title">
       <Eyebrow>{dict.eyebrow}</Eyebrow>
       <SectionTitle id="ea-title">{dict.title}</SectionTitle>
       <ul className="mt-12 grid gap-px overflow-hidden rounded-2xl border bg-[var(--border)] sm:grid-cols-2 lg:grid-cols-5">
@@ -130,7 +131,7 @@ const INDUSTRY_ICONS = [Landmark, Radio, Shield, Zap, HeartPulse, Users, Buildin
 
 export function IndustriesSection({ dict }: { dict: MarketingDict["industries"] }) {
   return (
-    <Section labelledBy="industries-title">
+    <Section id="industries" labelledBy="industries-title">
       <Eyebrow>{dict.eyebrow}</Eyebrow>
       <SectionTitle id="industries-title">{dict.title}</SectionTitle>
       <Lead>{dict.sub}</Lead>
@@ -161,7 +162,7 @@ export function IndustriesSection({ dict }: { dict: MarketingDict["industries"] 
 
 export function SecuritySection({ dict, locale }: { dict: MarketingDict["security"]; locale: Locale }) {
   return (
-    <Section tone="dark" labelledBy="security-title">
+    <Section id="security" tone="dark" labelledBy="security-title">
       <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
         <div className="lg:col-span-5">
           <Eyebrow>{dict.eyebrow}</Eyebrow>
@@ -187,7 +188,7 @@ export function SecuritySection({ dict, locale }: { dict: MarketingDict["securit
 
 export function FaqSection({ dict }: { dict: MarketingDict["faq"] }) {
   return (
-    <Section labelledBy="faq-title">
+    <Section id="faq" labelledBy="faq-title">
       <div className="grid gap-12 lg:grid-cols-12">
         <div className="lg:col-span-4">
           <Eyebrow>{dict.eyebrow}</Eyebrow>
@@ -212,7 +213,7 @@ export function FaqSection({ dict }: { dict: MarketingDict["faq"] }) {
 
 export function FinalCta({ dict }: { dict: MarketingDict["finalCta"] }) {
   return (
-    <Section tone="dark" labelledBy="final-title" className="overflow-hidden">
+    <Section id="get-started" tone="dark" labelledBy="final-title" className="overflow-hidden">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-50"
@@ -259,7 +260,7 @@ export function SiteFooter({ dict, locale, alternatePath }: { dict: MarketingDic
   ];
   return (
     <footer className="dark bg-background text-foreground border-t">
-      <div className="mx-auto grid max-w-7xl gap-10 px-5 py-16 sm:px-8 md:grid-cols-[1.4fr_repeat(3,1fr)]">
+      <div className={cn(WRAP, "grid gap-10 py-16 md:grid-cols-[1.4fr_repeat(3,1fr)]")}>
         <div>
           <Logo />
           <p className="text-muted-foreground mt-4 max-w-[34ch] text-sm">{dict.tagline}</p>
@@ -300,7 +301,7 @@ export function SiteFooter({ dict, locale, alternatePath }: { dict: MarketingDic
           </div>
         ))}
       </div>
-      <div className="text-muted-foreground mx-auto max-w-7xl border-t px-5 py-6 text-xs sm:px-8">
+      <div className={cn(WRAP, "text-muted-foreground border-t py-6 text-xs")}>
         © {new Date().getFullYear()} Coops. {dict.rights}
       </div>
     </footer>

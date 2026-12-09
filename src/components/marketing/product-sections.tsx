@@ -6,7 +6,7 @@ import { ProductReel } from "./product-reel";
 
 export function ReelSection({ dict }: { dict: MarketingDict["reel"] }) {
   return (
-    <Section labelledBy="reel-title" tone="paper">
+    <Section id="see-it-work" labelledBy="reel-title" tone="paper">
       <Eyebrow>{dict.eyebrow}</Eyebrow>
       <SectionTitle id="reel-title">{dict.title}</SectionTitle>
       <Lead>{dict.sub}</Lead>
@@ -20,7 +20,7 @@ export function ReelSection({ dict }: { dict: MarketingDict["reel"] }) {
 export function StillsSection({ dict }: { dict: MarketingDict["stills"] }) {
   const blur = shotBlurDataUrl();
   return (
-    <Section labelledBy="stills-title" tone="paper">
+    <Section id="screens" labelledBy="stills-title" tone="paper">
       <Eyebrow>{dict.eyebrow}</Eyebrow>
       <SectionTitle id="stills-title">{dict.title}</SectionTitle>
       <ul className="mt-12 grid gap-6 md:grid-cols-2">

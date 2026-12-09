@@ -1,5 +1,8 @@
 import { cn } from "@/lib/utils";
 
+/** Shared content width for the landing page: wide, app-like, with roomy gutters. */
+export const WRAP = "mx-auto w-full max-w-[1440px] px-5 sm:px-8 xl:px-12";
+
 /**
  * Landing-page section. `tone="dark"` scopes the dark theme tokens to the section, so the
  * page alternates light/dark for rhythm and still flips correctly in full dark mode.
@@ -25,14 +28,14 @@ export function Section({
       id={id}
       aria-labelledby={labelledBy}
       className={cn(
-        "relative scroll-mt-20 py-20 sm:py-28",
+        "relative scroll-mt-14 py-20 sm:py-28",
         deferRender && "[contain-intrinsic-size:auto_900px] [content-visibility:auto]",
         tone === "dark" && "dark bg-background text-foreground",
         tone === "paper" && "bg-card",
         className,
       )}
     >
-      <div className="mx-auto w-full max-w-7xl px-5 sm:px-8">{children}</div>
+      <div className={WRAP}>{children}</div>
     </section>
   );
 }

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { marketingDict } from "@/i18n/marketing";
 import { getPricing, getTestimonials, getUgc, type Locale } from "@/lib/marketing/data";
 import { publicEnv } from "@/lib/env";
-import { SiteNav } from "./site-nav";
+import { WorkspaceShell } from "./workspace-shell";
 import { Hero } from "./hero";
 import { HowItWorks } from "./how-it-works";
 import { FeatureBento } from "./feature-bento";
@@ -76,7 +76,7 @@ export async function Landing({ locale }: { locale: Locale }) {
       <a href="#main" className="bg-foreground text-background sr-only z-[60] rounded px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
         {dict.common.skip}
       </a>
-      <SiteNav dict={dict} locale={locale} />
+      <WorkspaceShell dict={dict} locale={locale}>
       <main id="main">
         <Hero dict={dict} />
         <ReelSection dict={dict.reel} />
@@ -95,6 +95,7 @@ export async function Landing({ locale }: { locale: Locale }) {
         <FinalCta dict={dict.finalCta} />
       </main>
       <SiteFooter dict={dict.footer} locale={locale} alternatePath={{ en: "/", sw: "/sw" }} />
+      </WorkspaceShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
     </div>
   );

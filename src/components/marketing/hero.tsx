@@ -3,18 +3,19 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { MarketingDict } from "@/i18n/marketing";
 import { HeroMock } from "./hero-mock";
-import { Eyebrow } from "./primitives";
+import { Eyebrow, WRAP } from "./primitives";
+import { cn } from "@/lib/utils";
 
 export function Hero({ dict }: { dict: MarketingDict }) {
   const h = dict.hero;
   return (
-    <section aria-labelledby="hero-title" className="relative overflow-hidden">
+    <section id="overview" aria-labelledby="hero-title" className="relative scroll-mt-14 overflow-hidden">
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 -top-40 h-[640px] opacity-60 dark:opacity-40"
         style={{ background: "radial-gradient(50% 50% at 75% 35%, color-mix(in oklab, var(--accent-brand) 38%, transparent), transparent 70%)" }}
       />
-      <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 pt-10 pb-20 sm:px-8 sm:pt-16 lg:grid-cols-12 lg:gap-8 lg:pb-28">
+      <div className={cn(WRAP, "relative grid items-center gap-12 pt-10 pb-20 sm:pt-16 lg:grid-cols-12 lg:gap-10 lg:pb-28 2xl:gap-16")}>
         <div className="lg:col-span-6">
           <Eyebrow className="mb-6">{h.eyebrow}</Eyebrow>
           <h1 id="hero-title" className="font-serif text-[length:var(--text-display)] leading-[1.02] tracking-[-0.02em] text-balance">

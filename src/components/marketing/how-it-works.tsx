@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { MarketingDict } from "@/i18n/marketing";
 import { ScoreSnippet, TranscriptSnippet, UploadSnippet } from "./ui-snippets";
-import { Eyebrow, SectionTitle } from "./primitives";
+import { cn } from "@/lib/utils";
+import { Eyebrow, SectionTitle, WRAP } from "./primitives";
 
 const SCREENS = [UploadSnippet, TranscriptSnippet, ScoreSnippet];
 
@@ -36,8 +37,8 @@ export function HowItWorks({ dict }: { dict: MarketingDict["how"] }) {
       const el = ref.current;
       if (!el) return;
       const rect = el.getBoundingClientRect();
-      const span = rect.height - window.innerHeight;
-      const raw = span > 0 ? -rect.top / span : 0;
+      const span = rect.height - (window.innerHeight - 48);
+      const raw = span > 0 ? (48 - rect.top) / span : 0;
       const t = Math.min(1, Math.max(0, (raw - 0.05) / 0.9));
       if (track.current)
         track.current.style.transform = `translate3d(${-66.666 * t}%,0,0)`;
@@ -57,7 +58,7 @@ export function HowItWorks({ dict }: { dict: MarketingDict["how"] }) {
   }, [story]);
 
   const header = (
-    <div className="mx-auto max-w-7xl px-5 sm:px-8">
+    <div className={WRAP}>
       <Eyebrow>{dict.eyebrow}</Eyebrow>
       <SectionTitle id="how-title">{dict.title}</SectionTitle>
     </div>
@@ -91,13 +92,13 @@ export function HowItWorks({ dict }: { dict: MarketingDict["how"] }) {
     <section
       id="how"
       aria-labelledby="how-title"
-      className="relative scroll-mt-20"
+      className="relative scroll-mt-14"
     >
       {/* Mobile / reduced motion */}
       {!story && (
         <div className="py-20 sm:py-28">
           {header}
-          <ol className="mx-auto mt-12 grid max-w-7xl gap-6 px-5 sm:px-8">
+          <ol className={cn(WRAP, "mt-12 grid gap-6")}>
             {dict.steps.map((s, i) => (
               <li key={s.title}>{card(i)}</li>
             ))}
@@ -108,16 +109,16 @@ export function HowItWorks({ dict }: { dict: MarketingDict["how"] }) {
       {/* Desktop scroll story */}
       {story && (
         <div ref={ref} className="relative h-[300vh]">
-          <div className="sticky top-0 flex h-dvh flex-col justify-center gap-10 overflow-hidden py-16">
+          <div className="sticky top-12 flex h-[calc(100dvh-3rem)] flex-col justify-center gap-10 overflow-hidden py-12">
             {header}
             <ol ref={track} className="flex w-[300%] will-change-transform">
               {dict.steps.map((s, i) => (
                 <li key={s.title} className="w-1/3 px-8">
-                  <div className="mx-auto max-w-6xl">{card(i)}</div>
+                  <div className="mx-auto max-w-[1280px]">{card(i)}</div>
                 </li>
               ))}
             </ol>
-            <div className="mx-auto w-full max-w-6xl px-8">
+            <div className="mx-auto w-full max-w-[1280px] px-8">
               <div className="bg-muted h-1 overflow-hidden rounded-full">
                 <div
                   ref={bar}
