@@ -63,7 +63,7 @@ export default async function CallsPage({
   let query = supabase
     .from("calls")
     .select(
-      "id, original_filename, source, status, failure_reason, audit_reason, audio_expires_at, audio_deleted_at, occurred_at, created_at, duration_ms, languages, agent:agents(display_name)",
+      "id, original_filename, source, status, failure_reason, audit_reason, audio_expires_at, audio_deleted_at, occurred_at, created_at, duration_ms, languages, final_evaluation_id, reviewed_at, agent:agents(display_name)",
       {
         count: "exact",
       },
@@ -93,24 +93,30 @@ export default async function CallsPage({
     created_at: string;
     duration_ms: number | null;
     languages: string[];
+    final_evaluation_id: string | null;
+    reviewed_at: string | null;
     agent: { display_name: string } | null;
   }>;
-  const ids = rows.map((r) => r.id);
-  const { data: evals } = ids.length
+  const finalIds = rows.flatMap((r) =>
+    r.final_evaluation_id ? [r.final_evaluation_id] : [],
+  );
+  const { data: evals } = finalIds.length
     ? await supabase
         .from("evaluations")
-        .select("call_id, score_pct, passed, auto_failed, created_at")
-        .in("call_id", ids)
-        .order("created_at", { ascending: false })
+        .select("call_id, score_pct, passed, auto_failed, kind")
+        .in("id", finalIds)
     : { data: [] };
-  const scoreOf = new Map<string, { pct: number; passed: boolean; autoFailed: boolean }>();
+  const scoreOf = new Map<
+    string,
+    { pct: number; passed: boolean; autoFailed: boolean; reviewed: boolean }
+  >();
   for (const e of evals ?? [])
-    if (!scoreOf.has(e.call_id))
-      scoreOf.set(e.call_id, {
-        pct: Number(e.score_pct),
-        passed: e.passed,
-        autoFailed: e.auto_failed,
-      });
+    scoreOf.set(e.call_id, {
+      pct: Number(e.score_pct),
+      passed: e.passed,
+      autoFailed: e.auto_failed,
+      reviewed: e.kind === "human",
+    });
   const total = count ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const canUpload = can(role, "calls.upload");
@@ -306,6 +312,14 @@ export default async function CallsPage({
                                 {Math.round(sc.pct)}%
                                 {sc.autoFailed && (
                                   <span className="ml-1 text-xs">critical</span>
+                                )}
+                                {sc.reviewed && (
+                                  <span
+                                    className="text-muted-foreground ml-1 text-xs"
+                                    title="Checked by a reviewer"
+                                  >
+                                    reviewed
+                                  </span>
                                 )}
                               </span>
                             );

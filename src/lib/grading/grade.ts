@@ -1,4 +1,7 @@
 import "server-only";
+import { closeReviewItems, enqueueReview } from "@/lib/reviews/queue";
+import { inSample } from "@/lib/reviews/review";
+import type { ReviewReason } from "@/lib/supabase/database.types";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import {
@@ -88,7 +91,7 @@ export async function gradeCall(
   const supabase = db();
   const { data: call } = await supabase
     .from("calls")
-    .select("id, org_id, status, audited")
+    .select("id, org_id, status, audited, final_evaluation_id")
     .eq("id", callId)
     .maybeSingle();
   if (!call) return { state: "skipped", message: "Call not found." };
@@ -227,7 +230,20 @@ export async function gradeCall(
     );
   }
 
-  const state = result.needsReview ? "needs_review" : "scored";
+  // A human review stays the final score; a new AI score is kept alongside it.
+  const { data: final } = call.final_evaluation_id
+    ? await supabase
+        .from("evaluations")
+        .select("kind")
+        .eq("id", call.final_evaluation_id)
+        .maybeSingle()
+    : { data: null };
+  const humanFinal = final?.kind === "human";
+  const state = humanFinal
+    ? "scored"
+    : result.needsReview
+      ? "needs_review"
+      : "scored";
   await supabase
     .from("calls")
     .update({
@@ -235,8 +251,40 @@ export async function gradeCall(
       scorecard_version_id: version.id,
       graded_at: new Date().toISOString(),
       grading_error: null,
+      ...(humanFinal ? {} : { final_evaluation_id: evaluation.id }),
     })
     .eq("id", callId);
+
+  if (!humanFinal) {
+    // Items from an earlier AI score no longer apply; queue what this one needs.
+    await closeReviewItems(supabase, callId, {
+      status: "dismissed",
+      reasons: ["needs_review", "critical_miss", "random_sample"],
+    });
+    const reasons: ReviewReason[] = [];
+    if (result.autoFailed) reasons.push("critical_miss");
+    if (result.needsReview) reasons.push("needs_review");
+    if (!reasons.length) {
+      const { data: org } = await supabase
+        .from("organizations")
+        .select("review_sample_pct")
+        .eq("id", call.org_id)
+        .maybeSingle();
+      if (inSample(org?.review_sample_pct ?? 0, Math.random()))
+        reasons.push("random_sample");
+    }
+    for (const reason of reasons)
+      await enqueueReview(supabase, {
+        orgId: call.org_id,
+        callId,
+        reason,
+      }).catch((err) =>
+        logger.warn("call.review_enqueue_failed", {
+          call_id: callId,
+          err: String(err),
+        }),
+      );
+  }
   await logRun(call.org_id, callId, "succeeded");
   logger.info("call.graded", {
     call_id: callId,

@@ -251,7 +251,7 @@ tests/unit  tests/e2e
       test data removed; 116 unit tests (API calls mocked)
 - [ ] **Needs ANTHROPIC_API_KEY + real transcripts** to judge grading quality on Swahili/English calls and
       to tune effort (medium) and the 0.6 review threshold
-- [ ] Human review / overrides and the Review queue → Phase 5
+- [x] Human review / overrides and the Review queue → done in Phase 5
 ### Agent bulk import ✅ (phone-system import not yet tried on a real Connect/Genesys)
 - [x] Migration `…0900_agent_import` — applied to `coop`: `agents.platform_user_id` (unique per org) and
       `agents.source` (manual / spreadsheet / amazon_connect / genesys_cloud)
@@ -265,7 +265,36 @@ tests/unit  tests/e2e
 - [x] Tested in browser against `coop` (xlsx with Swahili headers, CSV re-import, no-connection notice);
       133 unit tests (Connect and Genesys listings mocked); test agents removed
 - [ ] Existing Connect connections need `connect:SearchUsers` added to their IAM policy before importing
-### Phase 5 — Review experience
+### Phase 5 — Review experience ✅ (agent disputes not yet clicked through with a real agent login)
+- [x] Migrations `…1000_review_experience` and `…1100_review_experience_tuning` — applied to `coop`:
+      `calls.final_evaluation_id` (the score that counts: latest human review, else latest AI score) +
+      `reviewed_at/by`; `evaluations.based_on_id`, `acknowledged_at/by`, `calibration_session_id`;
+      `criterion_scores.ai_verdict` (kept on human/calibration scores for agreement stats);
+      `review_queue_items` (one open item per call per reason), `disputes` (one open per criterion),
+      `calibration_sessions/_calls/_participants`; `organizations.review_sample_pct` (default 5%).
+      Calibration scores are readable only by their own reviewer in RLS; all writes via the service role
+- [x] Grading queues calls automatically: critical miss, AI unsure (needs review), or a random spot-check
+      of the remaining scored calls; re-grading never replaces a human review as the final score
+- [x] Review queue page (`/review`): disputes first, then critical misses, unsure, sent-by-hand,
+      spot-checks; tabs All / Assigned to me / Disputes; assign to a reviewer; spot-check share setting;
+      stats (waiting, reviewed in 7 days, reviewer–AI agreement over 30 days); "Start reviewing" walks the
+      queue call by call
+- [x] Review form on the call page (`?review=1`): starts from the AI's verdicts, change verdict / partial
+      points / comment per criterion, live score with the scorecard's rules, overall feedback; saving makes
+      it the final score, keeps the AI score, closes queue items, raises or resolves critical alerts, and
+      requires a decision (uphold / reject + reply) on every open dispute
+- [x] Agents: on their own calls, dispute a criterion with a reason (adds it to the queue), withdraw it,
+      see the reviewer's reply, and mark the score "I've read this" (acknowledgement shown to reviewers)
+- [x] Calibration (`/calibration`): QA leads pick up to 20 scored calls and 2–20 reviewers; reviewers score
+      blind (no AI or peer scores shown); closing the session shows reviewer agreement, AI-vs-consensus
+      agreement, per-reviewer strictness, criteria read most differently, and a per-call verdict grid.
+      Calibration scores never change a call's score
+- [x] Tested in browser against `coop`: queue, review with override of a critical miss (80% pass, alert
+      resolved, queue closed, AI verdicts kept), call page provenance, blind calibration scoring and
+      results; then test data removed. 147 unit tests (review rules, override scoring, calibration maths)
+- [ ] Dispute / acknowledgement flow needs a test with a real agent login (only an owner exists in the
+      test org); a calibration session with 2+ reviewers needs a second reviewer account
+- [ ] No notifications yet: agents only see a reviewed score or a dispute decision when they open the call
 ### Phase 6 — Coaching & analytics
 ### Phase 7 — Billing
 ### Phase 8 — Hardening

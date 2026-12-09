@@ -8,7 +8,7 @@ import {
   Loader2,
   ShieldCheck,
 } from "lucide-react";
-import { requireOrg } from "@/lib/auth/session";
+import { requireOrg, requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/orgs/roles";
 import { formatBytes, formatDuration } from "@/lib/calls/files";
@@ -31,8 +31,15 @@ import {
   SwapSpeakersButton,
 } from "../call-buttons";
 import { TranscriptPlayer } from "./transcript-player";
-import { ScorePanel, type ScoreSection } from "./score-panel";
+import { ScorePanel, type DisputeView, type ScoreSection } from "./score-panel";
+import { ReviewForm } from "./review-form";
+import { ReviewButtons } from "./review-buttons";
 import { definitionSchema } from "@/lib/scorecards/definition";
+import { orgPeople } from "@/lib/reviews/people";
+import {
+  REVIEW_REASON_LABEL,
+  REVIEW_REASON_PRIORITY,
+} from "@/lib/reviews/review";
 import type { Segment } from "@/lib/providers/transcription/types";
 import type { CallStatus } from "@/lib/supabase/database.types";
 
@@ -46,17 +53,21 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
 
 export default async function CallPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgSlug: string; callId: string }>;
+  searchParams: Promise<{ review?: string }>;
 }) {
   const { orgSlug, callId } = await params;
+  const { review } = await searchParams;
   const { organization: org, role } = await requireOrg(orgSlug);
+  const user = await requireUser();
   if (!/^[0-9a-f-]{36}$/i.test(callId)) notFound();
 
   const supabase = await createClient();
   const { data: call } = await supabase
     .from("calls")
-    .select("*, agent:agents(id, display_name)")
+    .select("*, agent:agents(id, display_name, user_id)")
     .eq("id", callId)
     .eq("org_id", org.id)
     .maybeSingle();
@@ -78,13 +89,21 @@ export default async function CallPage({
       : Promise.resolve({ data: null }),
   ]);
 
-  const { data: evaluation } = await supabase
-    .from("evaluations")
-    .select("*")
-    .eq("call_id", call.id)
-    .order("created_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+  // The score that counts; older calls without one fall back to the latest score.
+  const { data: evaluation } = call.final_evaluation_id
+    ? await supabase
+        .from("evaluations")
+        .select("*")
+        .eq("id", call.final_evaluation_id)
+        .maybeSingle()
+    : await supabase
+        .from("evaluations")
+        .select("*")
+        .eq("call_id", call.id)
+        .neq("kind", "calibration")
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
   const [{ data: scores }, { data: version }] = evaluation
     ? await Promise.all([
         supabase
@@ -106,6 +125,76 @@ export default async function CallPage({
         .maybeSingle()
     : { data: null };
   const def = definitionSchema.safeParse(version?.definition);
+
+  const canGrade = can(role, "reviews.score");
+  const agentRow = call.agent as unknown as {
+    id: string;
+    display_name: string;
+    user_id: string | null;
+  } | null;
+  const isOwnCall = role === "agent" && agentRow?.user_id === user.id;
+  const [{ data: disputeRows }, { data: queueRows }, people, { data: aiEval }] =
+    await Promise.all([
+      evaluation
+        ? supabase
+            .from("disputes")
+            .select("*")
+            .eq("call_id", call.id)
+            .order("created_at")
+        : Promise.resolve({ data: [] }),
+      canGrade
+        ? supabase
+            .from("review_queue_items")
+            .select("reason")
+            .eq("call_id", call.id)
+            .eq("status", "open")
+        : Promise.resolve({ data: [] }),
+      evaluation ? orgPeople(org.id) : Promise.resolve([]),
+      evaluation?.kind === "human"
+        ? supabase
+            .from("evaluations")
+            .select("score_pct")
+            .eq("call_id", call.id)
+            .eq("kind", "ai")
+            .order("created_at", { ascending: false })
+            .limit(1)
+            .maybeSingle()
+        : Promise.resolve({ data: null }),
+    ]);
+  const nameOf = new Map(people.map((p) => [p.id, p.name]));
+  const disputesByKey = new Map<string, DisputeView[]>();
+  for (const d of disputeRows ?? []) {
+    const view: DisputeView = {
+      id: d.id,
+      comment: d.comment,
+      status: d.status,
+      resolution: d.resolution,
+      by: (d.raised_by && nameOf.get(d.raised_by)) || "The agent",
+      mine: d.raised_by === user.id,
+      current: d.evaluation_id === evaluation?.id,
+    };
+    // Settled disputes on an earlier score stay visible; open ones there were settled
+    // by the review that replaced it.
+    if (!view.current && d.status === "open") continue;
+    disputesByKey.set(d.criterion_key, [
+      ...(disputesByKey.get(d.criterion_key) ?? []),
+      view,
+    ]);
+  }
+  const openDisputes = (disputeRows ?? [])
+    .filter((d) => d.status === "open" && d.evaluation_id === evaluation?.id)
+    .map((d) => ({
+      id: d.id,
+      criterionKey: d.criterion_key,
+      comment: d.comment,
+      by: (d.raised_by && nameOf.get(d.raised_by)) || "The agent",
+    }));
+  const queueReasons = [...new Set((queueRows ?? []).map((q) => q.reason))].sort(
+    (a, b) => REVIEW_REASON_PRIORITY[a] - REVIEW_REASON_PRIORITY[b],
+  );
+  const reviewing =
+    review === "1" && canGrade && !!evaluation && def.success && !!version;
+
   const scoreByKey = new Map((scores ?? []).map((r) => [r.criterion_key, r]));
   const scoreSections: ScoreSection[] = def.success
     ? def.data.sections.map((sec) => ({
@@ -125,14 +214,14 @@ export default async function CallPage({
                   evidence: r.evidence,
                   startMs: r.start_ms,
                   needsReview: r.needs_review,
+                  aiVerdict: r.ai_verdict,
+                  disputes: disputesByKey.get(c.key),
                 },
               ]
             : [];
         }),
       }))
     : [];
-  const canGrade = can(role, "reviews.score");
-
   const status = call.status as CallStatus;
   const awaitingGrade =
     status === "transcribed" &&
@@ -145,10 +234,7 @@ export default async function CallPage({
   const agentShare = talkTotal
     ? Math.round((talk.agent / talkTotal) * 100)
     : null;
-  const agent = call.agent as unknown as {
-    id: string;
-    display_name: string;
-  } | null;
+  const agent = agentRow;
   const listHref = `/app/${org.slug}/calls`;
 
   return (
@@ -199,9 +285,33 @@ export default async function CallPage({
               )}
             </div>
           ) : null}
-          {evaluation && status !== "grading" && (
+          {reviewing && evaluation && def.success && version ? (
+            <ReviewForm
+              orgSlug={org.slug}
+              callId={call.id}
+              target={{ kind: "review", baseEvaluationId: evaluation.id }}
+              baseLabel={evaluation.kind === "ai" ? "the AI" : "the last reviewer"}
+              definition={def.data}
+              passThreshold={Number(version.pass_threshold)}
+              base={(scores ?? []).map((s) => ({
+                key: s.criterion_key,
+                verdict: s.verdict,
+                score: Number(s.score),
+                reasoning: s.reasoning,
+                evidence: s.evidence,
+                start_ms: s.start_ms,
+                end_ms: s.end_ms,
+              }))}
+              summary={evaluation.kind === "human" ? evaluation.summary : null}
+              disputes={openDisputes}
+            />
+          ) : evaluation && status !== "grading" && (
             <>
               <ScorePanel
+                callId={call.id}
+                reviewed={evaluation.kind === "human"}
+                acknowledgedAt={evaluation.acknowledged_at}
+                agent={isOwnCall ? { canDispute: true } : undefined}
                 pct={Number(evaluation.score_pct)}
                 total={Number(evaluation.total_score)}
                 max={Number(evaluation.max_score)}
@@ -212,17 +322,28 @@ export default async function CallPage({
                 summary={evaluation.summary}
                 sections={scoreSections}
                 provenance={[
-                  evaluation.kind === "ai" ? "Graded by AI" : "Graded by a reviewer",
+                  evaluation.kind === "ai"
+                    ? "Graded by AI"
+                    : `Reviewed by ${(evaluation.evaluator_id && nameOf.get(evaluation.evaluator_id)) || "a reviewer"}`,
+                  aiEval ? `AI scored ${Number(aiEval.score_pct)}%` : null,
                   scorecard ? `${scorecard.name} v${version?.version}` : null,
-                  evaluation.model,
+                  evaluation.kind === "ai" ? evaluation.model : null,
                   dateFmt.format(new Date(evaluation.created_at)),
                 ]
                   .filter(Boolean)
                   .join(" · ")}
               />
               {canGrade && status !== "transcribed" && (
-                <div>
-                  <GradeCallButton callId={call.id} again />
+                <div className="flex flex-wrap items-center gap-2">
+                  <ReviewButtons
+                    orgSlug={org.slug}
+                    callId={call.id}
+                    queued={queueReasons.map((r) => REVIEW_REASON_LABEL[r])}
+                    dismissable={queueReasons.some((r) => r !== "dispute")}
+                  />
+                  {evaluation.kind === "ai" && (
+                    <GradeCallButton callId={call.id} again />
+                  )}
                 </div>
               )}
             </>

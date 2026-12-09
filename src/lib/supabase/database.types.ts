@@ -49,6 +49,8 @@ export type OrganizationRow = {
   allowed_google_domain: string | null;
   default_locale: "en" | "sw";
   onboarding_step: "invite" | "scorecard" | "calls" | "done";
+  /** Share of scored calls sent to the review queue for a human spot-check. */
+  review_sample_pct: number;
   created_by: string | null;
 } & Timestamps;
 
@@ -249,6 +251,10 @@ export type CallRow = {
   scorecard_version_id: string | null;
   grading_error: string | null;
   graded_at: string | null;
+  /** The score that counts: the latest human review, else the latest AI score. */
+  final_evaluation_id: string | null;
+  reviewed_at: string | null;
+  reviewed_by: string | null;
 } & Timestamps;
 
 export type CallSource = "upload" | "api" | "amazon_connect" | "genesys_cloud";
@@ -389,6 +395,11 @@ export type EvaluationRow = {
   summary: string | null;
   input_tokens: number | null;
   output_tokens: number | null;
+  /** For a human review: the evaluation it revised. */
+  based_on_id: string | null;
+  acknowledged_at: string | null;
+  acknowledged_by: string | null;
+  calibration_session_id: string | null;
   created_at: string;
 };
 
@@ -406,6 +417,8 @@ export type CriterionScoreRow = {
   end_ms: number | null;
   confidence: number | null;
   needs_review: boolean;
+  /** On human/calibration scores: what the AI said, for agreement statistics. */
+  ai_verdict: CriterionVerdict | null;
 };
 
 export type AlertRow = {
@@ -421,6 +434,70 @@ export type AlertRow = {
   resolved_by: string | null;
   resolved_at: string | null;
   created_at: string;
+};
+
+export type ReviewReason =
+  | "dispute"
+  | "critical_miss"
+  | "needs_review"
+  | "manual"
+  | "random_sample";
+export type ReviewItemStatus = "open" | "done" | "dismissed";
+
+export type ReviewQueueItemRow = {
+  id: string;
+  org_id: string;
+  call_id: string;
+  reason: ReviewReason;
+  status: ReviewItemStatus;
+  note: string | null;
+  assigned_to: string | null;
+  created_by: string | null;
+  created_at: string;
+  completed_at: string | null;
+  completed_by: string | null;
+};
+
+export type DisputeStatus = "open" | "upheld" | "rejected" | "withdrawn";
+
+export type DisputeRow = {
+  id: string;
+  org_id: string;
+  call_id: string;
+  evaluation_id: string;
+  criterion_key: string;
+  raised_by: string | null;
+  comment: string;
+  status: DisputeStatus;
+  resolution: string | null;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
+};
+
+export type CalibrationSessionRow = {
+  id: string;
+  org_id: string;
+  name: string;
+  notes: string | null;
+  status: "open" | "closed";
+  due_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  closed_at: string | null;
+};
+
+export type CalibrationCallRow = {
+  session_id: string;
+  call_id: string;
+  org_id: string;
+  position: number;
+};
+
+export type CalibrationParticipantRow = {
+  session_id: string;
+  user_id: string;
+  org_id: string;
 };
 
 type Table<Row, Insert, Update = Partial<Insert>> = {
@@ -580,6 +657,33 @@ export type Database = {
         Pick<AlertRow, "org_id" | "call_id" | "criterion_key" | "title"> &
           Partial<AlertRow>
       >;
+      review_queue_items: Table<
+        ReviewQueueItemRow,
+        Pick<ReviewQueueItemRow, "org_id" | "call_id" | "reason"> &
+          Partial<ReviewQueueItemRow>
+      >;
+      disputes: Table<
+        DisputeRow,
+        Pick<
+          DisputeRow,
+          "org_id" | "call_id" | "evaluation_id" | "criterion_key" | "comment"
+        > &
+          Partial<DisputeRow>
+      >;
+      calibration_sessions: Table<
+        CalibrationSessionRow,
+        Pick<CalibrationSessionRow, "org_id" | "name"> &
+          Partial<CalibrationSessionRow>
+      >;
+      calibration_calls: Table<
+        CalibrationCallRow,
+        Pick<CalibrationCallRow, "session_id" | "call_id" | "org_id"> &
+          Partial<CalibrationCallRow>
+      >;
+      calibration_participants: Table<
+        CalibrationParticipantRow,
+        CalibrationParticipantRow
+      >;
       auth_rate_limits: Table<
         { key: string; window_start: string; hits: number },
         { key: string; window_start: string; hits?: number }
@@ -631,6 +735,9 @@ export type Database = {
       evaluation_kind: EvaluationKind;
       criterion_verdict: CriterionVerdict;
       alert_status: AlertStatus;
+      review_reason: ReviewReason;
+      review_item_status: ReviewItemStatus;
+      dispute_status: DisputeStatus;
       ugc_kind: "video" | "photo";
       video_source: "mux" | "cloudflare" | "storage";
     };
