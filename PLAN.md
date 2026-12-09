@@ -159,6 +159,11 @@ tests/unit  tests/e2e
 - [x] Super-admin `/admin` (404 for non-admins; RLS enforces too): UGC upload direct to storage with
       consent gate + blur placeholder, testimonials, pricing editor with live preview (saving clears draft),
       demo-request inbox; all changes audited and revalidate `/` + `/sw`
+- [x] Product reel ("See it in action"): five silent 9:16 code-drawn loops (transcribe, score, alert, coach,
+      report), pausable, reduced-motion safe; product stills (call review, dashboard, scorecard editor,
+      coaching) rendered to static PNGs by next/og at build, shown via next/image with blur placeholders.
+      Both labelled as sample data — the customer UGC/photo/testimonial sections stay empty until real,
+      consented content is published in /admin
 - [x] Checked in browser at 1280px and 380px (en + sw); demo form end-to-end against `coop`
 - [x] Lighthouse mobile (local prod build): Accessibility 100, Best practices 100, SEO 100, CLS 0
 - [ ] **Performance 57–84 locally (LCP ≈3.3–3.8 s simulated, TBT 0.3–2.5 s)** vs target ≥95 / LCP <2.5 s.

@@ -7,6 +7,7 @@ import { Hero } from "./hero";
 import { HowItWorks } from "./how-it-works";
 import { FeatureBento } from "./feature-bento";
 import { Pricing } from "./pricing";
+import { ReelSection, StillsSection } from "./product-sections";
 import {
   EastAfricaSection,
   FaqSection,
@@ -78,11 +79,13 @@ export async function Landing({ locale }: { locale: Locale }) {
       <SiteNav dict={dict} locale={locale} />
       <main id="main">
         <Hero dict={dict} />
+        <ReelSection dict={dict.reel} />
         <UgcSection videos={ugc.videos} dict={dict.ugc} />
         <ProblemSection dict={dict.problem} />
         <HowItWorks dict={dict.how} />
         <FeatureBento dict={dict.features} />
         <EastAfricaSection dict={dict.eastAfrica} />
+        <StillsSection dict={dict.stills} />
         <PhotoSection photos={ugc.photos} dict={dict.photos} />
         <TestimonialsSection items={testimonials} dict={dict.testimonials} />
         <IndustriesSection dict={dict.industries} />

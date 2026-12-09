@@ -56,6 +56,32 @@ const en = {
     devPlaceholder:
       "Dev-only placeholder: publish real videos (with consent) in /admin/marketing and they'll appear here. This section is hidden in production until then.",
   },
+  reel: {
+    eyebrow: "See it in action",
+    title: "Five things Coops does on every call",
+    sub: "Short, silent loops of the product at work.",
+    note: "Product footage with sample data — not customer recordings.",
+    pause: "Pause animations",
+    play: "Play animations",
+    clips: [
+      { title: "Transcribe", caption: "Swahili, English and the switch between them, split by speaker." },
+      { title: "Score", caption: "Every criterion on your own scorecard, with the evidence attached." },
+      { title: "Alert", caption: "Compliance misses flagged to the second, including auto-zero rules." },
+      { title: "Coach", caption: "A coaching card built from the exact moment, ready for the huddle." },
+      { title: "Report", caption: "Team trends and exports in PDF and Excel for leadership." },
+    ],
+  },
+  stills: {
+    eyebrow: "Inside the product",
+    title: "Built for the people who run QA every day",
+    note: "Illustrative product views with sample data.",
+    items: [
+      { key: "review", alt: "Call review screen: bilingual transcript on the left, scorecard with pass, fail and review marks on the right", caption: "Call review" },
+      { key: "dashboard", alt: "Team dashboard with average score, auto-zero count and a weekly score chart", caption: "Team dashboard" },
+      { key: "scorecard", alt: "Scorecard editor showing sections, weights and an auto-zero rule", caption: "Scorecard editor" },
+      { key: "coaching", alt: "Coaching view for one agent with a flagged moment and a practice goal", caption: "Coaching" },
+    ],
+  },
   problem: {
     eyebrow: "The problem",
     title: "Manual QA hears a sliver of what customers actually experience.",
@@ -248,6 +274,32 @@ const sw: MarketingDict = {
     pause: "Simamisha",
     devPlaceholder:
       "Kishika-nafasi cha maendeleo tu: chapisha video halisi (zenye ridhaa) kwenye /admin/marketing. Sehemu hii imefichwa kwa umma hadi wakati huo.",
+  },
+  reel: {
+    eyebrow: "Ione ikifanya kazi",
+    title: "Mambo matano Coops inayofanya kwa kila simu",
+    sub: "Vipande vifupi visivyo na sauti vya bidhaa ikifanya kazi.",
+    note: "Picha za bidhaa zenye data ya mfano — si rekodi za wateja.",
+    pause: "Simamisha michoro",
+    play: "Cheza michoro",
+    clips: [
+      { title: "Nukuu", caption: "Kiswahili, Kiingereza na mchanganyiko wake, vikigawanywa kwa kila mzungumzaji." },
+      { title: "Pima", caption: "Kila kigezo cha fomu yako ya tathmini, pamoja na ushahidi." },
+      { title: "Tahadhari", caption: "Makosa ya utiifu yanaonyeshwa hadi sekunde, pamoja na sheria za alama sifuri." },
+      { title: "Fundisha", caption: "Kadi ya mafunzo kutoka wakati halisi, tayari kwa kikao cha timu." },
+      { title: "Ripoti", caption: "Mwenendo wa timu na ripoti za PDF na Excel kwa uongozi." },
+    ],
+  },
+  stills: {
+    eyebrow: "Ndani ya bidhaa",
+    title: "Imejengwa kwa wanaoendesha QA kila siku",
+    note: "Mionekano ya bidhaa yenye data ya mfano.",
+    items: [
+      { key: "review", alt: "Skrini ya kupitia simu: manukuu ya lugha mbili kushoto, fomu ya tathmini yenye alama kulia", caption: "Kupitia simu" },
+      { key: "dashboard", alt: "Dashibodi ya timu yenye wastani wa alama, idadi ya alama sifuri na chati ya wiki", caption: "Dashibodi ya timu" },
+      { key: "scorecard", alt: "Kihariri cha fomu ya tathmini kinachoonyesha sehemu, uzito na sheria ya alama sifuri", caption: "Kihariri cha fomu" },
+      { key: "coaching", alt: "Mwonekano wa mafunzo kwa wakala mmoja wenye wakati uliowekwa alama na lengo la mazoezi", caption: "Mafunzo" },
+    ],
   },
   problem: {
     eyebrow: "Changamoto",
