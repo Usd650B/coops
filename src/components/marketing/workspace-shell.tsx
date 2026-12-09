@@ -260,7 +260,7 @@ export function WorkspaceShell({
   );
 
   return (
-    <div className="min-h-dvh">
+    <div className="mkt bg-background text-foreground min-h-dvh">
       {/* Desktop sidebar */}
       <aside
         className={cn(

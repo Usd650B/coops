@@ -29,6 +29,8 @@
   --foreground: #0b0f1a;
   --card: #ffffff;
   --card-foreground: #0b0f1a;
+  /* Alternate band behind cards; equals --card in the app, pale cool grey on marketing pages */
+  --surface: #ffffff;
   --popover: #ffffff;
   --popover-foreground: #0b0f1a;
   --primary: #d8f679;
@@ -68,6 +70,7 @@
   --foreground: #f0eee8;
   --card: #121829;
   --card-foreground: #f0eee8;
+  --surface: #121829;
   --popover: #121829;
   --popover-foreground: #f0eee8;
   --primary: #d8f679;
@@ -103,6 +106,25 @@
   --sidebar-accent: #1a2135;
 }
 
+/* ------------------------------------------------------------------------
+   Marketing pages (light mode): crisp white with cool, neutral greys.
+   Dark sections set their own tokens with .dark, which wins on the element.
+   ------------------------------------------------------------------------ */
+html:not(.dark) .mkt {
+  --background: #ffffff;
+  --card: #ffffff;
+  --surface: #f5f7fa;
+  --secondary: #f1f3f7;
+  --muted: #f1f3f7;
+  --muted-foreground: #556070;
+  --border: #e5e8ee;
+  --input: #d7dce5;
+  --logo-ring-b: #ffffff;
+  --sidebar: #f8f9fb;
+  --sidebar-border: #e5e8ee;
+  --sidebar-accent: #eceff4;
+}
+
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
@@ -119,6 +141,7 @@
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-card: var(--card);
+  --color-surface: var(--surface);
   --color-card-foreground: var(--card-foreground);
   --color-popover: var(--popover);
   --color-popover-foreground: var(--popover-foreground);
