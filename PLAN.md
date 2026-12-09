@@ -296,5 +296,33 @@ tests/unit  tests/e2e
       test org); a calibration session with 2+ reviewers needs a second reviewer account
 - [ ] No notifications yet: agents only see a reviewed score or a dispute decision when they open the call
 ### Phase 6 — Coaching & analytics
+- [x] Migration `…1200_coaching_analytics` — applied to `coop`: `calls.call_at` (generated: occurred_at,
+      else created_at), `contact_reason`, `customer_sentiment`; `coaching_sessions` (planned / completed /
+      cancelled, agenda, focus criteria, up to 10 calls, outcome, agent acknowledgement),
+      `coaching_focus_areas` (one active per agent and criterion, target %, baseline % at creation),
+      `coaching_notes` (on an agent, call or session; shared with the agent or private). Coaches read their
+      org's rows, agents only their own and only shared notes; all writes via the service role.
+      Reporting functions `analytics_summary/_trend/_agents/_criteria/_agent_criteria/_topics` run as the
+      caller, so RLS limits them like the pages (an agent's numbers cover only their own calls)
+- [x] Grading also records why the customer called (2–5 word label, reusing the org's existing labels so
+      topics group) and how they felt at the end; prompt version `grade-2026-12-10`
+- [x] Analytics (`/analytics`): 7 / 30 / 90 days, all agents or one; scored calls, average, pass rate,
+      critical misses with change against the previous period; average-score trend (with pass line) and
+      volume charts with hover tooltips and a table view; criteria most missed first; agent table.
+      Uses each call's final score (a reviewer's where one exists)
+- [x] Insights (`/insights`): why customers call, share and change per reason, average score, share ending
+      unhappy; "growing" and "leaving customers unhappy" call-outs
+- [x] Coaching (`/coaching`): agents who may need coaching first (critical misses, 10+ points below the
+      team, down 5+ points; only with 5+ calls), most-missed criterion, focus areas, last/next session;
+      planned sessions. Agent page: stats, trend, focus areas with progress against target and baseline,
+      sessions, notes, criteria vs team, lowest-scoring recent calls. Session page: plan, calls to listen
+      to, complete with an outcome or cancel; the agent confirms they've read it. Coaching notes on the
+      call page. Agents land on their own page and see only shared notes
+- [x] Browser-checked on seeded data (48 calls, 2 agents, since removed): analytics (30 / 90 days, one
+      agent), insights, coaching overview, focus area, planning and completing a session, private and shared
+      notes. Agent access checked in SQL as an agent user (own rows and shared notes only, no writes)
+- [ ] Agent acknowledgement not clicked through in a browser (needs an agent login)
+- [ ] Huddle briefs, saved views and stored `insight_topics` not built (topics are computed on the fly)
+- [ ] Calls scored before this phase have no contact reason until graded again
 ### Phase 7 — Billing
 ### Phase 8 — Hardening

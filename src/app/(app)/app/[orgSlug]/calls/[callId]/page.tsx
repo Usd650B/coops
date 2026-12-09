@@ -5,6 +5,7 @@ import {
   CircleAlert,
   CircleDashed,
   Clock,
+  GraduationCap,
   Loader2,
   ShieldCheck,
 } from "lucide-react";
@@ -31,6 +32,7 @@ import {
   SwapSpeakersButton,
 } from "../call-buttons";
 import { TranscriptPlayer } from "./transcript-player";
+import { DeleteNoteButton, NoteForm } from "../../coaching/coaching-forms";
 import { ScorePanel, type DisputeView, type ScoreSection } from "./score-panel";
 import { ReviewForm } from "./review-form";
 import { ReviewButtons } from "./review-buttons";
@@ -44,6 +46,12 @@ import type { Segment } from "@/lib/providers/transcription/types";
 import type { CallStatus } from "@/lib/supabase/database.types";
 
 export const metadata = { title: "Call" };
+
+const SENTIMENT_LABEL = {
+  positive: "Left happy",
+  neutral: "Neutral",
+  negative: "Left unhappy",
+} as const;
 
 const dateFmt = new Intl.DateTimeFormat("en-GB", {
   dateStyle: "medium",
@@ -162,6 +170,18 @@ export default async function CallPage({
         : Promise.resolve({ data: null }),
     ]);
   const nameOf = new Map(people.map((p) => [p.id, p.name]));
+  const canCoach = can(role, "coaching.manage") && !!agentRow;
+  const { data: coachingNotes } =
+    canCoach || isOwnCall
+      ? await supabase
+          .from("coaching_notes")
+          .select("id, body, author_id, shared_with_agent, created_at")
+          .eq("call_id", call.id)
+          .order("created_at")
+      : { data: [] };
+  const noteAuthors =
+    coachingNotes?.length && !people.length ? await orgPeople(org.id) : people;
+  const authorName = new Map(noteAuthors.map((p) => [p.id, p.name]));
   const disputesByKey = new Map<string, DisputeView[]>();
   for (const d of disputeRows ?? []) {
     const view: DisputeView = {
@@ -444,6 +464,12 @@ export default async function CallPage({
                 ? languageName(transcript.language_code)
                 : "—"}
             </Item>
+            {call.contact_reason && <Item label="Reason">{call.contact_reason}</Item>}
+            {call.customer_sentiment && (
+              <Item label="Customer">
+                {SENTIMENT_LABEL[call.customer_sentiment]}
+              </Item>
+            )}
             {agentShare !== null && (
               <Item label="Talk time">
                 <span className="grid gap-1.5">
@@ -463,6 +489,40 @@ export default async function CallPage({
               </Item>
             )}
           </dl>
+          {(canCoach || (coachingNotes?.length ?? 0) > 0) && (
+            <section className="bg-card grid gap-3 rounded-xl border p-4">
+              <h2 className="flex items-center gap-2 font-medium">
+                <GraduationCap className="size-4" aria-hidden /> Coaching notes
+              </h2>
+              {coachingNotes?.length ? (
+                <ul className="grid gap-3">
+                  {coachingNotes.map((n) => (
+                    <li key={n.id} className="grid gap-1">
+                      <div className="flex items-start gap-1">
+                        <p className="min-w-0 flex-1 whitespace-pre-wrap">{n.body}</p>
+                        {canCoach &&
+                          (n.author_id === user.id || can(role, "org.manage")) && (
+                            <DeleteNoteButton noteId={n.id} />
+                          )}
+                      </div>
+                      <p className="text-muted-foreground text-xs">
+                        {n.author_id === user.id
+                          ? "You"
+                          : (authorName.get(n.author_id ?? "") ?? "Coach")}{" "}
+                        · {dateFmt.format(new Date(n.created_at))}
+                        {!n.shared_with_agent && " · Private"}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-muted-foreground text-xs">
+                  Leave a note for {agentRow?.display_name ?? "the agent"} about this call.
+                </p>
+              )}
+              {canCoach && <NoteForm agentId={agentRow!.id} callId={call.id} compact />}
+            </section>
+          )}
           <dl className="text-muted-foreground grid gap-2 px-1 text-xs">
             <Item label={call.source === "upload" ? "Uploaded" : "Received"}>
               {dateFmt.format(new Date(call.created_at))}

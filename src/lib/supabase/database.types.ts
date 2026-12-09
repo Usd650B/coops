@@ -255,6 +255,11 @@ export type CallRow = {
   final_evaluation_id: string | null;
   reviewed_at: string | null;
   reviewed_by: string | null;
+  /** Generated: occurred_at, else created_at. Reporting periods use it. */
+  call_at: string;
+  /** Why the customer called, a short label from grading (insights). */
+  contact_reason: string | null;
+  customer_sentiment: CustomerSentiment | null;
 } & Timestamps;
 
 export type CallSource = "upload" | "api" | "amazon_connect" | "genesys_cloud";
@@ -435,6 +440,59 @@ export type AlertRow = {
   resolved_at: string | null;
   created_at: string;
 };
+
+export type CustomerSentiment = "positive" | "neutral" | "negative";
+
+export type CoachingStatus = "planned" | "completed" | "cancelled";
+
+export type CoachingSessionRow = {
+  id: string;
+  org_id: string;
+  agent_id: string;
+  coach_id: string | null;
+  status: CoachingStatus;
+  scheduled_for: string | null;
+  focus_keys: string[];
+  call_ids: string[];
+  agenda: string | null;
+  outcome: string | null;
+  completed_at: string | null;
+  acknowledged_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type FocusAreaStatus = "active" | "achieved" | "dropped";
+
+export type CoachingFocusAreaRow = {
+  id: string;
+  org_id: string;
+  agent_id: string;
+  criterion_key: string;
+  label: string;
+  status: FocusAreaStatus;
+  target_pct: number;
+  baseline_pct: number | null;
+  session_id: string | null;
+  created_by: string | null;
+  created_at: string;
+  closed_at: string | null;
+};
+
+export type CoachingNoteRow = {
+  id: string;
+  org_id: string;
+  agent_id: string;
+  call_id: string | null;
+  session_id: string | null;
+  author_id: string | null;
+  body: string;
+  shared_with_agent: boolean;
+  created_at: string;
+};
+
+type Period = { p_org: string; p_from: string; p_to: string };
 
 export type ReviewReason =
   | "dispute"
@@ -684,6 +742,21 @@ export type Database = {
         CalibrationParticipantRow,
         CalibrationParticipantRow
       >;
+      coaching_sessions: Table<
+        CoachingSessionRow,
+        Pick<CoachingSessionRow, "org_id" | "agent_id"> &
+          Partial<CoachingSessionRow>
+      >;
+      coaching_focus_areas: Table<
+        CoachingFocusAreaRow,
+        Pick<CoachingFocusAreaRow, "org_id" | "agent_id" | "criterion_key" | "label"> &
+          Partial<CoachingFocusAreaRow>
+      >;
+      coaching_notes: Table<
+        CoachingNoteRow,
+        Pick<CoachingNoteRow, "org_id" | "agent_id" | "body"> &
+          Partial<CoachingNoteRow>
+      >;
       auth_rate_limits: Table<
         { key: string; window_start: string; hits: number },
         { key: string; window_start: string; hits?: number }
@@ -725,6 +798,65 @@ export type Database = {
         Returns: string;
       };
       replace_pricing_tiers: { Args: { p_tiers: Json }; Returns: undefined };
+      analytics_summary: {
+        Args: Period & { p_agent?: string | null };
+        Returns: {
+          calls: number;
+          avg_pct: number | null;
+          pass_rate: number | null;
+          critical_misses: number;
+          reviewed: number;
+        }[];
+      };
+      analytics_trend: {
+        Args: Period & { p_bucket: "day" | "week"; p_agent?: string | null };
+        Returns: {
+          bucket: string;
+          calls: number;
+          avg_pct: number;
+          pass_rate: number;
+        }[];
+      };
+      analytics_agents: {
+        Args: Period;
+        Returns: {
+          agent_id: string | null;
+          calls: number;
+          avg_pct: number;
+          pass_rate: number;
+          critical_misses: number;
+        }[];
+      };
+      analytics_criteria: {
+        Args: Period & { p_agent?: string | null };
+        Returns: {
+          criterion_key: string;
+          applicable: number;
+          met: number;
+          partial: number;
+          not_met: number;
+          points_pct: number | null;
+        }[];
+      };
+      analytics_agent_criteria: {
+        Args: Period;
+        Returns: {
+          agent_id: string;
+          criterion_key: string;
+          applicable: number;
+          met: number;
+        }[];
+      };
+      analytics_topics: {
+        Args: Period & { p_agent?: string | null };
+        Returns: {
+          label: string;
+          calls: number;
+          avg_pct: number | null;
+          negative: number;
+          positive: number;
+        }[];
+      };
     };
     Enums: {
       org_role: OrgRole;
@@ -738,6 +870,7 @@ export type Database = {
       review_reason: ReviewReason;
       review_item_status: ReviewItemStatus;
       dispute_status: DisputeStatus;
+      coaching_status: CoachingStatus;
       ugc_kind: "video" | "photo";
       video_source: "mux" | "cloudflare" | "storage";
     };

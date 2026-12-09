@@ -63,6 +63,8 @@
   --chart-3: #b54708;
   --chart-4: #7a5af8;
   --chart-5: #d92d20;
+  /* Single-series charts (validated: OKLCH band, 3:1 on the card surface). */
+  --series: #12805c;
 }
 
 .dark {
@@ -99,6 +101,7 @@
   --alert-soft: #3a1513;
   --review: #fdb022;
   --review-soft: #3a2a0a;
+  --series: #34ad7b;
 
   --sidebar: #0f1424;
   --sidebar-foreground: #f0eee8;
@@ -172,6 +175,7 @@ html:not(.dark) .mkt {
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
+  --color-series: var(--series);
 
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);

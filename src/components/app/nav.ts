@@ -105,4 +105,4 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
   },
 ];
 
-export const CURRENT_PHASE = 5;
+export const CURRENT_PHASE = 6;

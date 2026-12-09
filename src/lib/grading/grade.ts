@@ -15,6 +15,8 @@ import { getLLMProvider, LLMError, type LLMProvider } from "@/lib/providers/llm"
 import {
   buildSystemPrompt,
   buildUserPrompt,
+  cleanContactReason,
+  MAX_KNOWN_REASONS,
   PROMPT_VERSION,
   type GradeOutput,
 } from "./prompt";
@@ -28,6 +30,31 @@ export type GradeOutcome =
 const GRADABLE = new Set(["transcribed", "grading", "scored", "needs_review"]);
 
 const db = () => createAdminClient();
+
+/** The organization's most used contact-reason labels in the last 90 days. */
+async function recentReasons(orgId: string): Promise<string[]> {
+  const since = new Date(Date.now() - 90 * 86_400_000).toISOString();
+  const { data } = await db()
+    .from("calls")
+    .select("contact_reason")
+    .eq("org_id", orgId)
+    .not("contact_reason", "is", null)
+    .gte("call_at", since)
+    .order("call_at", { ascending: false })
+    .limit(2000);
+  const counts = new Map<string, { label: string; n: number }>();
+  for (const r of data ?? []) {
+    const label = r.contact_reason!;
+    const k = label.toLowerCase();
+    const c = counts.get(k) ?? { label, n: 0 };
+    c.n++;
+    counts.set(k, c);
+  }
+  return [...counts.values()]
+    .sort((a, b) => b.n - a.n)
+    .slice(0, MAX_KNOWN_REASONS)
+    .map((c) => c.label);
+}
 
 async function logRun(
   orgId: string,
@@ -139,12 +166,13 @@ export async function gradeCall(
     .update({ status: "grading", grading_error: null })
     .eq("id", callId);
 
+  const knownReasons = await recentReasons(call.org_id);
   let response;
   try {
     const provider = (deps.provider ?? getLLMProvider)();
     response = await provider.grade({
       system: buildSystemPrompt(definition.data),
-      user: buildUserPrompt(segments),
+      user: buildUserPrompt(segments, knownReasons),
     });
   } catch (err) {
     const e =
@@ -251,6 +279,8 @@ export async function gradeCall(
       scorecard_version_id: version.id,
       graded_at: new Date().toISOString(),
       grading_error: null,
+      contact_reason: cleanContactReason(response.output.contact_reason),
+      customer_sentiment: response.output.customer_sentiment,
       ...(humanFinal ? {} : { final_evaluation_id: evaluation.id }),
     })
     .eq("id", callId);
