@@ -12,7 +12,13 @@ const ITEMS: { label: string; path: string; permission?: Permission }[] = [
   { label: "Members", path: "members" },
   { label: "Agents", path: "agents", permission: "agents.manage" },
   { label: "Vocabulary", path: "vocabulary", permission: "vocabulary.manage" },
-  // Later phases: scorecards, knowledge base, integrations, billing, notifications
+  {
+    label: "Phone systems",
+    path: "connections",
+    permission: "integrations.manage",
+  },
+  { label: "Audit limits", path: "audit-limits" },
+  // Later phases: scorecards, knowledge base, billing, notifications
 ];
 
 export function SettingsNav({ slug, role }: { slug: string; role: OrgRole }) {

@@ -23,6 +23,7 @@ import {
   type SpeakerRoles,
 } from "@/lib/calls/segments";
 import { enqueueTranscription } from "@/lib/jobs/enqueue";
+import { decideAudit } from "@/lib/calls/ingest";
 import type { Json } from "@/lib/supabase/database.types";
 import type { Segment } from "@/lib/providers/transcription/types";
 
@@ -313,9 +314,23 @@ export async function completeUpload(
       .from("upload_batches")
       .update({ file_count: count ?? queued.length })
       .eq("id", batchId);
+    // Uploads are audited unless the org applies its audit limits to uploads too.
+    const audited: string[] = [];
+    for (const id of queued) {
+      try {
+        if ((await decideAudit(id)).audited) audited.push(id);
+      } catch (err) {
+        logger.error("calls.audit_decision_failed", {
+          tenant_id: orgId,
+          call_id: id,
+          err: String(err),
+        });
+        audited.push(id);
+      }
+    }
     try {
       await enqueueTranscription(
-        queued.map((id) => ({ id, orgId })),
+        audited.map((id) => ({ id, orgId })),
         "upload",
       );
     } catch (err) {
@@ -349,7 +364,9 @@ async function loadCallForAction(callId: string) {
   const supabase = await createClient();
   const { data } = await supabase
     .from("calls")
-    .select("id, org_id, status, storage_path, audio_deleted_at")
+    .select(
+      "id, org_id, status, storage_path, audio_deleted_at, source, audio_expires_at",
+    )
     .eq("id", callId)
     .maybeSingle();
   return data;
@@ -371,7 +388,8 @@ export async function retryCall(callId: string): Promise<ActionResult> {
   }
   if (call.status !== "failed")
     return { ok: false, message: "Only failed calls can be retried." };
-  if (!call.storage_path || call.audio_deleted_at)
+  // Connected calls without stored audio fetch it again from the phone system.
+  if ((!call.storage_path && call.source === "upload") || call.audio_deleted_at)
     return { ok: false, message: "The audio for this call has been deleted." };
   const admin = createAdminClient();
   await admin
@@ -404,6 +422,66 @@ export async function retryCall(callId: string): Promise<ActionResult> {
   });
   revalidatePath(`/app/${ctx.org.slug}/calls`, "layout");
   return { ok: true, message: "Transcription restarted." };
+}
+
+/** Pulls a call that wasn't picked by the audit limits into auditing (within 7 days). */
+export async function auditCallNow(callId: string): Promise<ActionResult> {
+  if (!uuid.safeParse(callId).success)
+    return { ok: false, message: "Invalid call." };
+  const call = await loadCallForAction(callId);
+  if (!call) return { ok: false, message: "Call not found." };
+  let ctx;
+  try {
+    ctx = await requireOrgPermission(call.org_id, "calls.upload");
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+  if (call.status !== "not_sampled")
+    return { ok: false, message: "This call is already being audited." };
+  if (
+    call.audio_deleted_at ||
+    (call.audio_expires_at && Date.parse(call.audio_expires_at) < Date.now())
+  )
+    return {
+      ok: false,
+      message: "This call's audio was only kept for 7 days and is gone.",
+    };
+  const admin = createAdminClient();
+  const { data: updated } = await admin
+    .from("calls")
+    .update({
+      status: "queued",
+      audited: true,
+      audit_reason: "manual",
+      audio_expires_at: null,
+      failure_reason: null,
+    })
+    .eq("id", callId)
+    .eq("status", "not_sampled")
+    .select("id");
+  if (!updated?.length)
+    return { ok: false, message: "This call is already being audited." };
+  try {
+    await enqueueTranscription([{ id: callId, orgId: call.org_id }], "retry");
+  } catch {
+    await admin
+      .from("calls")
+      .update({
+        status: "failed",
+        failure_reason: "Couldn't start transcription. Try again.",
+      })
+      .eq("id", callId);
+    return { ok: false, message: "Couldn't start transcription. Try again." };
+  }
+  await audit({
+    action: "call.audit_requested",
+    actorId: ctx.user.id,
+    orgId: call.org_id,
+    entityType: "call",
+    entityId: callId,
+  });
+  revalidatePath(`/app/${ctx.org.slug}/calls`, "layout");
+  return { ok: true, message: "Added to auditing. Transcription has started." };
 }
 
 export async function deleteCall(callId: string): Promise<ActionResult> {

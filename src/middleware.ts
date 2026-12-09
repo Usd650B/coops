@@ -7,7 +7,7 @@ export async function middleware(request: NextRequest) {
 
 export const config = {
   matcher: [
-    // Everything except static assets, images and the Inngest endpoint.
-    "/((?!_next/static|_next/image|favicon.ico|api/inngest|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|mp4|vtt)$).*)",
+    // Everything except static assets, images, the Inngest endpoint and the key-authenticated API.
+    "/((?!_next/static|_next/image|favicon.ico|api/inngest|api/v1|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|mp4|vtt)$).*)",
   ],
 };

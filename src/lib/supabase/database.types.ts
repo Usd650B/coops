@@ -178,6 +178,7 @@ export type DemoRequestRow = {
 export type CallChannel = "voice" | "chat" | "whatsapp";
 export type CallStatus =
   | "uploading"
+  | "not_sampled"
   | "queued"
   | "transcribing"
   | "transcribed"
@@ -218,7 +219,7 @@ export type CallRow = {
   duration_ms: number | null;
   original_filename: string;
   storage_path: string | null;
-  file_sha256: string;
+  file_sha256: string | null;
   file_size: number | null;
   mime_type: string | null;
   audio_channels: number | null;
@@ -230,7 +231,66 @@ export type CallRow = {
   uploaded_by: string | null;
   transcribed_at: string | null;
   audio_deleted_at: string | null;
+  source: CallSource;
+  connection_id: string | null;
+  external_ref: string | null;
+  audited: boolean;
+  audit_reason: string | null;
+  audio_expires_at: string | null;
 } & Timestamps;
+
+export type CallSource = "upload" | "api" | "amazon_connect" | "genesys_cloud";
+
+export type ApiKeyRow = {
+  id: string;
+  org_id: string;
+  name: string;
+  prefix: string;
+  key_hash: string;
+  scopes: string[];
+  created_by: string | null;
+  created_at: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+};
+
+export type PhoneConnectionRow = {
+  id: string;
+  org_id: string;
+  kind: "amazon_connect" | "genesys_cloud";
+  name: string;
+  config: Json;
+  secret_ciphertext: string;
+  status: "active" | "paused" | "error";
+  cursor: Json;
+  last_synced_at: string | null;
+  last_success_at: string | null;
+  last_error: string | null;
+  calls_received: number;
+  created_by: string | null;
+} & Timestamps;
+
+export type AuditPeriod = "day" | "week" | "month";
+export type AuditPolicyRow = {
+  org_id: string;
+  mode: "all" | "sample";
+  sample_percent: number | null;
+  cap_count: number | null;
+  cap_period: AuditPeriod;
+  agent_minimum: number | null;
+  agent_minimum_period: AuditPeriod;
+  min_duration_seconds: number;
+  apply_to_uploads: boolean;
+  updated_by: string | null;
+  updated_at: string;
+};
+
+export type CallSourceRefRow = {
+  call_id: string;
+  org_id: string;
+  data: Json;
+  created_at: string;
+};
 
 export type TranscriptRow = {
   id: string;
@@ -339,7 +399,7 @@ export type Database = {
       >;
       calls: Table<
         CallRow,
-        Pick<CallRow, "org_id" | "original_filename" | "file_sha256"> &
+        Pick<CallRow, "org_id" | "original_filename"> &
           Partial<Omit<CallRow, "org_id">>
       >;
       transcripts: Table<
@@ -356,6 +416,27 @@ export type Database = {
         JobRunRow,
         Pick<JobRunRow, "org_id" | "stage" | "status"> &
           Partial<Omit<JobRunRow, "id">>
+      >;
+      api_keys: Table<
+        ApiKeyRow,
+        Pick<ApiKeyRow, "org_id" | "name" | "prefix" | "key_hash"> &
+          Partial<Omit<ApiKeyRow, "id">>
+      >;
+      phone_connections: Table<
+        PhoneConnectionRow,
+        Pick<
+          PhoneConnectionRow,
+          "org_id" | "kind" | "name" | "secret_ciphertext"
+        > &
+          Partial<Omit<PhoneConnectionRow, "id">>
+      >;
+      audit_policies: Table<
+        AuditPolicyRow,
+        Pick<AuditPolicyRow, "org_id"> & Partial<AuditPolicyRow>
+      >;
+      call_source_refs: Table<
+        CallSourceRefRow,
+        Pick<CallSourceRefRow, "call_id" | "org_id"> & Partial<CallSourceRefRow>
       >;
       auth_rate_limits: Table<
         { key: string; window_start: string; hits: number },
@@ -385,6 +466,18 @@ export type Database = {
       };
       is_super_admin: { Args: Record<string, never>; Returns: boolean };
       my_agent_id: { Args: { p_org: string }; Returns: string | null };
+      decide_audit: {
+        Args: { p_call_id: string };
+        Returns: { out_audited: boolean; out_reason: string }[];
+      };
+      audit_usage: {
+        Args: { p_org: string; p_period: AuditPeriod };
+        Returns: number | null;
+      };
+      audit_period_start: {
+        Args: { p_org: string; p_period: AuditPeriod; p_now?: string };
+        Returns: string;
+      };
       replace_pricing_tiers: { Args: { p_tiers: Json }; Returns: undefined };
     };
     Enums: {
@@ -392,6 +485,7 @@ export type Database = {
       industry: Industry;
       call_channel: CallChannel;
       call_status: CallStatus;
+      call_source: CallSource;
       ugc_kind: "video" | "photo";
       video_source: "mux" | "cloudflare" | "storage";
     };

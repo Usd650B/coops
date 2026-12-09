@@ -18,6 +18,8 @@
     "brand": "node scripts/brand/generate.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-connect": "^3.1187.0",
+    "@aws-sdk/client-s3": "^3.1187.0",
     "@radix-ui/react-slot": "^1.5.3",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.0",

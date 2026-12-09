@@ -10,8 +10,29 @@ import {
   startTranscription,
   type Submission,
 } from "@/lib/calls/pipeline";
+import {
+  AudioFetchError,
+  ensureAudio,
+  pollConnection,
+  purgeNotSampledAudio,
+} from "@/lib/calls/ingest";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { enqueueTranscription } from "./enqueue";
 
-/** call/uploaded → submit to the provider → poll until the transcript is stored. */
+/** Downloads a connected call's audio; permanent problems fail the call instead of retrying. */
+async function fetchAudioOrFail(callId: string): Promise<boolean> {
+  try {
+    return await ensureAudio(callId);
+  } catch (err) {
+    if (err instanceof AudioFetchError && err.permanent) {
+      await failCall(callId, err.message);
+      return false;
+    }
+    throw err;
+  }
+}
+
+/** call/uploaded → (fetch audio) → submit to the provider → poll until the transcript is stored. */
 export const transcribeCall = inngest.createFunction(
   {
     id: "transcribe-call",
@@ -35,6 +56,10 @@ export const transcribeCall = inngest.createFunction(
   },
   async ({ event, step }) => {
     const { callId } = event.data as { callId: string; orgId: string };
+    const hasAudio = await step.run("fetch-audio", () =>
+      fetchAudioOrFail(callId),
+    );
+    if (!hasAudio) return { callId, outcome: "no-audio" };
     let submission: Submission | null = await step.run("submit", () =>
       startTranscription(callId),
     );
@@ -57,7 +82,82 @@ export const transcribeCall = inngest.createFunction(
   },
 );
 
-/** Daily: delete audio past each org's retention period and abandoned uploads. */
+/** call/fetch-audio: keep a pushed recording that wasn't audited (for 7 days). */
+export const fetchCallAudio = inngest.createFunction(
+  {
+    id: "fetch-call-audio",
+    triggers: [{ event: "call/fetch-audio" }],
+    concurrency: [{ key: "event.data.orgId", limit: 5 }],
+    retries: 3,
+  },
+  async ({ event, step }) => {
+    const { callId } = event.data as { callId: string };
+    await step.run("fetch-audio", async () => {
+      try {
+        await ensureAudio(callId);
+      } catch (err) {
+        if (!(err instanceof AudioFetchError && err.permanent)) throw err;
+      }
+    });
+    return { callId };
+  },
+);
+
+/** Every 5 minutes: ask each phone-system connection for new calls. */
+export const pollAllConnections = inngest.createFunction(
+  {
+    id: "poll-all-connections",
+    triggers: [{ cron: "*/5 * * * *" }],
+  },
+  async ({ step }) => {
+    const ids = await step.run("list-connections", async () => {
+      const { data } = await createAdminClient()
+        .from("phone_connections")
+        .select("id, org_id")
+        .neq("status", "paused");
+      return data ?? [];
+    });
+    if (ids.length) {
+      const slot = Math.floor(Date.now() / 300_000);
+      await step.sendEvent(
+        "fan-out",
+        ids.map((c) => ({
+          id: `poll-${c.id}-${slot}`,
+          name: "connection/poll",
+          data: { connectionId: c.id, orgId: c.org_id },
+        })),
+      );
+    }
+    return { connections: ids.length };
+  },
+);
+
+export const pollOneConnection = inngest.createFunction(
+  {
+    id: "poll-connection",
+    triggers: [{ event: "connection/poll" }],
+    // One sync per connection at a time; Genesys allows two export jobs per org.
+    concurrency: [{ key: "event.data.connectionId", limit: 1 }],
+    retries: 2,
+  },
+  async ({ event, step }) => {
+    const { connectionId, orgId } = event.data as {
+      connectionId: string;
+      orgId: string;
+    };
+    const result = await step.run("sync", () => pollConnection(connectionId));
+    if (result.audited.length)
+      await step.run("enqueue", () =>
+        enqueueTranscription(
+          result.audited.map((id) => ({ id, orgId })),
+          "upload",
+        ),
+      );
+    return { found: result.found, audited: result.audited.length };
+  },
+);
+
+/** Daily: retention purge, not-audited audio past 7 days, abandoned uploads. */
 export const dailyHousekeeping = inngest.createFunction(
   {
     id: "daily-housekeeping",
@@ -67,11 +167,20 @@ export const dailyHousekeeping = inngest.createFunction(
     const purged = await step.run("purge-expired-audio", () =>
       purgeExpiredAudio(),
     );
+    const notSampled = await step.run("purge-not-audited-audio", () =>
+      purgeNotSampledAudio(),
+    );
     const abandoned = await step.run("cleanup-abandoned-uploads", () =>
       cleanupAbandonedUploads(),
     );
-    return { purged, abandoned };
+    return { purged, notSampled, abandoned };
   },
 );
 
-export const functions = [transcribeCall, dailyHousekeeping];
+export const functions = [
+  transcribeCall,
+  fetchCallAudio,
+  pollAllConnections,
+  pollOneConnection,
+  dailyHousekeeping,
+];

@@ -84,7 +84,15 @@ tests/unit  tests/e2e
   customer_ref, occurred_at, duration_ms, storage_path, file_sha256 unique per org,
   audio_channels, transcription_job_id, audio_deleted_at,
   status `uploading|queued|transcribing|transcribed|grading|scored|needs_review|failed`,
-  failure_reason, languages[], scorecard_version_id, billable)
+  failure_reason, languages[], scorecard_version_id, billable,
+  source `upload|api|amazon_connect|genesys_cloud`, connection_id, external_ref (unique per org+source),
+  audited, audit_reason, audio_expires_at; status also `not_sampled` = "Not audited")
+- `call_source_refs` (call_id, org_id, data jsonb) — where to fetch a connected call's audio; service role only
+- `phone_connections` (org_id, kind, name, config, secret_ciphertext AES-256-GCM, status, cursor,
+  last_synced_at, last_success_at, last_error, calls_received) — secrets/cursor not readable by members
+- `api_keys` (org_id, name, prefix, key_hash sha256, scopes, last_used_at, revoked_at)
+- `audit_policies` (org_id, mode `all|sample`, sample_percent, cap_count, cap_period `day|week|month`,
+  agent_minimum, agent_minimum_period, min_duration_seconds, apply_to_uploads)
 - `transcripts` (call_id unique, org_id, provider, model, language_code, text, segments jsonb,
   speaker_roles jsonb, warnings[], redacted, words_count, raw jsonb)
 - `call_metrics` (call_id, aht, talk_ratio, dead_air_ms, hold_ms, interruptions, sentiment jsonb)
@@ -200,6 +208,28 @@ tests/unit  tests/e2e
       separation and redaction behave as documented
 - [ ] Supabase free plan may cap single uploads at 50 MB (bucket allows 200 MB) — check plan before pilots
 - [ ] Mobile: calls table scrolls sideways; consider a card layout
+### Phase 3b — Phone-system connections & audit limits ✅ (real AWS/Genesys not yet verified)
+- [x] Migrations `…0650_call_status_not_sampled`, `…0700_connections_audit_limits` — applied to `coop`
+- [x] Audit limits (Settings → Audit limits): every call, or at most N per day/week/month and/or a %;
+      per-agent minimum; skip short calls; optionally apply to uploads. `decide_audit()` runs in Postgres
+      with a per-org advisory lock so caps hold under bursts; periods in org local time, weeks from Monday.
+      Calls over the limit are "Not audited": listed, audio kept 7 days, "Audit this call" pulls one in
+- [x] Amazon Connect: IAM access key reads the recordings S3 prefix (day folders) + DescribeContact/User/Queue;
+      IAM policy shown to copy. Audio downloaded only for audited calls
+- [x] Genesys Cloud: OAuth client credentials, analytics conversation details query (voice, 2 h overlap),
+      recording batch-download jobs for audited calls; 16 regions
+- [x] Universal API: `POST /api/v1/calls` (recording_url fetched with SSRF guard, or signed upload +
+      `/complete`), `GET /api/v1/calls/{id}`; bearer API keys (hash only, shown once, revocable),
+      600 req/min/key, idempotent on external_id
+- [x] Inngest: `poll-all-connections` (every 5 min) → `poll-connection` (1 per connection), fetch-audio step
+      before transcription, `fetch-call-audio`, not-audited audio purge in daily housekeeping
+- [x] Tested against `coop`: audit-limit form (incl. failed-save path), API auth/validation/SSRF/upload/
+      complete/duplicate/status, over-limit call → Not audited → Audit this call, key revoke, delete;
+      100 unit tests (Genesys with a mocked API)
+- [ ] **Needs a real Amazon Connect instance and Genesys Cloud org** to confirm recording layout, channel
+      order and permissions; Connect channel roles are still guessed from greetings
+- [ ] Amazon Connect uses IAM user keys; a cross-account role (external ID) needs a Coops AWS account
+- [ ] Production needs `CONNECTOR_SECRET_KEY` (32 bytes base64); rotating it means re-entering credentials
 ### Phase 4 — Scorecards & grading
 ### Phase 5 — Review experience
 ### Phase 6 — Coaching & analytics

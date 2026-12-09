@@ -6,6 +6,7 @@ import { can } from "@/lib/orgs/roles";
 import { formatDuration } from "@/lib/calls/files";
 import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
 import {
+  AUDIT_REASON,
   CallStatusBadge,
   IN_PROGRESS,
   languageName,
@@ -13,7 +14,7 @@ import {
 import { AutoRefresh } from "@/components/app/auto-refresh";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { RetryCallButton } from "./call-buttons";
+import { AuditCallButton, RetryCallButton } from "./call-buttons";
 import type { CallStatus } from "@/lib/supabase/database.types";
 
 export const metadata = { title: "Calls" };
@@ -32,6 +33,7 @@ const FILTERS: { key: string; label: string; statuses: CallStatus[] | null }[] =
       label: "Transcribed",
       statuses: ["transcribed", "scored", "needs_review"],
     },
+    { key: "not_audited", label: "Not audited", statuses: ["not_sampled"] },
     { key: "failed", label: "Failed", statuses: ["failed"] },
   ];
 
@@ -60,7 +62,7 @@ export default async function CallsPage({
   let query = supabase
     .from("calls")
     .select(
-      "id, original_filename, status, failure_reason, occurred_at, created_at, duration_ms, languages, agent:agents(display_name)",
+      "id, original_filename, source, status, failure_reason, audit_reason, audio_expires_at, audio_deleted_at, occurred_at, created_at, duration_ms, languages, agent:agents(display_name)",
       {
         count: "exact",
       },
@@ -80,8 +82,12 @@ export default async function CallsPage({
   const rows = (calls ?? []) as unknown as Array<{
     id: string;
     original_filename: string;
+    source: string;
     status: CallStatus;
     failure_reason: string | null;
+    audit_reason: string | null;
+    audio_expires_at: string | null;
+    audio_deleted_at: string | null;
     occurred_at: string | null;
     created_at: string;
     duration_ms: number | null;
@@ -91,6 +97,7 @@ export default async function CallsPage({
   const total = count ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const canUpload = can(role, "calls.upload");
+  const now = Date.now();
   const href = (over: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams();
     const merged = {
@@ -113,7 +120,7 @@ export default async function CallsPage({
         description={
           role === "agent"
             ? "Your recorded calls and their transcripts."
-            : "Every recording uploaded to this workspace."
+            : "Every call uploaded or received from your phone system."
         }
         actions={
           canUpload && (
@@ -242,7 +249,7 @@ export default async function CallsPage({
                           <span className="text-muted-foreground text-xs">
                             {c.occurred_at
                               ? dateFmt.format(new Date(c.occurred_at))
-                              : `Uploaded ${dateFmt.format(new Date(c.created_at))}`}
+                              : `${c.source === "upload" ? "Uploaded" : "Received"} ${dateFmt.format(new Date(c.created_at))}`}
                           </span>
                         </td>
                         <td className="px-4 py-3">
@@ -262,6 +269,11 @@ export default async function CallsPage({
                         </td>
                         <td className="px-4 py-3">
                           <CallStatusBadge status={c.status} />
+                          {c.status === "not_sampled" && c.audit_reason && (
+                            <p className="text-muted-foreground mt-1 text-xs">
+                              {AUDIT_REASON[c.audit_reason] ?? c.audit_reason}
+                            </p>
+                          )}
                           {c.status === "failed" && c.failure_reason && (
                             <p
                               className="text-muted-foreground mt-1 max-w-[260px] truncate text-xs"
@@ -275,6 +287,13 @@ export default async function CallsPage({
                           {c.status === "failed" && canUpload && (
                             <RetryCallButton callId={c.id} />
                           )}
+                          {c.status === "not_sampled" &&
+                            canUpload &&
+                            !c.audio_deleted_at &&
+                            (!c.audio_expires_at ||
+                              Date.parse(c.audio_expires_at) > now) && (
+                              <AuditCallButton callId={c.id} />
+                            )}
                         </td>
                       </tr>
                     ))}

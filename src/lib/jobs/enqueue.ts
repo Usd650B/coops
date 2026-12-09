@@ -10,6 +10,8 @@ import {
   startTranscription,
   type Submission,
 } from "@/lib/calls/pipeline";
+import { AudioFetchError, ensureAudio } from "@/lib/calls/ingest";
+import { failCall } from "@/lib/calls/pipeline";
 
 /**
  * Queue transcription for calls whose audio is stored. Uses Inngest when it is configured
@@ -21,13 +23,7 @@ export async function enqueueTranscription(
   reason: "upload" | "retry",
 ) {
   if (calls.length === 0) return;
-  const env = serverEnv();
-  const useInngest =
-    Boolean(env.INNGEST_EVENT_KEY) ||
-    process.env.INNGEST_DEV === "1" ||
-    env.NODE_ENV === "production";
-
-  if (useInngest) {
+  if (inngestEnabled()) {
     const stamp = reason === "retry" ? `-${Date.now()}` : "";
     await inngest.send(
       calls.map((c) => ({
@@ -45,10 +41,48 @@ export async function enqueueTranscription(
   });
 }
 
+function inngestEnabled() {
+  const env = serverEnv();
+  return (
+    Boolean(env.INNGEST_EVENT_KEY) ||
+    process.env.INNGEST_DEV === "1" ||
+    env.NODE_ENV === "production"
+  );
+}
+
+/** Keep the audio of pushed calls that weren't audited, so a reviewer can pull them in. */
+export async function enqueueAudioFetch(
+  calls: { id: string; orgId: string }[],
+) {
+  if (calls.length === 0) return;
+  if (inngestEnabled()) {
+    await inngest.send(
+      calls.map((c) => ({
+        id: `fetch-${c.id}`,
+        name: "call/fetch-audio",
+        data: { callId: c.id, orgId: c.orgId },
+      })),
+    );
+    return;
+  }
+  after(async () => {
+    for (const c of calls) await ensureAudio(c.id).catch(() => undefined);
+  });
+}
+
 const sleep = (s: number) => new Promise((r) => setTimeout(r, s * 1000));
 
 async function runInline(callId: string) {
   try {
+    try {
+      if (!(await ensureAudio(callId))) return;
+    } catch (err) {
+      await failCall(
+        callId,
+        err instanceof AudioFetchError ? err.message : String(err),
+      );
+      return;
+    }
     let submission: Submission | null = await startTranscription(callId);
     for (let attempt = 0; submission && attempt < MAX_POLLS; attempt++) {
       await sleep(pollDelaySeconds(attempt));

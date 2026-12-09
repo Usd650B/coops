@@ -37,6 +37,9 @@ const serverSchema = z
     // "us" has the widest model coverage (Swahili needs Universal-2); "eu" keeps processing in the EU.
     ASSEMBLYAI_REGION: z.enum(["us", "eu"]).default("us"),
 
+    // Phone-system connections: 32 random bytes, base64. Encrypts stored platform credentials.
+    CONNECTOR_SECRET_KEY: z.string().optional(),
+
     // Grading
     LLM_PROVIDER: z.enum(["anthropic"]).default("anthropic"),
     ANTHROPIC_API_KEY: z.string().optional(),
@@ -68,6 +71,7 @@ const serverSchema = z
     need("INNGEST_EVENT_KEY", true);
     need("ANTHROPIC_API_KEY", true);
     need("ASSEMBLYAI_API_KEY", true);
+    need("CONNECTOR_SECRET_KEY", true);
   });
 
 function format(error: z.ZodError) {

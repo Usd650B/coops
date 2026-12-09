@@ -37,6 +37,7 @@ export const PERMISSIONS = {
   "calls.upload": ["owner", "admin", "qa_lead", "supervisor"],
   "agents.manage": ["owner", "admin", "qa_lead"],
   "vocabulary.manage": ["owner", "admin", "qa_lead"],
+  "integrations.manage": ["owner", "admin"],
   "calls.view_all": ["owner", "admin", "qa_lead", "supervisor", "viewer"],
   "reviews.score": ["owner", "admin", "qa_lead", "supervisor"],
   "disputes.resolve": ["owner", "admin", "qa_lead", "supervisor"],

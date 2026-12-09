@@ -282,6 +282,7 @@ export async function checkTranscription(
     .from("calls")
     .update({
       status: "transcribed",
+      billable: true, // only audited calls are transcribed
       transcribed_at: new Date().toISOString(),
       languages: result.languageCode ? [result.languageCode] : [],
       duration_ms: call.duration_ms ?? result.durationMs,

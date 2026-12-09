@@ -1,6 +1,7 @@
 import {
   CheckCircle2,
   CircleAlert,
+  CircleDashed,
   Clock,
   Loader2,
   UploadCloud,
@@ -21,6 +22,11 @@ const STATUS: Record<
     label: "Uploading",
     className: "bg-muted text-muted-foreground",
     icon: UploadCloud,
+  },
+  not_sampled: {
+    label: "Not audited",
+    className: "bg-muted text-muted-foreground",
+    icon: CircleDashed,
   },
   queued: {
     label: "Queued",
@@ -109,3 +115,22 @@ export function languageName(code: string | null | undefined): string {
   if (!code) return "—";
   return LANGUAGES[code.toLowerCase()] ?? code.toUpperCase();
 }
+
+/** Why a call was or wasn't audited, in plain words. */
+export const AUDIT_REASON: Record<string, string> = {
+  upload: "Uploaded by hand",
+  all: "Audit every call",
+  sampled: "Picked by the audit sample",
+  agent_minimum: "Agent's minimum for the period",
+  manual: "Pulled in by a reviewer",
+  too_short: "Shorter than the minimum length",
+  limit_reached: "Audit limit reached for the period",
+  not_selected: "Not picked by the audit sample",
+};
+
+export const SOURCE_LABEL: Record<string, string> = {
+  upload: "Upload",
+  api: "API",
+  amazon_connect: "Amazon Connect",
+  genesys_cloud: "Genesys Cloud",
+};

@@ -3,9 +3,10 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeftRight, RotateCw, Trash2 } from "lucide-react";
+import { ArrowLeftRight, ClipboardCheck, RotateCw, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
+  auditCallNow,
   deleteCall,
   retryCall,
   setCallAgent,
@@ -47,6 +48,26 @@ export function RetryCallButton({
       onClick={() => run(() => retryCall(callId))}
     >
       <RotateCw className={pending ? "animate-spin" : undefined} /> Retry
+    </Button>
+  );
+}
+
+export function AuditCallButton({
+  callId,
+  size = "sm",
+}: {
+  callId: string;
+  size?: "sm" | "default";
+}) {
+  const { pending, run } = useAction();
+  return (
+    <Button
+      size={size}
+      variant="outline"
+      disabled={pending}
+      onClick={() => run(() => auditCallNow(callId))}
+    >
+      <ClipboardCheck /> Audit this call
     </Button>
   );
 }

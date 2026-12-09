@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import {
   ArrowLeft,
   CircleAlert,
+  CircleDashed,
   Clock,
   Loader2,
   ShieldCheck,
@@ -14,13 +15,16 @@ import { formatBytes, formatDuration } from "@/lib/calls/files";
 import { talkTime } from "@/lib/calls/segments";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import {
+  AUDIT_REASON,
   CallStatusBadge,
   IN_PROGRESS,
   languageName,
+  SOURCE_LABEL,
 } from "@/components/app/call-status";
 import { AutoRefresh } from "@/components/app/auto-refresh";
 import {
   AgentSelect,
+  AuditCallButton,
   DeleteCallButton,
   RetryCallButton,
   SwapSpeakersButton,
@@ -128,12 +132,22 @@ export default async function CallPage({
                   {call.failure_reason ?? "This call couldn't be processed."}
                 </span>
               </p>
-              {can(role, "calls.upload") && call.storage_path && (
-                <div>
-                  <RetryCallButton callId={call.id} />
-                </div>
-              )}
+              {can(role, "calls.upload") &&
+                !call.audio_deleted_at &&
+                (call.storage_path || call.source !== "upload") && (
+                  <div>
+                    <RetryCallButton callId={call.id} />
+                  </div>
+                )}
             </div>
+          ) : status === "not_sampled" ? (
+            <NotAuditedNotice
+              reason={call.audit_reason}
+              expiresAt={call.audio_expires_at}
+              audioGone={Boolean(call.audio_deleted_at)}
+              canAudit={can(role, "calls.upload")}
+              callId={call.id}
+            />
           ) : !transcript ? (
             <div className="bg-card text-muted-foreground flex items-center gap-3 rounded-xl border border-dashed p-6 text-sm">
               {status === "queued" ? (
@@ -217,9 +231,19 @@ export default async function CallPage({
             )}
           </dl>
           <dl className="text-muted-foreground grid gap-2 px-1 text-xs">
-            <Item label="Uploaded">
+            <Item label={call.source === "upload" ? "Uploaded" : "Received"}>
               {dateFmt.format(new Date(call.created_at))}
             </Item>
+            <Item label="Source">
+              {SOURCE_LABEL[call.source] ?? call.source}
+              {call.external_ref ? ` · ${call.external_ref}` : ""}
+            </Item>
+            {call.audit_reason && call.audited && (
+              <Item label="Audited">
+                {AUDIT_REASON[call.audit_reason] ?? call.audit_reason}
+              </Item>
+            )}
+            {call.queue && <Item label="Queue">{call.queue}</Item>}
             <Item label="File">
               {call.file_size ? formatBytes(call.file_size) : "—"}
               {call.audio_channels
@@ -240,6 +264,46 @@ export default async function CallPage({
         </aside>
       </PageBody>
     </>
+  );
+}
+
+function NotAuditedNotice({
+  reason,
+  expiresAt,
+  audioGone,
+  canAudit,
+  callId,
+}: {
+  reason: string | null;
+  expiresAt: string | null;
+  audioGone: boolean;
+  canAudit: boolean;
+  callId: string;
+}) {
+  const expired =
+    audioGone || (expiresAt ? Date.parse(expiresAt) < Date.now() : false);
+  return (
+    <div className="bg-card grid gap-3 rounded-xl border border-dashed p-5 text-sm">
+      <p className="flex items-start gap-2">
+        <CircleDashed className="text-muted-foreground mt-0.5 size-4 shrink-0" />
+        <span>
+          <span className="font-medium">Not audited.</span>{" "}
+          <span className="text-muted-foreground">
+            {reason ? `${AUDIT_REASON[reason] ?? reason}. ` : ""}
+            {expired
+              ? "Its audio was kept for 7 days and has been removed."
+              : expiresAt
+                ? `Its audio is kept until ${dateFmt.format(new Date(expiresAt))}, so you can still audit it.`
+                : "You can still audit it."}
+          </span>
+        </span>
+      </p>
+      {canAudit && !expired && (
+        <div>
+          <AuditCallButton callId={callId} />
+        </div>
+      )}
+    </div>
   );
 }
 
