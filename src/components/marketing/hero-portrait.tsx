@@ -50,8 +50,12 @@ const hash = (n: number) => {
   return x - Math.floor(x);
 };
 
-function decode(): P[] {
-  const { cols, rows, cells } = PORTRAIT;
+/** Light pages get dark dots; dark pages get light dots sized by brightness. */
+const isDark = () => document.documentElement.classList.contains("dark");
+
+function decode(dark: boolean): P[] {
+  const { cols, rows } = PORTRAIT;
+  const cells = dark ? PORTRAIT.cellsDark : PORTRAIT.cells;
   const sx = W / cols;
   const sy = H / rows;
   const out: P[] = [];
@@ -117,7 +121,8 @@ export function HeroPortrait() {
     if (!ctx) return;
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const parts = decode();
+    let dark = isDark();
+    let parts = decode(dark);
     const colors = { ink: "#0b0f1a", brand: "#4b5e0b", lime: "#d8f679" };
     const readColors = () => {
       const cs = getComputedStyle(box);
@@ -324,6 +329,10 @@ export function HeroPortrait() {
 
     const mo = new MutationObserver(() => {
       readColors();
+      if (isDark() !== dark) {
+        dark = isDark();
+        parts = decode(dark);
+      }
       if (!running || still) requestAnimationFrame(frame);
     });
     mo.observe(document.documentElement, {
