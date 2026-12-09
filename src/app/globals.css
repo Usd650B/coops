@@ -18,6 +18,12 @@
   --brand-ink: #4b5e0b;
   --brand-soft: #f1fbd2;
 
+  /* Logo: ink tile, lime + paper rings; wordmark in currentColor */
+  --logo-tile: #0b0f1a;
+  --logo-ring-a: #d8f679;
+  --logo-ring-b: #f7f5f0;
+  --logo-o2: currentColor;
+
   --radius: 0.625rem;
   --background: #f7f5f0;
   --foreground: #0b0f1a;
@@ -68,6 +74,11 @@
   --primary-foreground: #0b0f1a;
   --brand-ink: #d8f679;
   --brand-soft: #232c10;
+  /* On dark: lime tile with ink rings; the wordmark's second o turns lime */
+  --logo-tile: #d8f679;
+  --logo-ring-a: #0b0f1a;
+  --logo-ring-b: #0b0f1a;
+  --logo-o2: #d8f679;
   --secondary: #1a2135;
   --secondary-foreground: #f0eee8;
   --muted: #1a2135;

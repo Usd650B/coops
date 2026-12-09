@@ -1,4 +1,5 @@
 /* Product stills rendered by next/og (Satori): flex layout only, every multi-child div is display:flex. */
+import { svgDataUrl, symbolSvgString, wordmarkSvgString } from "@/components/brand/logo-geometry";
 import type { ReactNode } from "react";
 
 export const SHOT_SIZE = { width: 1200, height: 750 };
@@ -28,14 +29,19 @@ export function shotBlurDataUrl(): string {
   return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
 }
 
+const SHOT_SYMBOL = svgDataUrl(symbolSvgString({ bg: C.brand, c1: C.ink, c2: C.ink }));
+const SHOT_WORDMARK = svgDataUrl(wordmarkSvgString({ fg: "#FFFFFF", o2: C.brand }));
+
 function Frame({ active, title, children }: { active: string; title: string; children: ReactNode }) {
   const nav = ["Calls", "Scorecards", "Coaching", "Insights", "Exports"];
   return (
     <div style={{ display: "flex", width: "100%", height: "100%", background: C.paper, color: C.ink, fontSize: 18 }}>
       <div style={{ display: "flex", flexDirection: "column", width: 210, background: C.ink, color: "#fff", padding: "28px 18px", gap: 6 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 22, fontWeight: 700, marginBottom: 24 }}>
-          <div style={{ display: "flex", width: 30, height: 30, borderRadius: 8, background: C.brand }} />
-          Coops
+          {/* eslint-disable-next-line @next/next/no-img-element -- Satori renders <img> only */}
+          <img src={SHOT_SYMBOL} width={30} height={30} alt="" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- Satori renders <img> only */}
+          <img src={SHOT_WORDMARK} width={58} height={22} alt="Coops" style={{ marginTop: 4 }} />
         </div>
         {nav.map((n) => (
           <div

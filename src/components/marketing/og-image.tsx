@@ -1,6 +1,11 @@
 import { ImageResponse } from "next/og";
 import { marketingDict } from "@/i18n/marketing";
 import type { Locale } from "@/lib/marketing/data";
+import { svgDataUrl, symbolSvgString, WORDMARK, wordmarkSvgString } from "@/components/brand/logo-geometry";
+
+const SYMBOL_IMG = svgDataUrl(symbolSvgString({ bg: "#D8F679", c1: "#0B0F1A", c2: "#0B0F1A" }));
+const WORDMARK_IMG = svgDataUrl(wordmarkSvgString({ fg: "#F7F5F0", o2: "#D8F679" }));
+const WM_H = 50;
 
 export const ogSize = { width: 1200, height: 630 };
 
@@ -10,9 +15,11 @@ export function renderOgImage(locale: Locale) {
   return new ImageResponse(
     (
       <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: "100%", height: "100%", background: "#0B0F1A", color: "#F7F5F0", padding: 72 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 36, fontWeight: 600 }}>
-          <div style={{ display: "flex", width: 56, height: 56, borderRadius: 14, background: "#D8F679" }} />
-          Coops
+        <div style={{ display: "flex", alignItems: "flex-start", gap: 18 }}>
+          {/* eslint-disable-next-line @next/next/no-img-element -- Satori renders <img> only */}
+          <img src={SYMBOL_IMG} width={64} height={64} alt="" />
+          {/* eslint-disable-next-line @next/next/no-img-element -- Satori renders <img> only */}
+          <img src={WORDMARK_IMG} width={Math.round((WM_H * WORDMARK.width) / WORDMARK.height)} height={WM_H} alt="Coops" style={{ marginTop: 32 - (30 / WORDMARK.height) * WM_H }} />
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
           <div style={{ fontSize: 76, lineHeight: 1.05, fontFamily: "serif", letterSpacing: -1 }}>

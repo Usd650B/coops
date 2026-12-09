@@ -192,7 +192,7 @@ export function WorkspaceShell({
     <div className="flex h-full flex-col">
       <div className="flex h-12 shrink-0 items-center gap-2 px-3">
         <Link href={home} className="hover:bg-sidebar-accent flex min-w-0 items-center gap-2 rounded-md px-1.5 py-1" aria-label="Coops home">
-          <Logo />
+          <Logo className="h-6" />
         </Link>
         <button
           type="button"
@@ -316,8 +316,8 @@ export function WorkspaceShell({
             <nav aria-label="Breadcrumb" className="min-w-0">
               <ol className="flex items-center gap-1 text-sm">
                 <li className="flex items-center">
-                  <Link href={home} className="hover:bg-muted flex items-center gap-1.5 rounded-md px-1.5 py-1 font-medium">
-                    <Logo />
+                  <Link href={home} className="hover:bg-muted flex items-center gap-1.5 rounded-md px-1.5 py-1.5 font-medium">
+                    <Logo className="h-5" />
                   </Link>
                 </li>
                 <li aria-hidden="true" className="text-muted-foreground/60">

@@ -14,7 +14,8 @@
     "test:db": "supabase test db",
     "db:push": "supabase db push",
     "db:types": "supabase gen types typescript --linked > src/lib/supabase/database.types.ts",
-    "check": "npm run lint && npm run typecheck && npm run test"
+    "check": "npm run lint && npm run typecheck && npm run test",
+    "brand": "node scripts/brand/generate.mjs"
   },
   "dependencies": {
     "@radix-ui/react-slot": "^1.5.3",
