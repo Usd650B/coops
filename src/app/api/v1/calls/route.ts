@@ -57,7 +57,7 @@ export async function POST(request: Request) {
   if (body.agent) {
     const { data: agents } = await supabase
       .from("agents")
-      .select("id, display_name, external_id, archived")
+      .select("id, display_name, external_id, platform_user_id, archived")
       .eq("org_id", auth.orgId);
     agentId = matchAgentByIdentity(agents ?? [], [body.agent]);
   }

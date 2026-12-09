@@ -58,7 +58,7 @@ const IAM_POLICY = `{
     {
       "Sid": "ContactDetails",
       "Effect": "Allow",
-      "Action": ["connect:DescribeContact", "connect:DescribeUser", "connect:DescribeQueue"],
+      "Action": ["connect:DescribeContact", "connect:DescribeUser", "connect:DescribeQueue", "connect:SearchUsers"],
       "Resource": [
         "arn:aws:connect:REGION:ACCOUNT_ID:instance/INSTANCE_ID",
         "arn:aws:connect:REGION:ACCOUNT_ID:instance/INSTANCE_ID/*"

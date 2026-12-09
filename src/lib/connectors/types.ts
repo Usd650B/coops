@@ -1,5 +1,8 @@
 /** Shared shapes for phone-system connectors (Amazon Connect, Genesys Cloud). */
 
+import type { PlatformAgent } from "@/lib/agents/import";
+export type { PlatformAgent };
+
 export type ConnectorKind = "amazon_connect" | "genesys_cloud";
 
 /** A finished call the platform has a recording for. */
@@ -33,7 +36,12 @@ export interface Connector {
     known: (refs: string[]) => Promise<Set<string>>,
   ): Promise<PollResult>;
   fetchAudio(ref: Record<string, string>): Promise<FetchedAudio>;
+  /** Lists the platform's users (agents), for bulk import. */
+  listAgents(): Promise<PlatformAgent[]>;
 }
+
+/** Most users read from a phone system in one import. */
+export const MAX_PLATFORM_AGENTS = 5000;
 
 /** An error whose message can be shown to the customer as-is. `permanent` = retrying won't help. */
 export class ConnectorError extends Error {
@@ -57,11 +65,13 @@ type AgentLike = {
   id: string;
   display_name: string;
   external_id: string | null;
+  platform_user_id?: string | null;
   archived?: boolean;
 };
 
 /**
- * Matches a platform agent to a Coops agent: first by agent ID (case-insensitive) against
+ * Matches a platform agent to a Coops agent: first by the phone-system user id the agent
+ * was imported with, then by agent ID (case-insensitive) against
  * any identity the platform gave (user id, username, email), then by exact display name.
  * Returns null when nothing or more than one agent matches.
  */
@@ -72,6 +82,10 @@ export function matchAgentByIdentity(
   const ids = identities.map((i) => i.trim().toLowerCase()).filter(Boolean);
   if (!ids.length) return null;
   const active = agents.filter((a) => !a.archived);
+  const byPlatform = active.filter(
+    (a) => a.platform_user_id && ids.includes(a.platform_user_id.toLowerCase()),
+  );
+  if (byPlatform.length === 1) return byPlatform[0]!.id;
   const byId = active.filter(
     (a) => a.external_id && ids.includes(a.external_id.toLowerCase()),
   );

@@ -2,6 +2,8 @@ import { notFound } from "next/navigation";
 import { requireOrg } from "@/lib/auth/session";
 import { can } from "@/lib/orgs/roles";
 import { createClient } from "@/lib/supabase/server";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { CONNECTOR_LABELS, type ConnectorKind } from "@/lib/connectors";
 import {
   Card,
   CardContent,
@@ -10,6 +12,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { AgentForm, AgentRow } from "./agent-forms";
+import { AgentImport } from "./agent-import";
 
 export const metadata = { title: "Agents" };
 
@@ -23,18 +26,32 @@ export default async function AgentsPage({
   if (!can(role, "agents.manage")) notFound();
 
   const supabase = await createClient();
-  const [{ data: agents }, { data: members }] = await Promise.all([
-    supabase
-      .from("agents")
-      .select("*")
-      .eq("org_id", org.id)
-      .order("archived")
-      .order("display_name"),
-    supabase
-      .from("org_members")
-      .select("user_id, role, profile:profiles(full_name, email)")
-      .eq("org_id", org.id),
-  ]);
+  const [{ data: agents }, { data: members }, { data: conns }] =
+    await Promise.all([
+      supabase
+        .from("agents")
+        .select("*")
+        .eq("org_id", org.id)
+        .order("archived")
+        .order("display_name"),
+      supabase
+        .from("org_members")
+        .select("user_id, role, profile:profiles(full_name, email)")
+        .eq("org_id", org.id),
+      // Names only; the credentials never leave the server.
+      createAdminClient()
+        .from("phone_connections")
+        .select("id, kind, name")
+        .eq("org_id", org.id)
+        .order("created_at"),
+    ]);
+  const connections = (conns ?? []).map((c) => ({
+    id: c.id,
+    label:
+      (conns?.length ?? 0) > 1
+        ? `${c.name} (${CONNECTOR_LABELS[c.kind as ConnectorKind]})`
+        : CONNECTOR_LABELS[c.kind as ConnectorKind],
+  }));
   const people = (
     (members ?? []) as unknown as {
       user_id: string;
@@ -48,12 +65,38 @@ export default async function AgentsPage({
       : (m.profile?.email ?? m.user_id),
     role: m.role,
   }));
+  const memberEmails = (
+    (members ?? []) as unknown as {
+      user_id: string;
+      profile: { email: string } | null;
+    }[]
+  )
+    .filter((m) => m.profile?.email)
+    .map((m) => ({ id: m.user_id, email: m.profile!.email }));
 
   return (
     <div className="grid gap-6">
       <Card>
         <CardHeader>
-          <CardTitle>Add an agent</CardTitle>
+          <CardTitle>Import agents</CardTitle>
+          <CardDescription>
+            Add your whole team at once from a spreadsheet, or straight from
+            your phone system.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <AgentImport
+            orgId={org.id}
+            existing={agents ?? []}
+            members={memberEmails}
+            connections={connections}
+          />
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Add one agent</CardTitle>
           <CardDescription>
             Calls are assigned to an agent when their ID appears in the file
             name (for example <code>20261201_AG102.wav</code>), or when the file

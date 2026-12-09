@@ -194,8 +194,17 @@ export type AgentRow = {
   display_name: string;
   external_id: string | null;
   filename_pattern: string | null;
+  /** The agent's user id in Amazon Connect / Genesys Cloud, when imported from there. */
+  platform_user_id: string | null;
+  source: AgentSource;
   archived: boolean;
 } & Timestamps;
+
+export type AgentSource =
+  | "manual"
+  | "spreadsheet"
+  | "amazon_connect"
+  | "genesys_cloud";
 
 export type UploadBatchRow = {
   id: string;

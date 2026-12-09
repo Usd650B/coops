@@ -12,6 +12,13 @@ import type { AgentRow as Agent } from "@/lib/supabase/database.types";
 
 type Person = { id: string; label: string; role: string };
 
+const SOURCE_LABEL: Record<Agent["source"], string | null> = {
+  manual: null,
+  spreadsheet: "from spreadsheet",
+  amazon_connect: "from Amazon Connect",
+  genesys_cloud: "from Genesys Cloud",
+};
+
 export function AgentForm({
   orgId,
   people,
@@ -140,6 +147,7 @@ export function AgentRow({
         <span className="text-muted-foreground text-xs">
           {[
             agent.external_id && `ID ${agent.external_id}`,
+            SOURCE_LABEL[agent.source],
             agent.filename_pattern && `pattern “${agent.filename_pattern}”`,
             linked ? `login ${linked.label}` : "no login",
           ]

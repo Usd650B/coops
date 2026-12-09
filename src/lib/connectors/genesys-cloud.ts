@@ -5,10 +5,12 @@ import {
   ConnectorError,
   FIRST_SYNC_LOOKBACK_MS,
   MAX_CALLS_PER_POLL,
+  MAX_PLATFORM_AGENTS,
   OVERLAP_MS,
   type Connector,
   type DiscoveredCall,
   type FetchedAudio,
+  type PlatformAgent,
 } from "./types";
 
 /**
@@ -211,6 +213,36 @@ export function createGenesysConnector(
         .filter((c) => !have.has(c.externalRef))
         .slice(0, MAX_CALLS_PER_POLL);
       return { calls, cursor: { since: now.toISOString() } };
+    },
+
+    async listAgents() {
+      const out: PlatformAgent[] = [];
+      for (let page = 1; page <= MAX_PLATFORM_AGENTS / 100; page++) {
+        const res = await call<{
+          entities?: {
+            id?: string;
+            name?: string;
+            email?: string;
+            username?: string;
+          }[];
+          pageCount?: number;
+        }>(
+          `/api/v2/users?pageSize=100&pageNumber=${page}&state=active`,
+          {},
+          "listing users",
+        );
+        for (const u of res.entities ?? []) {
+          if (!u.id) continue;
+          out.push({
+            platformUserId: u.id,
+            name: u.name?.trim() || u.username || u.id,
+            username: u.username ?? null,
+            email: u.email ?? null,
+          });
+        }
+        if (!res.pageCount || page >= res.pageCount) break;
+      }
+      return out;
     },
 
     async fetchAudio(ref): Promise<FetchedAudio> {

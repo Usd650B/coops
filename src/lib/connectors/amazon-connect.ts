@@ -10,14 +10,17 @@ import {
   DescribeContactCommand,
   DescribeQueueCommand,
   DescribeUserCommand,
+  SearchUsersCommand,
 } from "@aws-sdk/client-connect";
 import {
   ConnectorError,
   FIRST_SYNC_LOOKBACK_MS,
   MAX_CALLS_PER_POLL,
+  MAX_PLATFORM_AGENTS,
   OVERLAP_MS,
   type Connector,
   type DiscoveredCall,
+  type PlatformAgent,
 } from "./types";
 
 /**
@@ -333,6 +336,39 @@ export function createAmazonConnectConnector(
           );
         throw explain(err, "downloading the recording");
       }
+    },
+
+    async listAgents() {
+      const out: PlatformAgent[] = [];
+      let token: string | undefined;
+      try {
+        do {
+          const res = await connect.send(
+            new SearchUsersCommand({
+              InstanceId: config.instanceId,
+              MaxResults: 100,
+              NextToken: token,
+            }),
+          );
+          for (const u of res.Users ?? []) {
+            if (!u.Id) continue;
+            const name = [u.IdentityInfo?.FirstName, u.IdentityInfo?.LastName]
+              .filter(Boolean)
+              .join(" ")
+              .trim();
+            out.push({
+              platformUserId: u.Id,
+              name: name || u.Username || u.Id,
+              username: u.Username ?? null,
+              email: null,
+            });
+          }
+          token = res.NextToken;
+        } while (token && out.length < MAX_PLATFORM_AGENTS);
+      } catch (err) {
+        throw explain(err, "listing users (connect:SearchUsers)");
+      }
+      return out.slice(0, MAX_PLATFORM_AGENTS);
     },
   };
 }

@@ -252,6 +252,19 @@ tests/unit  tests/e2e
 - [ ] **Needs ANTHROPIC_API_KEY + real transcripts** to judge grading quality on Swahili/English calls and
       to tune effort (medium) and the 0.6 review threshold
 - [ ] Human review / overrides and the Review queue → Phase 5
+### Agent bulk import ✅ (phone-system import not yet tried on a real Connect/Genesys)
+- [x] Migration `…0900_agent_import` — applied to `coop`: `agents.platform_user_id` (unique per org) and
+      `agents.source` (manual / spreadsheet / amazon_connect / genesys_cloud)
+- [x] Settings → Agents → Import: Excel (.xlsx, read in the browser with `read-excel-file`) or CSV/TSV
+      (`,` `;` tab); columns guessed from English/Swahili headers and adjustable; preview shows new / update /
+      no change / skipped with reasons before anything is saved; template CSV; up to 1000 rows; email links
+      a Coops login. Re-importing updates matched agents (by ID, else exact name) and never deletes
+- [x] Phone system: reads users from Amazon Connect (`connect:SearchUsers`, added to the IAM policy shown)
+      or Genesys Cloud (`/api/v2/users`, active); pick who to import; agents keep their platform user id so
+      calls match exactly and re-imports only add new people; IDs set by hand are kept
+- [x] Tested in browser against `coop` (xlsx with Swahili headers, CSV re-import, no-connection notice);
+      133 unit tests (Connect and Genesys listings mocked); test agents removed
+- [ ] Existing Connect connections need `connect:SearchUsers` added to their IAM policy before importing
 ### Phase 5 — Review experience
 ### Phase 6 — Coaching & analytics
 ### Phase 7 — Billing
