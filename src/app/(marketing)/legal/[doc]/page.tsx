@@ -26,7 +26,7 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
   const title = DOCS[doc as Doc];
   if (!title) notFound();
   return (
-    <MarketingPageShell locale="en">
+    <MarketingPageShell locale="en" page={doc as Doc}>
       <ProseHeader eyebrow="Legal" title={title} />
       <div className="mx-auto max-w-3xl px-5 pb-24 sm:px-8">
         <div className="border-review/60 bg-review-soft text-review rounded-xl border-2 border-dashed p-6 text-sm" role="note">

@@ -11,6 +11,7 @@ import {
   CircleHelp,
   CirclePlay,
   FileLock2,
+  FileText,
   Globe2,
   House,
   LayoutGrid,
@@ -61,23 +62,40 @@ const GROUPS: { group: keyof MarketingDict["workspace"]["groups"]; pages: { key:
 ];
 const ALL_PAGES = GROUPS.flatMap((g) => g.pages);
 
+/** Stand-alone marketing pages that live in the same frame. */
+export type Subpage = "demo" | "securityPage" | "terms" | "privacy" | "dpa";
+const SUBPAGE_ICON: Record<Subpage, LucideIcon> = {
+  demo: CalendarDays,
+  securityPage: FileLock2,
+  terms: FileText,
+  privacy: FileText,
+  dpa: FileText,
+};
+
 /**
  * Workspace-style frame for the landing page: a sidebar listing the page's sections like
  * documents (with scroll-spy), a slim top bar with a breadcrumb, and a wide content column.
- * Below `lg` the sidebar becomes a modal drawer.
+ * Below `lg` the sidebar becomes a modal drawer. On a sub-page (`subpage` set) the section
+ * links point back to the landing page and the breadcrumb names the sub-page instead.
  */
 export function WorkspaceShell({
   dict,
   locale,
+  subpage,
+  alternatePath,
   children,
 }: {
   dict: MarketingDict;
   locale: Locale;
+  subpage?: Subpage;
+  /** Language-switch targets for this page. */
+  alternatePath?: { en: string; sw: string };
   children: React.ReactNode;
 }) {
   const ws = dict.workspace;
   const home = localePath(locale);
-  const [active, setActive] = useState<string>("overview");
+  const onLanding = !subpage;
+  const [active, setActive] = useState<string | null>(onLanding ? "overview" : null);
   const [drawer, setDrawer] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
@@ -85,6 +103,7 @@ export function WorkspaceShell({
 
   // Scroll-spy: the section crossing the upper third of the viewport is "current".
   useEffect(() => {
+    if (!onLanding) return;
     const els = ALL_PAGES.map((p) => document.getElementById(p.id)).filter((e): e is HTMLElement => !!e);
     const io = new IntersectionObserver(
       (entries) => {
@@ -94,7 +113,7 @@ export function WorkspaceShell({
     );
     els.forEach((el) => io.observe(el));
     return () => io.disconnect();
-  }, []);
+  }, [onLanding]);
 
   const closeDrawer = useCallback(() => {
     setDrawer(false);
@@ -137,8 +156,37 @@ export function WorkspaceShell({
     return () => mq.removeEventListener("change", onChange);
   }, []);
 
-  const current = ALL_PAGES.find((p) => p.id === active) ?? ALL_PAGES[0]!;
-  const CurrentIcon = current.icon;
+  const section = ALL_PAGES.find((p) => p.id === active) ?? ALL_PAGES[0]!;
+  const subLabel: Record<Subpage, string> = {
+    demo: ws.links.demo,
+    securityPage: ws.links.securityPage,
+    terms: dict.footer.links.terms,
+    privacy: dict.footer.links.privacy,
+    dpa: dict.footer.links.dpa,
+  };
+  const subHref: Record<Subpage, string> = {
+    demo: "/demo",
+    securityPage: localePath(locale, "/security"),
+    terms: "/legal/terms",
+    privacy: "/legal/privacy",
+    dpa: "/legal/dpa",
+  };
+  const crumb = subpage
+    ? { href: subHref[subpage], label: subLabel[subpage], Icon: SUBPAGE_ICON[subpage], current: "page" as const }
+    : { href: `#${section.id}`, label: ws.pages[section.key], Icon: section.icon, current: "location" as const };
+  const sectionHref = (id: string) => (onLanding ? `#${id}` : `${home}#${id}`);
+  const routeLink = (key: Subpage, inDrawer: boolean, icon?: LucideIcon) => (
+    <SideLink
+      key={key}
+      href={subHref[key]}
+      icon={icon ?? SUBPAGE_ICON[key]}
+      label={subLabel[key]}
+      current={subpage === key}
+      currentKind="page"
+      onNavigate={inDrawer ? closeDrawer : undefined}
+    />
+  );
+  const languages = alternatePath ?? { en: localePath("en"), sw: localePath("sw") };
 
   const sidebar = (inDrawer: boolean) => (
     <div className="flex h-full flex-col">
@@ -158,7 +206,7 @@ export function WorkspaceShell({
 
       <nav aria-label={ws.sidebar} className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
         <ul className="grid gap-px">
-          <SideLink href="/demo" icon={CalendarDays} label={ws.links.demo} onNavigate={inDrawer ? closeDrawer : undefined} />
+          {routeLink("demo", inDrawer)}
           <SideLink href="/login" icon={LogIn} label={ws.links.login} onNavigate={inDrawer ? closeDrawer : undefined} />
         </ul>
 
@@ -169,11 +217,11 @@ export function WorkspaceShell({
               {g.pages.map((p) => (
                 <SideLink
                   key={p.id}
-                  href={`#${p.id}`}
+                  href={sectionHref(p.id)}
                   icon={p.icon}
                   label={ws.pages[p.key]}
                   current={active === p.id}
-                  onNavigate={inDrawer ? () => setDrawer(false) : undefined}
+                  onNavigate={inDrawer ? (onLanding ? () => setDrawer(false) : closeDrawer) : undefined}
                 />
               ))}
             </ul>
@@ -183,7 +231,7 @@ export function WorkspaceShell({
         <div className="mt-5">
           <p className="text-muted-foreground px-2 pb-1 text-xs font-medium">{ws.groups.more}</p>
           <ul className="grid gap-px">
-            <SideLink href={localePath(locale, "/security")} icon={FileLock2} label={ws.links.securityPage} onNavigate={inDrawer ? closeDrawer : undefined} />
+            {(["securityPage", "terms", "privacy", "dpa"] as const).map((k) => routeLink(k, inDrawer))}
           </ul>
         </div>
       </nav>
@@ -194,7 +242,7 @@ export function WorkspaceShell({
           {(["en", "sw"] as const).map((l) => (
             <Link
               key={l}
-              href={localePath(l)}
+              href={languages[l]}
               hrefLang={l}
               lang={l}
               aria-current={locale === l ? "true" : undefined}
@@ -276,14 +324,14 @@ export function WorkspaceShell({
                   <ChevronRight className="size-3.5" />
                 </li>
                 <li className="min-w-0">
-                  <a
-                    href={`#${current.id}`}
-                    aria-current="location"
+                  <Link
+                    href={crumb.href}
+                    aria-current={crumb.current}
                     className="hover:bg-muted flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1"
                   >
-                    <CurrentIcon className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
-                    <span className="truncate">{ws.pages[current.key]}</span>
-                  </a>
+                    <crumb.Icon className="text-muted-foreground size-4 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{crumb.label}</span>
+                  </Link>
                 </li>
               </ol>
             </nav>
@@ -312,12 +360,14 @@ function SideLink({
   icon: Icon,
   label,
   current,
+  currentKind = "location",
   onNavigate,
 }: {
   href: string;
   icon: LucideIcon;
   label: string;
   current?: boolean;
+  currentKind?: "location" | "page";
   onNavigate?: () => void;
 }) {
   const cls = cn(
@@ -336,11 +386,11 @@ function SideLink({
   return (
     <li>
       {href.startsWith("#") ? (
-        <a href={href} className={cls} aria-current={current ? "location" : undefined} onClick={onNavigate}>
+        <a href={href} className={cls} aria-current={current ? currentKind : undefined} onClick={onNavigate}>
           {inner}
         </a>
       ) : (
-        <Link href={href} className={cls} onClick={onNavigate}>
+        <Link href={href} className={cls} aria-current={current ? currentKind : undefined} onClick={onNavigate}>
           {inner}
         </Link>
       )}

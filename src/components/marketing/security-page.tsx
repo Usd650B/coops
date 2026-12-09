@@ -16,7 +16,7 @@ export function securityMetadata(locale: Locale): Metadata {
 export function SecurityPage({ locale }: { locale: Locale }) {
   const c = securityCopy[locale];
   return (
-    <MarketingPageShell locale={locale} alternatePath={{ en: "/security", sw: "/sw/security" }}>
+    <MarketingPageShell locale={locale} page="securityPage" alternatePath={{ en: "/security", sw: "/sw/security" }}>
       <ProseHeader eyebrow={c.eyebrow} title={c.title} lead={c.lead} />
       <div className="mx-auto grid max-w-3xl gap-10 px-5 pb-24 sm:px-8">
         {c.blocks.map((b) => (

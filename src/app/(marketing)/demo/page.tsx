@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function DemoPage() {
   return (
-    <MarketingPageShell locale="en">
+    <MarketingPageShell locale="en" page="demo">
       <ProseHeader
         eyebrow="Book a demo"
         title="See your own calls scored"
