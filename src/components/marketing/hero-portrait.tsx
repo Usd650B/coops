@@ -1,26 +1,27 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { PORTRAIT } from "./portrait-data";
 
 /**
  * Hero art: a halftone particle portrait of a call-centre agent in a headset (head and
- * shoulders), drawn procedurally — no photo, no real person. The particles gather into the
- * portrait, then idle: she breathes, blinks, talks (her lips move and voice waves leave the
- * microphone), and the dots part around the pointer. Static under prefers-reduced-motion,
- * paused while off screen.
+ * shoulders). The dot sizes are baked from a photo by scripts/portrait/generate.mjs; the
+ * photo itself is never shipped. The particles gather into the portrait, then idle: she
+ * breathes, blinks, talks (her lips move), the caller's voice ripples out of her headset, and
+ * the dots part around the pointer. Static under prefers-reduced-motion, paused off screen.
  */
 
 /** Logical drawing space; the canvas scales it to fit. */
 const W = 300;
 const H = 360;
-const STEP = 3.1;
-const PIVOT = { x: 150, y: 232 }; // the head turns about the base of the neck
-const MIC = { x: 127, y: 199 };
+const PIVOT = { x: 172, y: 236 }; // the head turns about the base of the neck
+const EAR = { x: 228, y: 152 }; // right ear cup: where the voice waves come from
 const EYES = [
-  { x: 131, y: 142 },
-  { x: 169, y: 142 },
+  { x: 136, y: 118 },
+  { x: 190, y: 131 },
 ];
-const MOUTH = { x: 150, y: 188 };
+const MOUTH = { x: 155, y: 172 };
+const HEAD = { x: 162, y: 118, rx: 84, ry: 108 };
 
 type Kind = 0 | 1; // 0 ink, 1 brand (headset)
 type Group = "head" | "body" | "eye" | "mouth";
@@ -43,220 +44,55 @@ type P = {
   vy: number;
 };
 
-function drawScene(ctx: CanvasRenderingContext2D, headset: boolean) {
-  const tone = (d: number) => {
-    const v = Math.round(255 * (1 - d));
-    return `rgb(${v},${v},${v})`;
-  };
-  ctx.fillStyle = "#fff";
-  ctx.fillRect(0, 0, W, H);
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
+/** Small deterministic hash so the jitter is the same on every load. */
+const hash = (n: number) => {
+  const x = Math.sin(n * 127.1 + 311.7) * 43758.5453;
+  return x - Math.floor(x);
+};
 
-  if (headset) {
-    ctx.strokeStyle = "#000";
-    ctx.fillStyle = "#000";
-    // Band over the head
-    ctx.lineWidth = 7;
-    ctx.beginPath();
-    ctx.ellipse(150, 138, 79, 84, 0, Math.PI * 1.06, Math.PI * 1.94);
-    ctx.stroke();
-    // Ear cups
-    for (const x of [79, 221]) {
-      ctx.beginPath();
-      ctx.ellipse(x, 148, 14, 23, 0, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Microphone boom and capsule
-    ctx.lineWidth = 4.2;
-    ctx.beginPath();
-    ctx.moveTo(84, 166);
-    ctx.quadraticCurveTo(92, 204, MIC.x - 6, MIC.y + 1);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.ellipse(MIC.x, MIC.y, 8, 5.5, -0.15, 0, Math.PI * 2);
-    ctx.fill();
-    return;
-  }
-
-  // Shoulders and top
-  const shirt = ctx.createLinearGradient(0, 0, W, 0);
-  shirt.addColorStop(0, tone(0.55));
-  shirt.addColorStop(0.45, tone(0.3));
-  shirt.addColorStop(1, tone(0.62));
-  ctx.fillStyle = shirt;
-  ctx.beginPath();
-  ctx.moveTo(6, H);
-  ctx.bezierCurveTo(10, 300, 40, 276, 100, 262);
-  ctx.quadraticCurveTo(150, 252, 200, 262);
-  ctx.bezierCurveTo(260, 276, 290, 300, 294, H);
-  ctx.closePath();
-  ctx.fill();
-
-  // Neck, shaded under the jaw
-  const neck = ctx.createLinearGradient(0, 196, 0, 268);
-  neck.addColorStop(0, tone(0.82));
-  neck.addColorStop(0.45, tone(0.46));
-  neck.addColorStop(1, tone(0.36));
-  ctx.fillStyle = neck;
-  ctx.beginPath();
-  ctx.moveTo(127, 196);
-  ctx.lineTo(126, 252);
-  ctx.quadraticCurveTo(150, 300, 174, 252);
-  ctx.lineTo(173, 196);
-  ctx.closePath();
-  ctx.fill();
-
-  // Collar edges of the V-neck
-  ctx.strokeStyle = tone(0.85);
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(112, 259);
-  ctx.quadraticCurveTo(132, 268, 150, 300);
-  ctx.quadraticCurveTo(168, 268, 188, 259);
-  ctx.stroke();
-
-  // Hair: volume behind the head and a high bun
-  ctx.fillStyle = tone(0.93);
-  ctx.beginPath();
-  ctx.ellipse(150, 126, 74, 80, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.beginPath();
-  ctx.ellipse(150, 44, 33, 27, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Ears
-  ctx.fillStyle = tone(0.62);
-  for (const x of [96, 204]) {
-    ctx.beginPath();
-    ctx.ellipse(x, 152, 8, 14, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Face, lit from the upper left
-  const face = ctx.createRadialGradient(132, 128, 6, 150, 150, 76);
-  face.addColorStop(0, tone(0.2));
-  face.addColorStop(0.6, tone(0.34));
-  face.addColorStop(1, tone(0.62));
-  ctx.fillStyle = face;
-  ctx.beginPath();
-  ctx.moveTo(98, 140);
-  ctx.bezierCurveTo(98, 90, 202, 90, 202, 140);
-  ctx.bezierCurveTo(202, 182, 178, 214, 150, 216);
-  ctx.bezierCurveTo(122, 214, 98, 182, 98, 140);
-  ctx.fill();
-
-  // Hairline, swept to one side
-  ctx.fillStyle = tone(0.93);
-  ctx.beginPath();
-  ctx.moveTo(96, 136);
-  ctx.bezierCurveTo(96, 84, 160, 70, 204, 112);
-  ctx.lineTo(204, 132);
-  ctx.bezierCurveTo(186, 112, 160, 106, 140, 108);
-  ctx.bezierCurveTo(118, 110, 104, 120, 100, 140);
-  ctx.closePath();
-  ctx.fill();
-
-  // Brows
-  ctx.strokeStyle = tone(0.95);
-  ctx.lineWidth = 4;
-  ctx.beginPath();
-  ctx.moveTo(119, 130);
-  ctx.quadraticCurveTo(130, 122, 142, 128);
-  ctx.moveTo(158, 128);
-  ctx.quadraticCurveTo(170, 122, 181, 130);
-  ctx.stroke();
-
-  // Eyes
-  ctx.fillStyle = tone(0.97);
-  for (const e of EYES) {
-    ctx.beginPath();
-    ctx.ellipse(e.x, e.y, 9, 4.4, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  // Upper lids
-  ctx.strokeStyle = tone(0.97);
-  ctx.lineWidth = 2.4;
-  ctx.beginPath();
-  for (const e of EYES) {
-    ctx.moveTo(e.x - 11, e.y + 1);
-    ctx.quadraticCurveTo(e.x, e.y - 8, e.x + 11, e.y);
-  }
-  ctx.stroke();
-
-  // Nose
-  ctx.strokeStyle = tone(0.72);
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.moveTo(152, 148);
-  ctx.quadraticCurveTo(156, 162, 151, 168);
-  ctx.moveTo(142, 170);
-  ctx.quadraticCurveTo(150, 175, 158, 170);
-  ctx.stroke();
-
-  // Lips, a slight smile
-  ctx.fillStyle = tone(0.86);
-  ctx.beginPath();
-  ctx.ellipse(MOUTH.x, MOUTH.y, 15, 6, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.strokeStyle = tone(0.98);
-  ctx.lineWidth = 2.2;
-  ctx.beginPath();
-  ctx.moveTo(135, 186);
-  ctx.quadraticCurveTo(150, 193, 165, 186);
-  ctx.stroke();
-}
-
-function sample(): P[] {
-  const make = () => {
-    const c = document.createElement("canvas");
-    c.width = W;
-    c.height = H;
-    return c.getContext("2d", { willReadFrequently: true })!;
-  };
-  const tone = make();
-  const set = make();
-  drawScene(tone, false);
-  drawScene(set, true);
-  const td = tone.getImageData(0, 0, W, H).data;
-  const sd = set.getImageData(0, 0, W, H).data;
-
+function decode(): P[] {
+  const { cols, rows, cells } = PORTRAIT;
+  const sx = W / cols;
+  const sy = H / rows;
   const out: P[] = [];
-  let row = 0;
-  for (let y = STEP / 2; y < H; y += STEP * 0.866, row++) {
-    for (let x = row % 2 ? STEP : STEP / 2; x < W; x += STEP) {
-      const jx = x + (Math.random() - 0.5) * 0.7;
-      const jy = y + (Math.random() - 0.5) * 0.7;
-      const i = (Math.floor(jy) * W + Math.floor(jx)) * 4;
-      const isSet = sd[i]! < 128;
-      const d = isSet ? 1 : 1 - td[i]! / 255;
-      if (d < 0.14) continue;
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const i = r * cols + c;
+      const v = parseInt(cells[i]!, 32);
+      if (!v) continue;
+      const isSet = v > 15;
+      const d = (isSet ? v - 15 : v) / 15;
+      const x = (c + 0.5 + (r % 2 ? 0.25 : -0.25)) * sx + (hash(i) - 0.5) * 0.5;
+      const y = (r + 0.5) * sy + (hash(i + 7e4) - 0.5) * 0.5;
 
-      let group: Group = jy < 222 ? "head" : "body";
+      let group: Group = "body";
+      const hx = (x - HEAD.x) / HEAD.rx;
+      const hy = (y - HEAD.y) / HEAD.ry;
+      if (hx * hx + hy * hy < 1 && y < 222) group = "head";
       let eye = -1;
       EYES.forEach((e, k) => {
-        if (Math.abs(jx - e.x) < 11 && Math.abs(jy - e.y) < 5.5) {
+        if (Math.abs(x - e.x) < 15 && Math.abs(y - e.y) < 7) {
           group = "eye";
           eye = k;
         }
       });
-      if (!isSet && Math.abs(jx - MOUTH.x) < 17 && Math.abs(jy - MOUTH.y) < 8)
+      if (!isSet && Math.abs(x - MOUTH.x) < 26 && Math.abs(y - MOUTH.y) < 11)
         group = "mouth";
 
-      const ang = Math.random() * Math.PI * 2;
-      const dist = 160 + Math.random() * 220;
+      const ang = hash(i + 1e5) * Math.PI * 2;
+      const dist = 170 + hash(i + 2e5) * 220;
       out.push({
-        bx: jx,
-        by: jy,
-        r: STEP * (isSet ? 0.6 : 0.56 * Math.sqrt(d)),
+        bx: x,
+        by: y,
+        r: sx * (isSet ? 0.62 : 0.58 * Math.sqrt(d)),
         a: isSet ? 1 : 0.35 + 0.65 * d,
         kind: isSet ? 1 : 0,
         group,
         eye,
-        phase: Math.random() * Math.PI * 2,
+        phase: hash(i + 3e5) * Math.PI * 2,
         sx: W / 2 + Math.cos(ang) * dist,
         sy: H / 2 + Math.sin(ang) * dist,
-        delay: Math.random() * 0.45 + (jy / H) * 0.25,
+        delay: hash(i + 4e5) * 0.45 + (y / H) * 0.25,
         ox: 0,
         oy: 0,
         vx: 0,
@@ -281,7 +117,7 @@ export function HeroPortrait() {
     if (!ctx) return;
 
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const parts = sample();
+    const parts = decode();
     const colors = { ink: "#0b0f1a", brand: "#4b5e0b", lime: "#d8f679" };
     const readColors = () => {
       const cs = getComputedStyle(box);
@@ -372,7 +208,7 @@ export function HeroPortrait() {
           const e = EYES[p.eye]!;
           y = e.y + (y - e.y) * blink;
         } else if (p.group === "mouth") {
-          y = MOUTH.y + (y - MOUTH.y) * (1 + talk * 0.55);
+          y = MOUTH.y + (y - MOUTH.y) * (1 + talk * 0.35);
         }
         if (p.group !== "body") {
           const dx = x - PIVOT.x;
@@ -428,21 +264,21 @@ export function HeroPortrait() {
         ctx.fill(buckets[b]!);
       }
 
-      // Waves: dotted arcs travelling out to the left of the microphone
+      // Waves: the caller's voice, dotted arcs rippling out of the right ear cup
       if (waves.length) {
-        const mx = PIVOT.x + (MIC.x - PIVOT.x) * cos - (MIC.y - PIVOT.y) * sin;
-        const my = PIVOT.y + (MIC.x - PIVOT.x) * sin + (MIC.y - PIVOT.y) * cos;
+        const mx = PIVOT.x + (EAR.x - PIVOT.x) * cos - (EAR.y - PIVOT.y) * sin;
+        const my = PIVOT.y + (EAR.x - PIVOT.x) * sin + (EAR.y - PIVOT.y) * cos;
         ctx.fillStyle = colors.brand;
         for (const w of waves) {
           const age = (t - w.born) / 2.4;
-          const rad = 34 + age * 120;
+          const rad = 16 + age * 70;
           const fade = Math.min(1, age * 5) * (1 - age);
           const spread = 0.42 + age * 0.12;
           const dots = Math.round(7 + age * 12);
           ctx.globalAlpha = fade * 0.85 * w.amp;
           const path = new Path2D();
           for (let k = 0; k < dots; k++) {
-            const ang = Math.PI * (0.94 + spread * (k / (dots - 1) - 0.5));
+            const ang = Math.PI * (-0.03 + spread * (k / (dots - 1) - 0.5));
             const x = mx + Math.cos(ang) * rad;
             const y = my + Math.sin(ang) * rad;
             const r = 1.5 * (1 - age * 0.5);
