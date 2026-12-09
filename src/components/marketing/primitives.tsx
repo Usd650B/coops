@@ -1,0 +1,79 @@
+import { cn } from "@/lib/utils";
+
+/**
+ * Landing-page section. `tone="dark"` scopes the dark theme tokens to the section, so the
+ * page alternates light/dark for rhythm and still flips correctly in full dark mode.
+ */
+export function Section({
+  id,
+  tone = "light",
+  className,
+  children,
+  labelledBy,
+  deferRender = true,
+}: {
+  id?: string;
+  tone?: "light" | "dark" | "paper";
+  className?: string;
+  children: React.ReactNode;
+  labelledBy?: string;
+  /** Skip style/layout/paint until near the viewport (content-visibility). Off for above-the-fold. */
+  deferRender?: boolean;
+}) {
+  return (
+    <section
+      id={id}
+      aria-labelledby={labelledBy}
+      className={cn(
+        "relative scroll-mt-20 py-20 sm:py-28",
+        deferRender && "[contain-intrinsic-size:auto_900px] [content-visibility:auto]",
+        tone === "dark" && "dark bg-background text-foreground",
+        tone === "paper" && "bg-card",
+        className,
+      )}
+    >
+      <div className="mx-auto w-full max-w-7xl px-5 sm:px-8">{children}</div>
+    </section>
+  );
+}
+
+export function Eyebrow({ children, className }: { children: React.ReactNode; className?: string }) {
+  return (
+    <p className={cn("text-muted-foreground mb-4 font-mono text-xs tracking-[0.18em] uppercase", className)}>
+      {children}
+    </p>
+  );
+}
+
+export function SectionTitle({
+  id,
+  children,
+  className,
+}: {
+  id?: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <h2 id={id} className={cn("max-w-[22ch] font-serif text-[length:var(--text-h2)] leading-[1.06] tracking-[-0.01em] text-balance", className)}>
+      {children}
+    </h2>
+  );
+}
+
+export function Lead({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <p className={cn("text-muted-foreground prose-measure mt-5 text-[length:var(--text-lead)] text-pretty", className)}>{children}</p>;
+}
+
+/** Dashed box shown only in development where real CMS content will go. */
+export function DevPlaceholder({ label, children }: { label: string; children: React.ReactNode }) {
+  if (process.env.NODE_ENV !== "development") return null;
+  return (
+    <div className="border-review/60 bg-review-soft text-review rounded-xl border-2 border-dashed p-6 text-sm" role="note">
+      <span className="bg-review mb-2 inline-block rounded px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-white uppercase">
+        {label}
+      </span>
+      <p>{children}</p>
+    </div>
+  );
+}

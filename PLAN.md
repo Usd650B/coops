@@ -123,7 +123,7 @@ tests/unit  tests/e2e
 ## Phase checklist
 
 ### Phase 1 — Foundation ✅
-- [x] Repo, Next.js 15.5 + TS strict (noUncheckedIndexedAccess) + Tailwind v4 + shadcn/ui, fonts (Geist, Instrument Serif)
+- [x] Repo, Next.js 15.5 + TS strict (noUncheckedIndexedAccess) + Tailwind v4 + shadcn/ui, fonts (Geist via next/font/google, Instrument Serif)
 - [x] Env validation with Zod (`src/lib/env.ts`, `.env.example`)
 - [x] Supabase clients (server, browser, admin, middleware session refresh + route guard)
 - [x] Migration `20261209000100_foundation.sql`: profiles, organizations, org_members, invitations,
@@ -140,7 +140,35 @@ tests/unit  tests/e2e
 - [ ] Follow-ups carried forward: CI workflow running `supabase test db`; i18n strings (Phase 2);
       Sentry wiring (Phase 8)
 
-### Phase 2 — Landing page
+### Phase 2 — Landing page ✅ (performance target not yet met — see below)
+- [x] Migrations `…0300_marketing_cms_pricing` (ugc_assets, testimonials, pricing_settings/tiers/plans,
+      public `marketing` bucket; publish requires consent; published videos need captions, photos need alt),
+      `…0400_demo_requests` (server-only insert), `…0500_replace_pricing_tiers` (atomic tier swap) — applied to `coop`
+- [x] Pricing engine `src/lib/pricing/calculate.ts` (whole-volume tiers, monthly minimum, annual discount, TZS) + tests
+- [x] Landing at `/` (en) and `/sw` (sw), ISR 5 min, all copy in `src/i18n/marketing.ts`: nav, hero with animated
+      product mock, UGC video wall (HLS via Mux/Cloudflare or storage, captions, lazy), problem (100 dots),
+      scroll-linked how-it-works, bento with real UI snippets, East Africa, photo strip (next/image + blur),
+      testimonials, industries + typical checks, security summary, pricing cards + calculator (USD/TZS,
+      monthly/annual), FAQ (native details), final CTA, footer with language switcher
+- [x] No invented social proof: UGC/testimonial sections hidden when empty (dev-only placeholder);
+      pricing section hidden if pricing tables unreachable; draft-pricing notice shown in dev only
+- [x] `/security` + `/sw/security` (plain description, Tanzania PDPA 2022 note, no certifications claimed),
+      `/demo` (validated, honeypot, IP rate-limited), `/legal/{terms,privacy,dpa}` placeholders (noindex)
+- [x] SEO: metadata + hreflang alternates, OG images (next/og) per locale, sitemap.xml, robots.txt, JSON-LD
+      (Organization + SoftwareApplication, no ratings), app icon
+- [x] Super-admin `/admin` (404 for non-admins; RLS enforces too): UGC upload direct to storage with
+      consent gate + blur placeholder, testimonials, pricing editor with live preview (saving clears draft),
+      demo-request inbox; all changes audited and revalidate `/` + `/sw`
+- [x] Checked in browser at 1280px and 380px (en + sw); demo form end-to-end against `coop`
+- [x] Lighthouse mobile (local prod build): Accessibility 100, Best practices 100, SEO 100, CLS 0
+- [ ] **Performance 57–84 locally (LCP ≈3.3–3.8 s simulated, TBT 0.3–2.5 s)** vs target ≥95 / LCP <2.5 s.
+      Done so far: −137 kB JS (direct `@radix-ui/react-slot`, no framer-motion), Latin-subset fonts
+      (−110 kB preloaded), deferred hero animation, `content-visibility` on below-fold sections.
+      This machine's CPU benchmark swings 825–1980 between runs, so re-measure on the deployed site
+      (PageSpeed Insights) before further work; next levers: trim RSC payload (HTML 360 kB raw),
+      lazy-hydrate below-fold client islands, lazy-load the global Toaster.
+- [ ] Waiting on owner: confirm draft pricing values in `/admin/pricing`; real UGC/testimonials (with consent);
+      legal documents from counsel; Swahili copy review by a native speaker
 ### Phase 3 — Ingestion & transcription
 ### Phase 4 — Scorecards & grading
 ### Phase 5 — Review experience

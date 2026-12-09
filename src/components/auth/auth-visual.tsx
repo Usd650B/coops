@@ -36,7 +36,7 @@ export function AuthVisual() {
               <span
                 key={i}
                 className="w-1 rounded-full bg-white/30"
-                style={{ height: `${20 + Math.abs(Math.sin(i * 1.7) * 70)}%`, opacity: i < 22 ? 1 : 0.45 }}
+                style={{ height: `${Math.round(20 + Math.abs(Math.sin(i * 1.7) * 70))}%`, opacity: i < 22 ? 1 : 0.45 }}
               />
             ))}
           </div>
