@@ -43,7 +43,7 @@ const serverSchema = z
     // Grading
     LLM_PROVIDER: z.enum(["anthropic"]).default("anthropic"),
     ANTHROPIC_API_KEY: z.string().optional(),
-    ANTHROPIC_MODEL: z.string().default("claude-sonnet-5-5"),
+    ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
 
     // Payments
     PAYMENT_PROVIDER: z.enum(["dpo", "flutterwave"]).default("dpo"),

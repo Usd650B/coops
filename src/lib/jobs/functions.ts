@@ -17,6 +17,7 @@ import {
   purgeNotSampledAudio,
 } from "@/lib/calls/ingest";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { gradeCall } from "@/lib/grading/grade";
 import { enqueueTranscription } from "./enqueue";
 
 /** Downloads a connected call's audio; permanent problems fail the call instead of retrying. */
@@ -72,8 +73,14 @@ export const transcribeCall = inngest.createFunction(
         checkTranscription(callId, current),
       );
       if (outcome.state === "resubmitted") submission = outcome.submission;
-      else if (outcome.state !== "pending")
+      else if (outcome.state !== "pending") {
+        if (outcome.state === "done")
+          await step.sendEvent("grade", {
+            name: "call/transcribed",
+            data: { callId, orgId: event.data.orgId as string },
+          });
         return { callId, outcome: outcome.state };
+      }
     }
     await step.run("timeout", () =>
       failCall(callId, "Transcription took too long. Try again."),
@@ -177,8 +184,28 @@ export const dailyHousekeeping = inngest.createFunction(
   },
 );
 
+/** Grades a transcribed call. Retryable provider errors (rate limits, outages) are retried. */
+export const gradeCallJob = inngest.createFunction(
+  {
+    id: "grade-call",
+    triggers: [{ event: "call/transcribed" }],
+    concurrency: [{ key: "event.data.orgId", limit: 5 }],
+    retries: 3,
+  },
+  async ({ event, step }) => {
+    const { callId } = event.data as { callId: string; orgId: string };
+    return await step.run("grade", async () => {
+      const outcome = await gradeCall(callId);
+      if (outcome.state === "failed" && outcome.retryable)
+        throw new Error(outcome.message);
+      return outcome;
+    });
+  },
+);
+
 export const functions = [
   transcribeCall,
+  gradeCallJob,
   fetchCallAudio,
   pollAllConnections,
   pollOneConnection,

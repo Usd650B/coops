@@ -10,6 +10,7 @@ const ITEMS: { label: string; path: string; permission?: Permission }[] = [
   { label: "Account", path: "account" },
   { label: "Organization", path: "organization", permission: "org.manage" },
   { label: "Members", path: "members" },
+  { label: "Scorecards", path: "scorecards" },
   { label: "Agents", path: "agents", permission: "agents.manage" },
   { label: "Vocabulary", path: "vocabulary", permission: "vocabulary.manage" },
   {
@@ -18,7 +19,7 @@ const ITEMS: { label: string; path: string; permission?: Permission }[] = [
     permission: "integrations.manage",
   },
   { label: "Audit limits", path: "audit-limits" },
-  // Later phases: scorecards, knowledge base, billing, notifications
+  // Later phases: knowledge base, billing, notifications
 ];
 
 export function SettingsNav({ slug, role }: { slug: string; role: OrgRole }) {

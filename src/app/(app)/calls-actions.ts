@@ -22,7 +22,7 @@ import {
   swapSpeakerRoles,
   type SpeakerRoles,
 } from "@/lib/calls/segments";
-import { enqueueTranscription } from "@/lib/jobs/enqueue";
+import { enqueueGrading, enqueueTranscription } from "@/lib/jobs/enqueue";
 import { decideAudit } from "@/lib/calls/ingest";
 import type { Json } from "@/lib/supabase/database.types";
 import type { Segment } from "@/lib/providers/transcription/types";
@@ -482,6 +482,63 @@ export async function auditCallNow(callId: string): Promise<ActionResult> {
   });
   revalidatePath(`/app/${ctx.org.slug}/calls`, "layout");
   return { ok: true, message: "Added to auditing. Transcription has started." };
+}
+
+/** Grade (or re-grade) a transcribed call against the organization's default scorecard. */
+export async function gradeCallNow(callId: string): Promise<ActionResult> {
+  if (!uuid.safeParse(callId).success)
+    return { ok: false, message: "Invalid call." };
+  const call = await loadCallForAction(callId);
+  if (!call) return { ok: false, message: "Call not found." };
+  let ctx;
+  try {
+    ctx = await requireOrgPermission(call.org_id, "reviews.score");
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+  if (!["transcribed", "scored", "needs_review"].includes(call.status))
+    return {
+      ok: false,
+      message:
+        call.status === "grading"
+          ? "This call is being graded now."
+          : "Only transcribed calls can be graded.",
+    };
+  const admin = createAdminClient();
+  const { data: card } = await admin
+    .from("scorecards")
+    .select("id")
+    .eq("org_id", call.org_id)
+    .eq("is_default", true)
+    .eq("archived", false)
+    .maybeSingle();
+  if (!card)
+    return {
+      ok: false,
+      message: "Choose a default scorecard in Settings → Scorecards first.",
+    };
+  await admin
+    .from("calls")
+    .update({ status: "grading", grading_error: null })
+    .eq("id", callId);
+  try {
+    await enqueueGrading([{ id: callId, orgId: call.org_id }]);
+  } catch {
+    await admin
+      .from("calls")
+      .update({ status: "transcribed", grading_error: "Couldn't start grading. Try again." })
+      .eq("id", callId);
+    return { ok: false, message: "Couldn't start grading. Try again." };
+  }
+  await audit({
+    action: "call.grade_requested",
+    actorId: ctx.user.id,
+    orgId: call.org_id,
+    entityType: "call",
+    entityId: callId,
+  });
+  revalidatePath(`/app/${ctx.org.slug}/calls`, "layout");
+  return { ok: true, message: "Grading started. This takes about a minute." };
 }
 
 export async function deleteCall(callId: string): Promise<ActionResult> {

@@ -33,6 +33,7 @@ const FILTERS: { key: string; label: string; statuses: CallStatus[] | null }[] =
       label: "Transcribed",
       statuses: ["transcribed", "scored", "needs_review"],
     },
+    { key: "needs_review", label: "Needs review", statuses: ["needs_review"] },
     { key: "not_audited", label: "Not audited", statuses: ["not_sampled"] },
     { key: "failed", label: "Failed", statuses: ["failed"] },
   ];
@@ -94,6 +95,22 @@ export default async function CallsPage({
     languages: string[];
     agent: { display_name: string } | null;
   }>;
+  const ids = rows.map((r) => r.id);
+  const { data: evals } = ids.length
+    ? await supabase
+        .from("evaluations")
+        .select("call_id, score_pct, passed, auto_failed, created_at")
+        .in("call_id", ids)
+        .order("created_at", { ascending: false })
+    : { data: [] };
+  const scoreOf = new Map<string, { pct: number; passed: boolean; autoFailed: boolean }>();
+  for (const e of evals ?? [])
+    if (!scoreOf.has(e.call_id))
+      scoreOf.set(e.call_id, {
+        pct: Number(e.score_pct),
+        passed: e.passed,
+        autoFailed: e.auto_failed,
+      });
   const total = count ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const canUpload = can(role, "calls.upload");
@@ -228,6 +245,9 @@ export default async function CallsPage({
                         Language
                       </th>
                       <th scope="col" className="px-4 py-2.5 font-medium">
+                        Score
+                      </th>
+                      <th scope="col" className="px-4 py-2.5 font-medium">
                         Status
                       </th>
                       <th scope="col" className="px-4 py-2.5 font-medium">
@@ -266,6 +286,30 @@ export default async function CallsPage({
                           {c.languages.length
                             ? c.languages.map(languageName).join(", ")
                             : "—"}
+                        </td>
+                        <td className="px-4 py-3 tabular-nums">
+                          {(() => {
+                            const sc = scoreOf.get(c.id);
+                            if (!sc)
+                              return <span className="text-muted-foreground">—</span>;
+                            return (
+                              <span
+                                className={sc.passed ? "text-pass" : "text-alert"}
+                                title={
+                                  sc.autoFailed
+                                    ? "Critical criterion missed"
+                                    : sc.passed
+                                      ? "Pass"
+                                      : "Fail"
+                                }
+                              >
+                                {Math.round(sc.pct)}%
+                                {sc.autoFailed && (
+                                  <span className="ml-1 text-xs">critical</span>
+                                )}
+                              </span>
+                            );
+                          })()}
                         </td>
                         <td className="px-4 py-3">
                           <CallStatusBadge status={c.status} />

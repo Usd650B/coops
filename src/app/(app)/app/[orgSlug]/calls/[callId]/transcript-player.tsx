@@ -82,6 +82,26 @@ export function TranscriptPlayer({
     void el.play();
   }
 
+  // Score evidence links ask the player to jump to a moment (see score-panel.tsx).
+  const seekRef = useRef(seek);
+  useEffect(() => {
+    seekRef.current = seek;
+  });
+  useEffect(() => {
+    function onSeek(e: Event) {
+      const ms = (e as CustomEvent<unknown>).detail;
+      if (typeof ms !== "number") return;
+      const idx = segments.findIndex((s) => ms >= s.start_ms && ms < s.end_ms);
+      document
+        .getElementById(`turn-${Math.max(0, idx)}`)
+        ?.scrollIntoView({ block: "center", behavior: "smooth" });
+      setNow(ms);
+      void seekRef.current(ms);
+    }
+    window.addEventListener("coops:seek", onSeek);
+    return () => window.removeEventListener("coops:seek", onSeek);
+  }, [segments]);
+
   const activeIndex = segments.findIndex(
     (s) => now >= s.start_ms && now < s.end_ms,
   );
@@ -143,7 +163,11 @@ export function TranscriptPlayer({
         {segments.map((s, i) => {
           const active = i === activeIndex;
           return (
-            <li key={`${s.start_ms}-${i}`} ref={active ? activeRef : undefined}>
+            <li
+              key={`${s.start_ms}-${i}`}
+              id={`turn-${i}`}
+              ref={active ? activeRef : undefined}
+            >
               <button
                 type="button"
                 onClick={() => seek(s.start_ms)}

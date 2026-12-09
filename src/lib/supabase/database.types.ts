@@ -237,6 +237,9 @@ export type CallRow = {
   audited: boolean;
   audit_reason: string | null;
   audio_expires_at: string | null;
+  scorecard_version_id: string | null;
+  grading_error: string | null;
+  graded_at: string | null;
 } & Timestamps;
 
 export type CallSource = "upload" | "api" | "amazon_connect" | "genesys_cloud";
@@ -328,6 +331,87 @@ export type JobRunRow = {
   error: string | null;
   started_at: string;
   finished_at: string | null;
+};
+
+export type EvaluationKind = "ai" | "human" | "calibration";
+export type CriterionVerdict = "met" | "partial" | "not_met" | "not_applicable";
+export type AlertStatus = "open" | "acknowledged" | "resolved";
+
+export type ScorecardRow = {
+  id: string;
+  org_id: string;
+  name: string;
+  description: string | null;
+  channel: CallChannel;
+  current_version_id: string | null;
+  is_default: boolean;
+  archived: boolean;
+  created_by: string | null;
+} & Timestamps;
+
+export type ScorecardVersionRow = {
+  id: string;
+  scorecard_id: string;
+  org_id: string;
+  version: number;
+  definition: Json;
+  pass_threshold: number;
+  max_score: number;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type EvaluationRow = {
+  id: string;
+  org_id: string;
+  call_id: string;
+  scorecard_version_id: string;
+  transcript_id: string | null;
+  kind: EvaluationKind;
+  prompt_version: string | null;
+  model: string | null;
+  evaluator_id: string | null;
+  total_score: number;
+  max_score: number;
+  score_pct: number;
+  passed: boolean;
+  auto_failed: boolean;
+  needs_review: boolean;
+  summary: string | null;
+  input_tokens: number | null;
+  output_tokens: number | null;
+  created_at: string;
+};
+
+export type CriterionScoreRow = {
+  id: string;
+  evaluation_id: string;
+  org_id: string;
+  criterion_key: string;
+  score: number;
+  max_score: number;
+  verdict: CriterionVerdict;
+  reasoning: string | null;
+  evidence: string | null;
+  start_ms: number | null;
+  end_ms: number | null;
+  confidence: number | null;
+  needs_review: boolean;
+};
+
+export type AlertRow = {
+  id: string;
+  org_id: string;
+  call_id: string;
+  evaluation_id: string | null;
+  criterion_key: string;
+  title: string;
+  severity: "high" | "medium" | "low";
+  start_ms: number | null;
+  status: AlertStatus;
+  resolved_by: string | null;
+  resolved_at: string | null;
+  created_at: string;
 };
 
 type Table<Row, Insert, Update = Partial<Insert>> = {
@@ -438,6 +522,55 @@ export type Database = {
         CallSourceRefRow,
         Pick<CallSourceRefRow, "call_id" | "org_id"> & Partial<CallSourceRefRow>
       >;
+      scorecards: Table<
+        ScorecardRow,
+        Pick<ScorecardRow, "org_id" | "name"> & Partial<Omit<ScorecardRow, "id">>
+      >;
+      scorecard_versions: Table<
+        ScorecardVersionRow,
+        Pick<
+          ScorecardVersionRow,
+          | "scorecard_id"
+          | "org_id"
+          | "version"
+          | "definition"
+          | "pass_threshold"
+          | "max_score"
+        > &
+          Partial<ScorecardVersionRow>
+      >;
+      evaluations: Table<
+        EvaluationRow,
+        Pick<
+          EvaluationRow,
+          | "org_id"
+          | "call_id"
+          | "scorecard_version_id"
+          | "total_score"
+          | "max_score"
+          | "score_pct"
+          | "passed"
+        > &
+          Partial<EvaluationRow>
+      >;
+      criterion_scores: Table<
+        CriterionScoreRow,
+        Pick<
+          CriterionScoreRow,
+          | "evaluation_id"
+          | "org_id"
+          | "criterion_key"
+          | "score"
+          | "max_score"
+          | "verdict"
+        > &
+          Partial<CriterionScoreRow>
+      >;
+      alerts: Table<
+        AlertRow,
+        Pick<AlertRow, "org_id" | "call_id" | "criterion_key" | "title"> &
+          Partial<AlertRow>
+      >;
       auth_rate_limits: Table<
         { key: string; window_start: string; hits: number },
         { key: string; window_start: string; hits?: number }
@@ -486,6 +619,9 @@ export type Database = {
       call_channel: CallChannel;
       call_status: CallStatus;
       call_source: CallSource;
+      evaluation_kind: EvaluationKind;
+      criterion_verdict: CriterionVerdict;
+      alert_status: AlertStatus;
       ugc_kind: "video" | "photo";
       video_source: "mux" | "cloudflare" | "storage";
     };

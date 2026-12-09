@@ -54,10 +54,10 @@ export default async function DashboardPage({
     },
     {
       icon: ClipboardList,
-      title: "Bring your scorecard",
-      body: "Upload the Excel, Word or PDF scorecard you already use. Coops turns it into an editable rubric.",
-      href: `/app/${org.slug}/onboarding/scorecard`,
-      cta: "Add scorecard",
+      title: "Set up your scorecard",
+      body: "Start from the customer-service template or build your own criteria. Every audited call is graded against it.",
+      href: `/app/${org.slug}/settings/scorecards`,
+      cta: "Set up scorecard",
       show: can(role, "scorecards.manage"),
     },
     {

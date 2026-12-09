@@ -26,10 +26,13 @@ import {
   AgentSelect,
   AuditCallButton,
   DeleteCallButton,
+  GradeCallButton,
   RetryCallButton,
   SwapSpeakersButton,
 } from "../call-buttons";
 import { TranscriptPlayer } from "./transcript-player";
+import { ScorePanel, type ScoreSection } from "./score-panel";
+import { definitionSchema } from "@/lib/scorecards/definition";
 import type { Segment } from "@/lib/providers/transcription/types";
 import type { CallStatus } from "@/lib/supabase/database.types";
 
@@ -75,7 +78,67 @@ export default async function CallPage({
       : Promise.resolve({ data: null }),
   ]);
 
+  const { data: evaluation } = await supabase
+    .from("evaluations")
+    .select("*")
+    .eq("call_id", call.id)
+    .order("created_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  const [{ data: scores }, { data: version }] = evaluation
+    ? await Promise.all([
+        supabase
+          .from("criterion_scores")
+          .select("*")
+          .eq("evaluation_id", evaluation.id),
+        supabase
+          .from("scorecard_versions")
+          .select("version, definition, pass_threshold, scorecard_id")
+          .eq("id", evaluation.scorecard_version_id)
+          .maybeSingle(),
+      ])
+    : [{ data: null }, { data: null }];
+  const { data: scorecard } = version
+    ? await supabase
+        .from("scorecards")
+        .select("name")
+        .eq("id", version.scorecard_id)
+        .maybeSingle()
+    : { data: null };
+  const def = definitionSchema.safeParse(version?.definition);
+  const scoreByKey = new Map((scores ?? []).map((r) => [r.criterion_key, r]));
+  const scoreSections: ScoreSection[] = def.success
+    ? def.data.sections.map((sec) => ({
+        title: sec.title,
+        rows: sec.criteria.flatMap((c) => {
+          const r = scoreByKey.get(c.key);
+          return r
+            ? [
+                {
+                  key: c.key,
+                  label: c.label,
+                  critical: c.critical,
+                  score: Number(r.score),
+                  max: Number(r.max_score),
+                  verdict: r.verdict,
+                  reasoning: r.reasoning,
+                  evidence: r.evidence,
+                  startMs: r.start_ms,
+                  needsReview: r.needs_review,
+                },
+              ]
+            : [];
+        }),
+      }))
+    : [];
+  const canGrade = can(role, "reviews.score");
+
   const status = call.status as CallStatus;
+  const awaitingGrade =
+    status === "transcribed" &&
+    !call.grading_error &&
+    !!call.transcribed_at &&
+    Date.now() - Date.parse(call.transcribed_at) < 3 * 60_000;
   const segments = (transcript?.segments ?? []) as unknown as Segment[];
   const talk = talkTime(segments);
   const talkTotal = talk.agent + talk.customer;
@@ -90,7 +153,10 @@ export default async function CallPage({
 
   return (
     <>
-      <AutoRefresh active={IN_PROGRESS.includes(status)} seconds={6} />
+      <AutoRefresh
+        active={IN_PROGRESS.includes(status) || awaitingGrade}
+        seconds={6}
+      />
       <PageHeader
         title={<span className="break-all">{call.original_filename}</span>}
         description={
@@ -113,8 +179,54 @@ export default async function CallPage({
       <PageBody className="grid gap-8 lg:grid-cols-[1fr_300px]">
         <section
           aria-labelledby="transcript-heading"
-          className="order-2 grid content-start gap-4 lg:order-1"
+          className="order-2 grid min-w-0 content-start gap-4 lg:order-1"
         >
+          {status === "grading" || awaitingGrade ? (
+            <div className="bg-card text-muted-foreground flex items-center gap-3 rounded-xl border border-dashed p-4 text-sm">
+              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+              Grading against your scorecard. This page updates on its own.
+            </div>
+          ) : status === "transcribed" ? (
+            <div className="bg-review-soft text-review grid gap-3 rounded-xl p-4 text-sm">
+              <p className="flex items-start gap-2">
+                <CircleAlert className="mt-0.5 size-4 shrink-0" />
+                <span>{call.grading_error ?? "This call hasn't been graded yet."}</span>
+              </p>
+              {canGrade && (
+                <div>
+                  <GradeCallButton callId={call.id} />
+                </div>
+              )}
+            </div>
+          ) : null}
+          {evaluation && status !== "grading" && (
+            <>
+              <ScorePanel
+                pct={Number(evaluation.score_pct)}
+                total={Number(evaluation.total_score)}
+                max={Number(evaluation.max_score)}
+                passed={evaluation.passed}
+                autoFailed={evaluation.auto_failed}
+                needsReview={evaluation.needs_review}
+                passThreshold={Number(version?.pass_threshold ?? 0)}
+                summary={evaluation.summary}
+                sections={scoreSections}
+                provenance={[
+                  evaluation.kind === "ai" ? "Graded by AI" : "Graded by a reviewer",
+                  scorecard ? `${scorecard.name} v${version?.version}` : null,
+                  evaluation.model,
+                  dateFmt.format(new Date(evaluation.created_at)),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
+              />
+              {canGrade && status !== "transcribed" && (
+                <div>
+                  <GradeCallButton callId={call.id} again />
+                </div>
+              )}
+            </>
+          )}
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 id="transcript-heading" className="font-medium">
               Transcript

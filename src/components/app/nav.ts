@@ -52,7 +52,7 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
         icon: ClipboardCheck,
         shortcut: "G R",
         permission: "reviews.score",
-        phase: 4,
+        phase: 5,
       },
       {
         label: "Alerts",
@@ -105,4 +105,4 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
   },
 ];
 
-export const CURRENT_PHASE = 3;
+export const CURRENT_PHASE = 4;

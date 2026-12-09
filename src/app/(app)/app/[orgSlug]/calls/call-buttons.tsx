@@ -3,11 +3,18 @@
 import { useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
-import { ArrowLeftRight, ClipboardCheck, RotateCw, Trash2 } from "lucide-react";
+import {
+  ArrowLeftRight,
+  ClipboardCheck,
+  RotateCw,
+  Sparkles,
+  Trash2,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   auditCallNow,
   deleteCall,
+  gradeCallNow,
   retryCall,
   setCallAgent,
   swapCallSpeakers,
@@ -68,6 +75,26 @@ export function AuditCallButton({
       onClick={() => run(() => auditCallNow(callId))}
     >
       <ClipboardCheck /> Audit this call
+    </Button>
+  );
+}
+
+export function GradeCallButton({
+  callId,
+  again = false,
+}: {
+  callId: string;
+  again?: boolean;
+}) {
+  const { pending, run } = useAction();
+  return (
+    <Button
+      size="sm"
+      variant={again ? "ghost" : "outline"}
+      disabled={pending}
+      onClick={() => run(() => gradeCallNow(callId))}
+    >
+      <Sparkles /> {again ? "Grade again" : "Grade this call"}
     </Button>
   );
 }
