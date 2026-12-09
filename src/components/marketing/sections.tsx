@@ -1,7 +1,7 @@
 import { cn } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Banknote, Building2, Globe2, HeartPulse, Landmark, Languages, Lock, MapPin, Plus, Radio, Shield, Smartphone, Users, Zap } from "lucide-react";
+import { ArrowRight, Banknote, Globe2, Languages, Lock, MapPin, Plus, Smartphone, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand/logo";
 import { localePath, type MarketingDict } from "@/i18n/marketing";
@@ -11,6 +11,7 @@ import { Reveal } from "./reveal";
 import { ProblemDots } from "./problem-dots";
 import { UgcVideoWall } from "./ugc-video-wall";
 import { PhotoStrip } from "./photo-strip";
+import { IndustriesSpiral } from "./industries-spiral";
 
 export function UgcSection({ videos, dict }: { videos: UgcVideo[]; dict: MarketingDict["ugc"] }) {
   if (videos.length === 0) {
@@ -127,37 +128,8 @@ export function TestimonialsSection({ items, dict }: { items: Testimonial[]; dic
   );
 }
 
-const INDUSTRY_ICONS = [Landmark, Radio, Shield, Zap, HeartPulse, Users, Building2];
-
 export function IndustriesSection({ dict }: { dict: MarketingDict["industries"] }) {
-  return (
-    <Section id="industries" labelledBy="industries-title">
-      <Eyebrow>{dict.eyebrow}</Eyebrow>
-      <SectionTitle id="industries-title">{dict.title}</SectionTitle>
-      <Lead>{dict.sub}</Lead>
-      <ul className="mt-12 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {dict.items.map((ind, i) => {
-          const Icon = INDUSTRY_ICONS[i] ?? Building2;
-          return (
-            <Reveal as="li" key={ind.name} delay={(i % 4) * 70} className="bg-card rounded-2xl border p-6">
-              <div className="flex items-center gap-2.5">
-                <Icon className="text-brand-ink size-5" aria-hidden="true" />
-                <h3 className="font-medium">{ind.name}</h3>
-              </div>
-              <ul className="mt-4 grid gap-2 text-sm">
-                {ind.checks.map((c) => (
-                  <li key={c} className="text-muted-foreground flex gap-2">
-                    <span className="bg-pass mt-2 size-1.5 shrink-0 rounded-full" aria-hidden="true" />
-                    {c}
-                  </li>
-                ))}
-              </ul>
-            </Reveal>
-          );
-        })}
-      </ul>
-    </Section>
-  );
+  return <IndustriesSpiral dict={dict} />;
 }
 
 export function SecuritySection({ dict, locale }: { dict: MarketingDict["security"]; locale: Locale }) {
