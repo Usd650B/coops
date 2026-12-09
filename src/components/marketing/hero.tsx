@@ -2,7 +2,7 @@ import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { MarketingDict } from "@/i18n/marketing";
-import { HeroMock } from "./hero-mock";
+import { HeroPortrait } from "./hero-portrait";
 import { Eyebrow, WRAP } from "./primitives";
 import { cn } from "@/lib/utils";
 
@@ -35,7 +35,7 @@ export function Hero({ dict }: { dict: MarketingDict }) {
           <p className="text-muted-foreground mt-4 text-sm">{h.note}</p>
         </div>
         <div className="lg:col-span-6">
-          <HeroMock dict={dict.mock} />
+          <HeroPortrait />
         </div>
       </div>
     </section>
