@@ -18,7 +18,9 @@ const publicSchema = z.object({
 
 const serverSchema = z
   .object({
-    NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
+    NODE_ENV: z
+      .enum(["development", "test", "production"])
+      .default("development"),
     SUPABASE_SERVICE_ROLE_KEY: z.string().min(20),
 
     // Email
@@ -30,10 +32,10 @@ const serverSchema = z
     INNGEST_SIGNING_KEY: z.string().optional(),
 
     // Transcription
-    TRANSCRIPTION_PROVIDER: z.enum(["deepgram", "assemblyai", "whisper"]).default("deepgram"),
-    DEEPGRAM_API_KEY: z.string().optional(),
+    TRANSCRIPTION_PROVIDER: z.enum(["assemblyai"]).default("assemblyai"),
     ASSEMBLYAI_API_KEY: z.string().optional(),
-    OPENAI_API_KEY: z.string().optional(),
+    // "us" has the widest model coverage (Swahili needs Universal-2); "eu" keeps processing in the EU.
+    ASSEMBLYAI_REGION: z.enum(["us", "eu"]).default("us"),
 
     // Grading
     LLM_PROVIDER: z.enum(["anthropic"]).default("anthropic"),
@@ -54,32 +56,40 @@ const serverSchema = z
     if (env.NODE_ENV !== "production") return;
     const need = (key: keyof typeof env, when: boolean) => {
       if (when && !env[key]) {
-        ctx.addIssue({ code: "custom", path: [key], message: `${key} is required in production` });
+        ctx.addIssue({
+          code: "custom",
+          path: [key],
+          message: `${key} is required in production`,
+        });
       }
     };
     need("RESEND_API_KEY", true);
     need("INNGEST_SIGNING_KEY", true);
+    need("INNGEST_EVENT_KEY", true);
     need("ANTHROPIC_API_KEY", true);
-    need("DEEPGRAM_API_KEY", env.TRANSCRIPTION_PROVIDER === "deepgram");
-    need("ASSEMBLYAI_API_KEY", env.TRANSCRIPTION_PROVIDER === "assemblyai");
-    need("OPENAI_API_KEY", env.TRANSCRIPTION_PROVIDER === "whisper");
+    need("ASSEMBLYAI_API_KEY", true);
   });
 
 function format(error: z.ZodError) {
-  return error.issues.map((i) => `  - ${i.path.join(".")}: ${i.message}`).join("\n");
+  return error.issues
+    .map((i) => `  - ${i.path.join(".")}: ${i.message}`)
+    .join("\n");
 }
 
 function parsePublic() {
   const raw = {
     NEXT_PUBLIC_SUPABASE_URL: process.env.NEXT_PUBLIC_SUPABASE_URL,
     NEXT_PUBLIC_SUPABASE_ANON_KEY: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-    NEXT_PUBLIC_SITE_URL: process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
+    NEXT_PUBLIC_SITE_URL:
+      process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000",
     NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN || undefined,
   };
   if (skip) return raw as z.infer<typeof publicSchema>;
   const parsed = publicSchema.safeParse(raw);
   if (!parsed.success) {
-    throw new Error(`Invalid public environment variables:\n${format(parsed.error)}`);
+    throw new Error(
+      `Invalid public environment variables:\n${format(parsed.error)}`,
+    );
   }
   return parsed.data;
 }
@@ -98,12 +108,18 @@ export function serverEnv() {
     Object.entries(process.env).map(([k, v]) => [k, v === "" ? undefined : v]),
   );
   if (skip) {
-    cachedServerEnv = serverSchema.parse({ ...cleaned, SUPABASE_SERVICE_ROLE_KEY: cleaned.SUPABASE_SERVICE_ROLE_KEY ?? "x".repeat(20) });
+    cachedServerEnv = serverSchema.parse({
+      ...cleaned,
+      SUPABASE_SERVICE_ROLE_KEY:
+        cleaned.SUPABASE_SERVICE_ROLE_KEY ?? "x".repeat(20),
+    });
     return cachedServerEnv;
   }
   const parsed = serverSchema.safeParse(cleaned);
   if (!parsed.success) {
-    throw new Error(`Invalid server environment variables:\n${format(parsed.error)}`);
+    throw new Error(
+      `Invalid server environment variables:\n${format(parsed.error)}`,
+    );
   }
   cachedServerEnv = parsed.data;
   return cachedServerEnv;

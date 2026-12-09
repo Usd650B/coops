@@ -2,9 +2,16 @@
  * Database types. Regenerate from the live schema with `npm run db:types` once a Supabase
  * project is linked; until then this file is maintained by hand to match supabase/migrations.
  */
-export type Json = string | number | boolean | null | { [key: string]: Json | undefined } | Json[];
+export type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json | undefined }
+  | Json[];
 
-export type OrgRole = "owner" | "admin" | "qa_lead" | "supervisor" | "agent" | "viewer";
+export type OrgRole =
+  "owner" | "admin" | "qa_lead" | "supervisor" | "agent" | "viewer";
 export type Industry =
   | "bank"
   | "telecom"
@@ -45,7 +52,12 @@ export type OrganizationRow = {
   created_by: string | null;
 } & Timestamps;
 
-export type OrgMemberRow = { org_id: string; user_id: string; role: OrgRole; created_at: string };
+export type OrgMemberRow = {
+  org_id: string;
+  user_id: string;
+  role: OrgRole;
+  created_at: string;
+};
 
 export type InvitationRow = {
   id: string;
@@ -163,6 +175,101 @@ export type DemoRequestRow = {
   created_at: string;
 };
 
+export type CallChannel = "voice" | "chat" | "whatsapp";
+export type CallStatus =
+  | "uploading"
+  | "queued"
+  | "transcribing"
+  | "transcribed"
+  | "grading"
+  | "scored"
+  | "needs_review"
+  | "failed";
+
+export type AgentRow = {
+  id: string;
+  org_id: string;
+  user_id: string | null;
+  display_name: string;
+  external_id: string | null;
+  filename_pattern: string | null;
+  archived: boolean;
+} & Timestamps;
+
+export type UploadBatchRow = {
+  id: string;
+  org_id: string;
+  source: "web" | "api";
+  file_count: number;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type CallRow = {
+  id: string;
+  org_id: string;
+  batch_id: string | null;
+  agent_id: string | null;
+  channel: CallChannel;
+  direction: "inbound" | "outbound" | null;
+  queue: string | null;
+  customer_ref: string | null;
+  occurred_at: string | null;
+  duration_ms: number | null;
+  original_filename: string;
+  storage_path: string | null;
+  file_sha256: string;
+  file_size: number | null;
+  mime_type: string | null;
+  audio_channels: number | null;
+  status: CallStatus;
+  failure_reason: string | null;
+  transcription_job_id: string | null;
+  languages: string[];
+  billable: boolean;
+  uploaded_by: string | null;
+  transcribed_at: string | null;
+  audio_deleted_at: string | null;
+} & Timestamps;
+
+export type TranscriptRow = {
+  id: string;
+  call_id: string;
+  org_id: string;
+  provider: string;
+  provider_job_id: string | null;
+  model: string | null;
+  language_code: string | null;
+  text: string;
+  segments: Json;
+  speaker_roles: Json;
+  words_count: number;
+  redacted: boolean;
+  warnings: string[];
+  raw: Json | null;
+} & Timestamps;
+
+export type CustomVocabularyRow = {
+  id: string;
+  org_id: string;
+  term: string;
+  category: string | null;
+  created_by: string | null;
+  created_at: string;
+};
+
+export type JobRunRow = {
+  id: number;
+  org_id: string;
+  call_id: string | null;
+  stage: string;
+  status: "started" | "succeeded" | "failed";
+  attempt: number;
+  error: string | null;
+  started_at: string;
+  finished_at: string | null;
+};
+
 type Table<Row, Insert, Update = Partial<Insert>> = {
   Row: Row;
   Insert: Insert;
@@ -175,27 +282,80 @@ export type Database = {
     Tables: {
       profiles: Table<
         ProfileRow,
-        Pick<ProfileRow, "id" | "email"> & Partial<Omit<ProfileRow, "id" | "email">>,
-        Partial<Pick<ProfileRow, "full_name" | "avatar_url" | "locale" | "last_org_id">>
+        Pick<ProfileRow, "id" | "email"> &
+          Partial<Omit<ProfileRow, "id" | "email">>,
+        Partial<
+          Pick<
+            ProfileRow,
+            "full_name" | "avatar_url" | "locale" | "last_org_id"
+          >
+        >
       >;
       organizations: Table<
         OrganizationRow,
         Pick<OrganizationRow, "slug" | "name"> & Partial<OrganizationRow>
       >;
-      org_members: Table<OrgMemberRow, Omit<OrgMemberRow, "created_at"> & { created_at?: string }>;
+      org_members: Table<
+        OrgMemberRow,
+        Omit<OrgMemberRow, "created_at"> & { created_at?: string }
+      >;
       invitations: Table<
         InvitationRow,
-        Pick<InvitationRow, "org_id" | "email" | "role" | "token_hash"> & Partial<InvitationRow>
+        Pick<InvitationRow, "org_id" | "email" | "role" | "token_hash"> &
+          Partial<InvitationRow>
       >;
-      audit_logs: Table<AuditLogRow, Pick<AuditLogRow, "action"> & Partial<Omit<AuditLogRow, "id">>>;
-      ugc_assets: Table<UgcAssetRow, Pick<UgcAssetRow, "kind" | "title"> & Partial<Omit<UgcAssetRow, "id">>>;
-      testimonials: Table<TestimonialRow, Pick<TestimonialRow, "quote" | "person_name"> & Partial<Omit<TestimonialRow, "id">>>;
+      audit_logs: Table<
+        AuditLogRow,
+        Pick<AuditLogRow, "action"> & Partial<Omit<AuditLogRow, "id">>
+      >;
+      ugc_assets: Table<
+        UgcAssetRow,
+        Pick<UgcAssetRow, "kind" | "title"> & Partial<Omit<UgcAssetRow, "id">>
+      >;
+      testimonials: Table<
+        TestimonialRow,
+        Pick<TestimonialRow, "quote" | "person_name"> &
+          Partial<Omit<TestimonialRow, "id">>
+      >;
       pricing_settings: Table<PricingSettingsRow, Partial<PricingSettingsRow>>;
-      pricing_tiers: Table<PricingTierRow, Omit<PricingTierRow, "id"> & { id?: string }>;
+      pricing_tiers: Table<
+        PricingTierRow,
+        Omit<PricingTierRow, "id"> & { id?: string }
+      >;
       pricing_plans: Table<PricingPlanRow, PricingPlanRow>;
       demo_requests: Table<
         DemoRequestRow,
-        Pick<DemoRequestRow, "name" | "email" | "company"> & Partial<Omit<DemoRequestRow, "id" | "created_at">>
+        Pick<DemoRequestRow, "name" | "email" | "company"> &
+          Partial<Omit<DemoRequestRow, "id" | "created_at">>
+      >;
+      agents: Table<
+        AgentRow,
+        Pick<AgentRow, "org_id" | "display_name"> &
+          Partial<Omit<AgentRow, "id">>
+      >;
+      upload_batches: Table<
+        UploadBatchRow,
+        Pick<UploadBatchRow, "org_id"> & Partial<Omit<UploadBatchRow, "id">>
+      >;
+      calls: Table<
+        CallRow,
+        Pick<CallRow, "org_id" | "original_filename" | "file_sha256"> &
+          Partial<Omit<CallRow, "org_id">>
+      >;
+      transcripts: Table<
+        TranscriptRow,
+        Pick<TranscriptRow, "call_id" | "org_id" | "provider"> &
+          Partial<Omit<TranscriptRow, "id">>
+      >;
+      custom_vocabulary: Table<
+        CustomVocabularyRow,
+        Pick<CustomVocabularyRow, "org_id" | "term"> &
+          Partial<Omit<CustomVocabularyRow, "id">>
+      >;
+      job_runs: Table<
+        JobRunRow,
+        Pick<JobRunRow, "org_id" | "stage" | "status"> &
+          Partial<Omit<JobRunRow, "id">>
       >;
       auth_rate_limits: Table<
         { key: string; window_start: string; hits: number },
@@ -205,17 +365,36 @@ export type Database = {
     Views: Record<string, never>;
     Functions: {
       create_organization: {
-        Args: { p_name: string; p_industry: Industry; p_country: string; p_expected_monthly_calls: number };
+        Args: {
+          p_name: string;
+          p_industry: Industry;
+          p_country: string;
+          p_expected_monthly_calls: number;
+        };
         Returns: OrganizationRow;
       };
       accept_invitation: { Args: { p_token: string }; Returns: string };
-      hit_rate_limit: { Args: { p_key: string; p_limit: number; p_window_seconds: number }; Returns: boolean };
+      hit_rate_limit: {
+        Args: { p_key: string; p_limit: number; p_window_seconds: number };
+        Returns: boolean;
+      };
       is_org_member: { Args: { p_org: string }; Returns: boolean };
-      has_org_role: { Args: { p_org: string; p_roles: OrgRole[] }; Returns: boolean };
+      has_org_role: {
+        Args: { p_org: string; p_roles: OrgRole[] };
+        Returns: boolean;
+      };
       is_super_admin: { Args: Record<string, never>; Returns: boolean };
+      my_agent_id: { Args: { p_org: string }; Returns: string | null };
       replace_pricing_tiers: { Args: { p_tiers: Json }; Returns: undefined };
     };
-    Enums: { org_role: OrgRole; industry: Industry; ugc_kind: "video" | "photo"; video_source: "mux" | "cloudflare" | "storage" };
+    Enums: {
+      org_role: OrgRole;
+      industry: Industry;
+      call_channel: CallChannel;
+      call_status: CallStatus;
+      ugc_kind: "video" | "photo";
+      video_source: "mux" | "cloudflare" | "storage";
+    };
     CompositeTypes: Record<string, never>;
   };
 };

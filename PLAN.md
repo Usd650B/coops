@@ -25,8 +25,8 @@ contact centers in East Africa with Swahili–English code-switching.
 └────────────────────────────┘   │  exports, digests, retention    │
                                  └──┬───────────┬──────────────┬───┘
                      TranscriptionProvider  LLMProvider   PaymentProvider
-                     Deepgram/AssemblyAI/   Anthropic     DPO Pay /
-                     Whisper                Claude        Flutterwave
+                     AssemblyAI             Anthropic     DPO Pay /
+                     (Universal-2)          Claude        Flutterwave
 ```
 
 ### Principles
@@ -75,15 +75,18 @@ tests/unit  tests/e2e
 - `scorecard_versions` (scorecard_id, version, definition jsonb, pass_threshold, created_by) — immutable
 - `knowledge_documents` (org_id, title, kind, storage_path, status)
 - `knowledge_chunks` (document_id, org_id, content, embedding vector(1536))
-- `custom_vocabulary` (org_id, term, boost, category)
+- `custom_vocabulary` (org_id, term, category; ≤200 per org, unique case-insensitively)
+- `agents` (org_id, display_name, external_id, filename_pattern, user_id, archived_at)
 
 **Calls & pipeline**
-- `upload_batches` (org_id, source, file_count, status)
+- `upload_batches` (org_id, source, file_count, uploaded_by)
 - `calls` (org_id, batch_id, agent_id, channel `voice|chat|whatsapp`, direction, queue,
   customer_ref, occurred_at, duration_ms, storage_path, file_sha256 unique per org,
-  status `uploaded|transcribing|diarized|grading|scored|needs_review|failed`,
+  audio_channels, transcription_job_id, audio_deleted_at,
+  status `uploading|queued|transcribing|transcribed|grading|scored|needs_review|failed`,
   failure_reason, languages[], scorecard_version_id, billable)
-- `transcripts` (call_id, org_id, provider, raw jsonb, segments jsonb, redacted, words_count)
+- `transcripts` (call_id unique, org_id, provider, model, language_code, text, segments jsonb,
+  speaker_roles jsonb, warnings[], redacted, words_count, raw jsonb)
 - `call_metrics` (call_id, aht, talk_ratio, dead_air_ms, hold_ms, interruptions, sentiment jsonb)
 - `job_runs` (org_id, call_id, stage, status, attempts, error, started_at, finished_at)
 
@@ -174,7 +177,29 @@ tests/unit  tests/e2e
       lazy-hydrate below-fold client islands, lazy-load the global Toaster.
 - [ ] Waiting on owner: confirm draft pricing values in `/admin/pricing`; real UGC/testimonials (with consent);
       legal documents from counsel; Swahili copy review by a native speaker
-### Phase 3 — Ingestion & transcription
+### Phase 3 — Ingestion & transcription ✅ (code done; real-audio quality not yet verified)
+- [x] Migration `…0600_calls_ingestion` (agents, upload_batches, calls, transcripts, custom_vocabulary, job_runs,
+      `my_agent_id()`, column grants so members can't write status/storage fields, private `calls` bucket
+      200 MB, audio MIME list) — applied to `coop`
+- [x] Upload: drag-drop files, folders and ZIPs (unzipped in the browser), SHA-256 dedupe (in-batch and across
+      uploads), audio header sniffing (channels, WAV duration), signed upload URLs straight to Storage with
+      progress, 3 parallel; also embedded in onboarding step 3
+- [x] File-name metadata: call time (EAT/CAT by org country), direction; agent matched by ID token or pattern
+- [x] AssemblyAI provider (Universal-2, sw/en language detection + code switching, keyterms from vocabulary,
+      PII redaction when enabled, stereo → per-channel, mono → speaker labels); option downgrade cascade on
+      400s recorded as transcript warnings; duplicated-channel stereo re-submitted as mono
+- [x] Agent/customer roles guessed from greetings (en + sw), reviewer can swap
+- [x] Inngest `transcribe-call` (submit + sleep/poll, 10/org concurrency, onFailure marks failed) and
+      `daily-housekeeping` (audio retention purge, abandoned upload cleanup, 02:00 Dar es Salaam);
+      in-process fallback for local dev without Inngest keys
+- [x] Calls list (filters, search, paging, retry), call page (player with click-to-seek transcript, talk time,
+      warnings, agent reassignment, delete), Agents and Vocabulary settings; all changes audited
+- [x] Tested in browser against `coop` with synthetic tones: upload, dedupe, agent match, failed-without-key,
+      retry, audio playback, speaker swap, delete (row + audio), vocabulary; 58 unit tests
+- [ ] **Needs ASSEMBLYAI_API_KEY + real recordings** to confirm Swahili accuracy, code switching, speaker
+      separation and redaction behave as documented
+- [ ] Supabase free plan may cap single uploads at 50 MB (bucket allows 200 MB) — check plan before pilots
+- [ ] Mobile: calls table scrolls sideways; consider a card layout
 ### Phase 4 — Scorecards & grading
 ### Phase 5 — Review experience
 ### Phase 6 — Coaching & analytics

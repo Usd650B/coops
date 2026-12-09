@@ -1,6 +1,13 @@
 import type { OrgRole } from "@/lib/supabase/database.types";
 
-export const ROLES: readonly OrgRole[] = ["owner", "admin", "qa_lead", "supervisor", "agent", "viewer"];
+export const ROLES: readonly OrgRole[] = [
+  "owner",
+  "admin",
+  "qa_lead",
+  "supervisor",
+  "agent",
+  "viewer",
+];
 
 export const ROLE_LABELS: Record<OrgRole, string> = {
   owner: "Owner",
@@ -28,6 +35,8 @@ export const PERMISSIONS = {
   "members.manage": ["owner", "admin"],
   "scorecards.manage": ["owner", "admin", "qa_lead"],
   "calls.upload": ["owner", "admin", "qa_lead", "supervisor"],
+  "agents.manage": ["owner", "admin", "qa_lead"],
+  "vocabulary.manage": ["owner", "admin", "qa_lead"],
   "calls.view_all": ["owner", "admin", "qa_lead", "supervisor", "viewer"],
   "reviews.score": ["owner", "admin", "qa_lead", "supervisor"],
   "disputes.resolve": ["owner", "admin", "qa_lead", "supervisor"],
@@ -38,7 +47,10 @@ export const PERMISSIONS = {
 
 export type Permission = keyof typeof PERMISSIONS;
 
-export function can(role: OrgRole | null | undefined, permission: Permission): boolean {
+export function can(
+  role: OrgRole | null | undefined,
+  permission: Permission,
+): boolean {
   if (!role) return false;
   return (PERMISSIONS[permission] as readonly OrgRole[]).includes(role);
 }

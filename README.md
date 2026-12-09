@@ -9,7 +9,7 @@ See [PLAN.md](PLAN.md) for architecture, data model and build phases.
 ## Stack
 
 Next.js 15 (App Router, TypeScript strict) · Tailwind CSS v4 · shadcn/ui · Supabase (Postgres + RLS,
-Auth, Storage) · Inngest · Zod · Vitest · Playwright. Later phases add Deepgram/AssemblyAI/Whisper,
+Auth, Storage) · Inngest · Zod · Vitest · Playwright. AssemblyAI for transcription; later phases add
 Anthropic Claude, Resend, DPO Pay/Flutterwave, Sentry.
 
 ## Local setup

@@ -9,26 +9,39 @@ export function NativeSelect({
   error,
   className,
   children,
+  id,
   ...props
-}: React.ComponentProps<"select"> & { name: string; label: string; error?: string }) {
+}: React.ComponentProps<"select"> & {
+  name: string;
+  label: string;
+  error?: string;
+}) {
+  const fieldId = id ?? name;
   return (
     <div className={cn("grid gap-2", className)}>
-      <Label htmlFor={name}>{label}</Label>
+      <Label htmlFor={fieldId}>{label}</Label>
       <div className="relative">
         <select
-          id={name}
+          id={fieldId}
           name={name}
           aria-invalid={!!error}
-          aria-describedby={error ? `${name}-error` : undefined}
+          aria-describedby={error ? `${fieldId}-error` : undefined}
           className="border-input bg-card focus-visible:border-ring focus-visible:ring-ring/40 aria-invalid:border-destructive h-10 w-full appearance-none rounded-md border px-3 pr-9 text-sm shadow-xs outline-none focus-visible:ring-[3px]"
           {...props}
         >
           {children}
         </select>
-        <ChevronDown className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2" aria-hidden="true" />
+        <ChevronDown
+          className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2"
+          aria-hidden="true"
+        />
       </div>
       {error && (
-        <p id={`${name}-error`} className="text-destructive text-sm" role="alert">
+        <p
+          id={`${fieldId}-error`}
+          className="text-destructive text-sm"
+          role="alert"
+        >
           {error}
         </p>
       )}

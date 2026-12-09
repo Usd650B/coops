@@ -58,11 +58,7 @@ export const SUBPROCESSORS: string[][] = [
     "Background job scheduling (no call content stored)",
     "United States",
   ],
-  [
-    "Deepgram or AssemblyAI",
-    "Speech-to-text transcription (the provider configured for your account)",
-    "United States",
-  ],
+  ["AssemblyAI", "Speech-to-text transcription", "United States"],
   [
     "Anthropic",
     "AI grading of transcripts against your scorecard",
