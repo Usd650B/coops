@@ -11,7 +11,7 @@ export function renderOgImage(locale: Locale) {
     (
       <div style={{ display: "flex", flexDirection: "column", justifyContent: "space-between", width: "100%", height: "100%", background: "#0B0F1A", color: "#F7F5F0", padding: 72 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 16, fontSize: 36, fontWeight: 600 }}>
-          <div style={{ display: "flex", width: 56, height: 56, borderRadius: 14, background: "#3B5BFF" }} />
+          <div style={{ display: "flex", width: 56, height: 56, borderRadius: 14, background: "#D8F679" }} />
           Coops
         </div>
         <div style={{ display: "flex", flexDirection: "column", gap: 20 }}>
@@ -22,7 +22,7 @@ export function renderOgImage(locale: Locale) {
         </div>
         <div style={{ display: "flex", alignItems: "flex-end", gap: 12, height: 96 }}>
           {[48, 80, 36, 96, 60, 72, 40, 88, 52].map((h, i) => (
-            <div key={i} style={{ width: 14, height: h, borderRadius: 7, background: i < 5 ? "#3B5BFF" : "rgba(247,245,240,0.25)" }} />
+            <div key={i} style={{ width: 14, height: h, borderRadius: 7, background: i < 5 ? "#D8F679" : "rgba(247,245,240,0.25)" }} />
           ))}
         </div>
       </div>

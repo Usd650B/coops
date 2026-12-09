@@ -69,7 +69,7 @@ export function HowItWorks({ dict }: { dict: MarketingDict["how"] }) {
     return (
       <article className="bg-card grid gap-8 rounded-3xl border p-6 sm:p-10 lg:grid-cols-[1fr_1.1fr] lg:items-center">
         <div>
-          <span className="text-brand font-mono text-sm">0{i + 1} / 03</span>
+          <span className="text-brand-ink font-mono text-sm">0{i + 1} / 03</span>
           <h3 className="mt-3 font-serif text-[length:var(--text-h3)] leading-tight sm:text-4xl">
             {step.title}
           </h3>
@@ -121,7 +121,7 @@ export function HowItWorks({ dict }: { dict: MarketingDict["how"] }) {
               <div className="bg-muted h-1 overflow-hidden rounded-full">
                 <div
                   ref={bar}
-                  className="bg-brand h-full origin-left"
+                  className="bg-brand-ink h-full origin-left"
                   style={{ transform: "scaleX(0)" }}
                 />
               </div>

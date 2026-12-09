@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import type { MarketingDict } from "@/i18n/marketing";
 import { HeroMock } from "./hero-mock";
+import { Eyebrow } from "./primitives";
 
 export function Hero({ dict }: { dict: MarketingDict }) {
   const h = dict.hero;
@@ -11,13 +12,13 @@ export function Hero({ dict }: { dict: MarketingDict }) {
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-x-0 -top-40 h-[640px] opacity-60 dark:opacity-40"
-        style={{ background: "radial-gradient(50% 50% at 75% 35%, color-mix(in oklab, var(--accent-brand) 22%, transparent), transparent 70%)" }}
+        style={{ background: "radial-gradient(50% 50% at 75% 35%, color-mix(in oklab, var(--accent-brand) 38%, transparent), transparent 70%)" }}
       />
       <div className="relative mx-auto grid max-w-7xl items-center gap-12 px-5 pt-10 pb-20 sm:px-8 sm:pt-16 lg:grid-cols-12 lg:gap-8 lg:pb-28">
         <div className="lg:col-span-6">
-          <p className="text-muted-foreground mb-6 font-mono text-xs tracking-[0.18em] uppercase">{h.eyebrow}</p>
+          <Eyebrow className="mb-6">{h.eyebrow}</Eyebrow>
           <h1 id="hero-title" className="font-serif text-[length:var(--text-display)] leading-[1.02] tracking-[-0.02em] text-balance">
-            {h.titleA} <em className="text-brand">{h.titleEm}</em> {h.titleB}
+            {h.titleA} <em className="dark:text-brand-ink box-decoration-clone bg-[linear-gradient(transparent_58%,var(--accent-brand)_58%,var(--accent-brand)_90%,transparent_90%)] px-[0.06em] dark:bg-none">{h.titleEm}</em> {h.titleB}
           </h1>
           <p className="text-muted-foreground prose-measure mt-6 text-[length:var(--text-lead)] text-pretty">{h.sub}</p>
           <div className="mt-8 flex flex-wrap gap-3">

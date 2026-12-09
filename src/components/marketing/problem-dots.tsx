@@ -51,7 +51,7 @@ export function ProblemDots({ dict }: { dict: MarketingDict["problem"] }) {
               key={i}
               className={cn(
                 "aspect-square rounded-md transition-[background-color,color] duration-500",
-                lit ? "bg-brand text-white" : "bg-muted text-muted-foreground/40",
+                lit ? "bg-brand text-brand-foreground" : "bg-muted text-muted-foreground/40",
               )}
               style={{ transitionDelay: all && !LIT_BEFORE.has(i) ? `${(i % 10) * 25 + Math.floor(i / 10) * 25}ms` : undefined }}
             >

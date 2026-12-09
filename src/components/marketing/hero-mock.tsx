@@ -98,10 +98,10 @@ export function HeroMock({ dict }: { dict: MockDict }) {
             <p className="truncate text-sm font-medium">Inbound · Retail banking</p>
             <p className="text-muted-foreground font-mono text-[11px]">CALL-4821 · 02:41 · sw/en</p>
           </div>
-          <span className="bg-accent text-accent-foreground inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium">
+          <span className="bg-brand text-brand-foreground inline-flex shrink-0 items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium">
             <span className="relative flex size-2">
-              <span className="bg-brand absolute inline-flex size-full animate-ping rounded-full opacity-60 motion-reduce:hidden" />
-              <span className="bg-brand relative inline-flex size-2 rounded-full" />
+              <span className="bg-brand-foreground absolute inline-flex size-full animate-ping rounded-full opacity-40 motion-reduce:hidden" />
+              <span className="bg-brand-foreground relative inline-flex size-2 rounded-full" />
             </span>
             {dict.live}
           </span>
@@ -115,7 +115,7 @@ export function HeroMock({ dict }: { dict: MockDict }) {
                 key={i}
                 className={cn(
                   "flex-1 rounded-full transition-colors duration-500",
-                  i / BARS.length <= progress ? "bg-brand" : "bg-muted-foreground/25",
+                  i / BARS.length <= progress ? "bg-brand-ink" : "bg-muted-foreground/25",
                 )}
                 style={{ height: `${h}%` }}
               />
@@ -138,11 +138,11 @@ export function HeroMock({ dict }: { dict: MockDict }) {
             return (
               <li key={l.t} className="grid grid-cols-[2.75rem_1fr] gap-2 sm:grid-cols-[3rem_4.25rem_1fr]">
                 <span className="text-muted-foreground">{l.t}</span>
-                <span className={cn("hidden sm:inline", l.who === "agent" ? "text-brand" : "text-review")}>
+                <span className={cn("hidden sm:inline", l.who === "agent" ? "text-brand-ink" : "text-review")}>
                   {l.who === "agent" ? dict.agent : dict.caller}
                 </span>
                 <span className="text-foreground/90">
-                  <span className={cn("sm:hidden", l.who === "agent" ? "text-brand" : "text-review")}>
+                  <span className={cn("sm:hidden", l.who === "agent" ? "text-brand-ink" : "text-review")}>
                     {l.who === "agent" ? dict.agent : dict.caller}:{" "}
                   </span>
                   {text}

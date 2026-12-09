@@ -120,11 +120,11 @@ function TranscribeClip({ step }: ClipProps) {
     <div className="flex h-full flex-col gap-2 font-mono text-[10.5px] leading-snug">
       <div className="mb-1 flex gap-1.5">
         <span className="rounded-full bg-white/10 px-2 py-0.5 text-white/70">2 speakers</span>
-        <span className="rounded-full bg-[#3B5BFF]/25 px-2 py-0.5 text-[#c7d2ff]">sw 58% · en 42%</span>
+        <span className="rounded-full bg-[#D8F679]/15 px-2 py-0.5 text-[#e9fbb0]">sw 58% · en 42%</span>
       </div>
       {lines.map((l, i) => (
         <div key={i} className={cn("grid grid-cols-[1.1rem_1fr] gap-1.5 rounded-lg bg-white/[0.04] p-2", show(step >= i + 1))}>
-          <span className={l.s === "A" ? "text-[#9db0ff]" : "text-[#fdb022]"}>{l.s}</span>
+          <span className={l.s === "A" ? "text-[#D8F679]" : "text-[#fdb022]"}>{l.s}</span>
           <span className="text-white/85">
             {l.text}
             <span className="ml-1.5 rounded bg-white/10 px-1 text-[9px] text-white/50 uppercase">{l.lang}</span>
@@ -157,7 +157,7 @@ function ScoreClip({ step }: ClipProps) {
             cy="40"
             r={r}
             fill="none"
-            stroke="#3B5BFF"
+            stroke="#D8F679"
             strokeWidth="6"
             strokeLinecap="round"
             strokeDasharray={c}
@@ -217,7 +217,7 @@ function AlertClip({ step }: ClipProps) {
           {WAVE.map((h, i) => (
             <span
               key={i}
-              className={cn("flex-1 rounded-full transition-colors duration-300", i / WAVE.length <= progress ? "bg-[#3B5BFF]" : "bg-white/15")}
+              className={cn("flex-1 rounded-full transition-colors duration-300", i / WAVE.length <= progress ? "bg-[#D8F679]" : "bg-white/15")}
               style={{ height: `${h}%` }}
             />
           ))}
@@ -254,7 +254,7 @@ function CoachClip({ step }: ClipProps) {
   return (
     <div className="flex h-full flex-col gap-2.5 text-[11px]">
       <div className="flex items-center gap-2.5 rounded-xl bg-white/[0.04] p-2.5">
-        <span className="grid size-8 place-items-center rounded-full bg-[#3B5BFF] text-[12px] font-semibold text-white">N</span>
+        <span className="grid size-8 place-items-center rounded-full bg-[#D8F679] text-[12px] font-semibold text-[#0B0F1A]">N</span>
         <div>
           <p className="font-medium text-white">Neema · Agent</p>
           <p className="font-mono text-[9.5px] text-white/50">Coaching card · this week</p>
@@ -264,8 +264,8 @@ function CoachClip({ step }: ClipProps) {
         <p className="font-mono text-[9.5px] text-[#fda29b]">CALL-4821 · 00:00–00:30</p>
         <p className="mt-1 text-white/80">“Habari, karibu. Naitwa Neema…” — recording notice skipped.</p>
       </div>
-      <div className={cn("rounded-xl border border-[#3B5BFF]/40 bg-[#3B5BFF]/15 p-2.5", show(step >= 3))}>
-        <p className="flex items-center gap-1.5 font-medium text-[#c7d2ff]">
+      <div className={cn("rounded-xl border border-[#D8F679]/35 bg-[#D8F679]/10 p-2.5", show(step >= 3))}>
+        <p className="flex items-center gap-1.5 font-medium text-[#e9fbb0]">
           <Target className="size-3.5" /> Goal
         </p>
         <p className="mt-1 text-white/85">Read the recording notice in the first 15 seconds, in the caller’s language.</p>
@@ -293,7 +293,7 @@ function ReportClip({ step }: ClipProps) {
             <div key={i} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
               <span className={cn("font-mono text-[9px] text-white/60 transition-opacity duration-300", step >= i + 1 ? "opacity-100" : "opacity-0")}>{v}</span>
               <span
-                className={cn("w-full origin-bottom rounded-t-md transition-transform duration-700", i === WEEKS.length - 1 ? "bg-[#3B5BFF]" : "bg-white/25")}
+                className={cn("w-full origin-bottom rounded-t-md transition-transform duration-700", i === WEEKS.length - 1 ? "bg-[#D8F679]" : "bg-white/25")}
                 style={{ height: `${v}%`, transform: `scaleY(${step >= i + 1 ? 1 : 0})` }}
               />
             </div>

@@ -18,7 +18,7 @@ export default async function DemoRequestsPage() {
           <li key={r.id} className="bg-card grid gap-2 rounded-xl border p-4">
             <div className="flex flex-wrap items-center gap-2">
               <span className="font-medium">{r.name}</span>
-              <a className="text-brand text-sm underline-offset-2 hover:underline" href={`mailto:${r.email}`}>{r.email}</a>
+              <a className="text-brand-ink text-sm underline-offset-2 hover:underline" href={`mailto:${r.email}`}>{r.email}</a>
               <span className="text-muted-foreground text-sm">· {r.company}{r.country ? `, ${r.country}` : ""}</span>
               <Badge variant={r.status === "new" ? "default" : "outline"}>{r.status}</Badge>
               <span className="text-muted-foreground ml-auto font-mono text-xs">{new Date(r.created_at).toLocaleString("en-GB")}</span>

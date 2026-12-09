@@ -69,7 +69,8 @@ export function PricingCalculator({
           value={idx}
           onChange={(e) => setIdx(Number(e.target.value))}
           aria-valuetext={`${nf.format(calls)} calls`}
-          className="accent-brand mt-4 h-2 w-full cursor-pointer"
+          className="range-brand mt-4 w-full cursor-pointer"
+          style={{ "--fill": `${(idx / (steps.length - 1)) * 100}%` } as React.CSSProperties}
         />
         <div className="text-muted-foreground mt-1 flex justify-between font-mono text-[11px]">
           <span>{nf.format(steps[0]!)}</span>

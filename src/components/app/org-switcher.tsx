@@ -19,7 +19,7 @@ export function OrgSwitcher({ current, orgs }: { current: ShellOrg; orgs: ShellO
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="hover:bg-sidebar-accent flex w-full items-center gap-2.5 rounded-md px-2 py-1.5 text-left">
-        <span className="bg-brand grid size-7 shrink-0 place-items-center rounded-md text-xs font-semibold text-white">
+        <span className="bg-brand text-brand-foreground grid size-7 shrink-0 place-items-center rounded-md text-xs font-semibold">
           {initials(current.name)}
         </span>
         <span className="min-w-0 flex-1">

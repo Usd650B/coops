@@ -11,8 +11,9 @@ const C = {
   card: "#FFFFFF",
   line: "#E7E4DC",
   muted: "#6B7080",
-  brand: "#3B5BFF",
-  brandSoft: "#E8ECFF",
+  brand: "#D8F679",
+  brandInk: "#4B5E0B",
+  brandSoft: "#F1FBD2",
   pass: "#067647",
   passSoft: "#E3F5EC",
   alert: "#B42318",
@@ -100,13 +101,13 @@ function Review() {
         <Card style={{ flex: 1.3, gap: 12 }}>
           <div style={{ display: "flex", gap: 3, height: 44, alignItems: "center", marginBottom: 6 }}>
             {Array.from({ length: 58 }, (_, i) => (
-              <div key={i} style={{ display: "flex", flex: 1, borderRadius: 4, height: `${Math.round(25 + Math.abs(Math.sin(i * 0.9) * 50 + Math.sin(i * 2.3) * 20))}%`, background: i < 34 ? C.brand : "#D7D9E0" }} />
+              <div key={i} style={{ display: "flex", flex: 1, borderRadius: 4, height: `${Math.round(25 + Math.abs(Math.sin(i * 0.9) * 50 + Math.sin(i * 2.3) * 20))}%`, background: i < 34 ? C.brandInk : "#D7D9E0" }} />
             ))}
           </div>
           {lines.map(([t, who, text]) => (
             <div key={t} style={{ display: "flex", gap: 14, fontSize: 16, fontFamily: "monospace", lineHeight: 1.35 }}>
               <div style={{ display: "flex", color: C.muted, width: 58 }}>{t}</div>
-              <div style={{ display: "flex", color: who === "Agent" ? C.brand : C.review, width: 66 }}>{who}</div>
+              <div style={{ display: "flex", color: who === "Agent" ? C.brandInk : C.review, width: 66 }}>{who}</div>
               <div style={{ display: "flex", flex: 1 }}>{text}</div>
             </div>
           ))}
@@ -166,7 +167,7 @@ function Dashboard() {
             {weeks.map((w, i) => (
               <div key={i} style={{ display: "flex", flexDirection: "column", alignItems: "center", flex: 1, gap: 6, height: "100%", justifyContent: "flex-end" }}>
                 <div style={{ display: "flex", fontSize: 13, color: C.muted }}>{w}</div>
-                <div style={{ display: "flex", width: "100%", height: `${(w - 50) * 9}px`, borderRadius: 8, background: i === weeks.length - 1 ? C.brand : "#C9D1FF" }} />
+                <div style={{ display: "flex", width: "100%", height: `${(w - 50) * 9}px`, borderRadius: 8, background: i === weeks.length - 1 ? C.brandInk : C.brand }} />
               </div>
             ))}
           </div>
@@ -204,7 +205,7 @@ function Scorecard() {
           <Card key={name} style={{ width: 448, gap: 10 }}>
             <div style={{ display: "flex", justifyContent: "space-between" }}>
               <div style={{ display: "flex", fontSize: 18, fontWeight: 600 }}>{name}</div>
-              <div style={{ display: "flex", fontSize: 15, color: C.brand, background: C.brandSoft, borderRadius: 999, padding: "3px 10px" }}>{w}</div>
+              <div style={{ display: "flex", fontSize: 15, color: C.brandInk, background: C.brandSoft, borderRadius: 999, padding: "3px 10px" }}>{w}</div>
             </div>
             {items.map(([label, kind]) => (
               <div key={label} style={{ display: "flex", justifyContent: "space-between", alignItems: "center", borderTop: `1px solid ${C.line}`, paddingTop: 10, fontSize: 15 }}>
@@ -270,8 +271,8 @@ function Coaching() {
             <div style={{ display: "flex", fontSize: 19 }}>“Habari, karibu. Naitwa Neema — nikusaidie vipi leo?”</div>
             <div style={{ display: "flex", fontSize: 15, color: C.muted }}>The recording-consent notice was not read before the caller shared personal details.</div>
           </Card>
-          <Card style={{ gap: 8, background: C.brandSoft, border: `1px solid #C9D1FF` }}>
-            <div style={{ display: "flex", fontSize: 16, fontWeight: 600, color: C.brand }}>Goal for this week</div>
+          <Card style={{ gap: 8, background: C.brandSoft, border: `1px solid #DDEFA3` }}>
+            <div style={{ display: "flex", fontSize: 16, fontWeight: 600, color: C.brandInk }}>Goal for this week</div>
             <div style={{ display: "flex", fontSize: 18 }}>Read the notice in the first 15 seconds, in the caller’s language.</div>
             <div style={{ display: "flex", fontSize: 16, fontFamily: "monospace", color: C.muted }}>“Simu hii inarekodiwa kwa ajili ya ubora wa huduma.”</div>
           </Card>

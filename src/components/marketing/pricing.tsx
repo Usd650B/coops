@@ -34,11 +34,11 @@ export function Pricing({ pricing, dict, locale }: { pricing: PricingData | null
               key={p.key}
               className={cn(
                 "bg-background relative flex flex-col rounded-3xl border p-6 sm:p-8",
-                p.highlighted && "border-brand ring-brand/20 ring-4",
+                p.highlighted && "border-brand-ink ring-brand/60 ring-4",
               )}
             >
               {p.highlighted && (
-                <span className="bg-brand absolute -top-3 left-6 rounded-full px-3 py-1 text-xs font-medium text-white">{dict.popular}</span>
+                <span className="bg-brand text-brand-foreground absolute -top-3 left-6 rounded-full px-3 py-1 text-xs font-medium ring-1 ring-black/10">{dict.popular}</span>
               )}
               <h3 className="text-lg font-medium">{name}</h3>
               <p className="text-muted-foreground mt-1 text-sm">{locale === "sw" ? p.tagline_sw : p.tagline_en}</p>

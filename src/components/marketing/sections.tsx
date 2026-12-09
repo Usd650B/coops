@@ -65,7 +65,7 @@ export function EastAfricaSection({ dict }: { dict: MarketingDict["eastAfrica"] 
           const Icon = EA_ICONS[i] ?? Zap;
           return (
             <Reveal as="li" key={item.title} delay={i * 70} className="bg-background p-6">
-              <Icon className="text-brand size-5" aria-hidden="true" />
+              <Icon className="text-brand-ink size-5" aria-hidden="true" />
               <h3 className="mt-4 font-medium">{item.title}</h3>
               <p className="text-muted-foreground mt-2 text-sm text-pretty">{item.body}</p>
             </Reveal>
@@ -140,7 +140,7 @@ export function IndustriesSection({ dict }: { dict: MarketingDict["industries"] 
           return (
             <Reveal as="li" key={ind.name} delay={(i % 4) * 70} className="bg-card rounded-2xl border p-6">
               <div className="flex items-center gap-2.5">
-                <Icon className="text-brand size-5" aria-hidden="true" />
+                <Icon className="text-brand-ink size-5" aria-hidden="true" />
                 <h3 className="font-medium">{ind.name}</h3>
               </div>
               <ul className="mt-4 grid gap-2 text-sm">
@@ -216,7 +216,7 @@ export function FinalCta({ dict }: { dict: MarketingDict["finalCta"] }) {
       <div
         aria-hidden="true"
         className="pointer-events-none absolute inset-0 opacity-50"
-        style={{ background: "radial-gradient(40% 60% at 50% 100%, color-mix(in oklab, var(--accent-brand) 45%, transparent), transparent 70%)" }}
+        style={{ background: "radial-gradient(40% 60% at 50% 100%, color-mix(in oklab, var(--accent-brand) 22%, transparent), transparent 70%)" }}
       />
       <div className="relative mx-auto max-w-3xl text-center">
         <h2 id="final-title" className="font-serif text-[length:var(--text-h1)] leading-[1.05] text-balance">

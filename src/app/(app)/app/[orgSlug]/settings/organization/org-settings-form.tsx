@@ -49,7 +49,7 @@ export function OrgSettingsForm({ org }: Props) {
         hint="Scores are kept"
       />
       <label className="flex items-start gap-3 text-sm">
-        <input type="checkbox" name="piiRedactionEnabled" defaultChecked={org.piiRedactionEnabled} className="accent-brand mt-1 size-4" />
+        <input type="checkbox" name="piiRedactionEnabled" defaultChecked={org.piiRedactionEnabled} className="accent-brand-ink mt-1 size-4" />
         <span>
           <span className="font-medium">Redact personal data in transcripts</span>
           <span className="text-muted-foreground block">Card numbers, phone numbers and national ID numbers are masked before storage.</span>

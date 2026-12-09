@@ -94,11 +94,11 @@ export function UgcForm() {
       <fieldset className="grid gap-3 rounded-lg border p-4">
         <legend className="px-1 text-sm font-medium">Consent and publishing</legend>
         <label className="flex items-start gap-3 text-sm">
-          <input type="checkbox" name="consent_confirmed" className="accent-brand mt-0.5 size-4" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+          <input type="checkbox" name="consent_confirmed" className="accent-brand-ink mt-0.5 size-4" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
           <span>I confirm this person gave written consent for their name, likeness and words to appear on the Coops website.</span>
         </label>
         <label className="flex items-start gap-3 text-sm aria-disabled:opacity-50" aria-disabled={!consent}>
-          <input type="checkbox" name="published" className="accent-brand mt-0.5 size-4" disabled={!consent} />
+          <input type="checkbox" name="published" className="accent-brand-ink mt-0.5 size-4" disabled={!consent} />
           <span>Publish on the landing page</span>
         </label>
       </fieldset>

@@ -40,7 +40,7 @@ export function UploadSnippet() {
             <Pill tone={f.status === "Scored" ? "pass" : f.status === "Duplicate" ? "muted" : "review"}>{f.status}</Pill>
           </div>
           <div className="bg-muted h-1.5 overflow-hidden rounded-full">
-            <div className={cn("h-full rounded-full", f.status === "Duplicate" ? "bg-muted-foreground/30" : "bg-brand")} style={{ width: `${f.pct}%` }} />
+            <div className={cn("h-full rounded-full", f.status === "Duplicate" ? "bg-muted-foreground/30" : "bg-brand-ink")} style={{ width: `${f.pct}%` }} />
           </div>
         </div>
       ))}
@@ -62,7 +62,7 @@ export function TranscriptSnippet() {
       {segs.map((s) => (
         <div key={s.t} className="grid grid-cols-[2.75rem_1.25rem_1fr_auto] items-start gap-2">
           <span className="text-muted-foreground">{s.t}</span>
-          <span className={s.who === "A" ? "text-brand" : "text-review"}>{s.who}</span>
+          <span className={s.who === "A" ? "text-brand-ink" : "text-review"}>{s.who}</span>
           <span>{s.text}</span>
           <Pill tone="muted">{s.lang}</Pill>
         </div>
@@ -194,7 +194,7 @@ export function InsightsSnippet() {
       {topics.map(([k, v]) => (
         <div key={k} className="grid grid-cols-[7rem_1fr] items-center gap-2">
           <span className="truncate">{k}</span>
-          <div className="bg-brand/80 h-3 rounded-sm" style={{ width: `${v * 2.4}%` }} />
+          <div className="bg-brand-ink/80 h-3 rounded-sm" style={{ width: `${v * 2.4}%` }} />
         </div>
       ))}
       <p className="text-muted-foreground mt-1">Sample topic clusters</p>

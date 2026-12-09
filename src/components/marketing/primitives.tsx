@@ -39,7 +39,8 @@ export function Section({
 
 export function Eyebrow({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <p className={cn("text-muted-foreground mb-4 font-mono text-xs tracking-[0.18em] uppercase", className)}>
+    <p className={cn("text-muted-foreground mb-4 flex items-center gap-2.5 font-mono text-xs tracking-[0.18em] uppercase", className)}>
+      <span className="bg-brand size-2 shrink-0 rounded-[2px] ring-1 ring-black/10" aria-hidden="true" />
       {children}
     </p>
   );
