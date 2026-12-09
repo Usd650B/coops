@@ -348,8 +348,6 @@ export function HeroPortrait() {
 
   return (
     <div className="relative mx-auto w-full max-w-[560px]" aria-hidden="true">
-      {/* Lime disc behind the portrait */}
-      <div className="bg-brand/55 dark:bg-brand/15 absolute top-[8%] left-1/2 aspect-square w-[78%] -translate-x-1/2 rounded-full blur-[1px]" />
       <div ref={wrap} className="relative aspect-[5/6] w-full">
         <canvas ref={canvas} className="block w-full" />
       </div>
