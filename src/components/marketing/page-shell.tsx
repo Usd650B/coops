@@ -4,7 +4,7 @@ import { WorkspaceShell, type Subpage } from "./workspace-shell";
 import { SiteFooter } from "./sections";
 import { Eyebrow } from "./primitives";
 
-/** Workspace frame + footer around marketing sub-pages (security, demo, legal). */
+/** Workspace frame + footer around marketing sub-pages (security, contact sales, legal). */
 export function MarketingPageShell({
   locale,
   page,

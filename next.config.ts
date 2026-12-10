@@ -9,6 +9,9 @@ const supabaseHost = (() => {
 })();
 
 const nextConfig: NextConfig = {
+  async redirects() {
+    return [{ source: "/demo", destination: "/contact-sales", permanent: true }];
+  },
   experimental: {
     // Reference documents (up to 4 MB) are uploaded through a server action.
     serverActions: { bodySizeLimit: "5mb" },

@@ -7,5 +7,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: `${site}${en}`, changeFrequency: "weekly", priority, alternates: { languages: { en: `${site}${en}`, sw: `${site}${sw}` } } },
     { url: `${site}${sw}`, changeFrequency: "weekly", priority, alternates: { languages: { en: `${site}${en}`, sw: `${site}${sw}` } } },
   ];
-  return [...pair("/", "/sw", 1), ...pair("/security", "/sw/security", 0.6), { url: `${site}/demo`, changeFrequency: "monthly", priority: 0.7 }];
+  return [...pair("/", "/sw", 1), ...pair("/security", "/sw/security", 0.6), { url: `${site}/contact-sales`, changeFrequency: "monthly", priority: 0.7 }];
 }

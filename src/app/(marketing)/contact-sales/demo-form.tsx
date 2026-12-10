@@ -32,7 +32,7 @@ export function DemoForm() {
           ))}
       </NativeSelect>
       <div className="grid gap-2">
-        <Label htmlFor="message">What would you like to see?</Label>
+        <Label htmlFor="message">How can we help?</Label>
         <Textarea id="message" name="message" rows={4} maxLength={2000} defaultValue={v.message} />
       </div>
       {/* Honeypot — hidden from people and assistive tech. */}
@@ -41,7 +41,7 @@ export function DemoForm() {
           Website <input name="website" tabIndex={-1} autoComplete="off" />
         </label>
       </div>
-      <SubmitButton size="lg" className="sm:w-auto sm:justify-self-start">Request a demo</SubmitButton>
+      <SubmitButton size="lg" className="sm:w-auto sm:justify-self-start">Talk to sales</SubmitButton>
     </form>
   );
 }

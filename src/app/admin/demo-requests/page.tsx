@@ -3,14 +3,14 @@ import { Badge } from "@/components/ui/badge";
 import { createClient } from "@/lib/supabase/server";
 import { setDemoStatus } from "../actions";
 
-export const metadata = { title: "Demo requests" };
+export const metadata = { title: "Sales enquiries" };
 
 export default async function DemoRequestsPage() {
   const supabase = await createClient();
   const { data: rows, error } = await supabase.from("demo_requests").select("*").order("created_at", { ascending: false }).limit(200);
   return (
     <div className="grid gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">Demo requests</h1>
+      <h1 className="text-2xl font-semibold tracking-tight">Sales enquiries</h1>
       {error && <p className="text-alert text-sm">{error.message}</p>}
       {rows && rows.length === 0 && <p className="text-muted-foreground text-sm">No requests yet.</p>}
       <ul className="grid gap-3">

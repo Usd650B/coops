@@ -1,12 +1,11 @@
 import type { Metadata } from "next";
 import { marketingDict } from "@/i18n/marketing";
-import { getPricing, getTestimonials, getUgc, type Locale } from "@/lib/marketing/data";
+import { getTestimonials, getUgc, type Locale } from "@/lib/marketing/data";
 import { publicEnv } from "@/lib/env";
 import { WorkspaceShell } from "./workspace-shell";
 import { Hero } from "./hero";
 import { HowItWorks } from "./how-it-works";
 import { FeatureBento } from "./feature-bento";
-import { Pricing } from "./pricing";
 import { ReelSection, StillsSection } from "./product-sections";
 import {
   EastAfricaSection,
@@ -41,7 +40,7 @@ export function landingMetadata(locale: Locale): Metadata {
 
 export async function Landing({ locale }: { locale: Locale }) {
   const dict = marketingDict[locale];
-  const [ugc, testimonials, pricing] = await Promise.all([getUgc(), getTestimonials(locale), getPricing()]);
+  const [ugc, testimonials] = await Promise.all([getUgc(), getTestimonials(locale)]);
   const site = publicEnv.NEXT_PUBLIC_SITE_URL;
 
   // Structured data: organization + software. No ratings or reviews (we don't fabricate any).
@@ -57,16 +56,6 @@ export async function Landing({ locale }: { locale: Locale }) {
         description: dict.meta.description,
         inLanguage: ["en", "sw"],
         publisher: { "@id": `${site}/#org` },
-        ...(pricing
-          ? {
-              offers: {
-                "@type": "Offer",
-                price: "0",
-                priceCurrency: "USD",
-                description: `First ${pricing.settings.freePilotCalls} scored calls free`,
-              },
-            }
-          : {}),
       },
     ],
   };
@@ -90,7 +79,6 @@ export async function Landing({ locale }: { locale: Locale }) {
         <TestimonialsSection items={testimonials} dict={dict.testimonials} />
         <IndustriesSection dict={dict.industries} />
         <SecuritySection dict={dict.security} locale={locale} />
-        <Pricing pricing={pricing} dict={dict.pricing} locale={locale} />
         <FaqSection dict={dict.faq} />
         <FinalCta dict={dict.finalCta} />
       </main>

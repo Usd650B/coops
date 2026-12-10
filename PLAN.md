@@ -378,6 +378,9 @@ The app is cut down to one flow: **bring calls in → prepared → scored → re
 - [x] Reference documents (`/documents`, table `reference_documents`): PDF (unpdf), Word (.docx via fflate), Excel (read-excel-file), CSV and text, up to 4 MB and 60,000 characters each. Active documents (newest first, up to 100,000 characters) are added to the grading system prompt after the scorecard; prompt version `grade-2026-12-10-refs`. Reasoning must not quote the transcript.
 - [x] Reports (`/reports`): calls scored, average, pass rate, critical fails, top-scoring agents ranked by average score, scorecard checks weakest first, latest scored calls; 7/30/90-day filter.
 - [x] Dashboard: the three steps with live counts, last-30-day results with the top score, and audit setup (scorecard, documents, phone system, team).
+- [x] Onboarding wizard removed: a new user fills in one "create your organization" form (`/onboarding`) and lands on the dashboard. `organizations.onboarding_step` is no longer used.
+- [x] Landing pricing section and calculator removed (nav, footer and JSON-LD offer too). `/admin/pricing` stays: billing still reads those prices.
+- [x] "Book a demo" is now **Talk to sales** at `/contact-sales` (EN + SW); `/demo` redirects there permanently. Admin list renamed "Sales enquiries"; the `demo_requests` table is unchanged.
 - [ ] Click through upload → prepared → scored → reports with a real recording and a real reference document.
 - [ ] Scanned (image-only) PDFs aren't read; would need OCR.
 

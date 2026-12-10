@@ -30,7 +30,7 @@ export async function createOrganization(_prev: FormState, formData: FormData): 
   if (error || !data) {
     return { message: error?.code === "54000" ? "You've reached the limit of organizations you can create." : "We couldn't create the organization. Please try again." };
   }
-  redirect(`/app/${data.slug}/onboarding/invite`);
+  redirect(`/app/${data.slug}`);
 }
 
 export type InviteResult = (NonNullable<FormState> & { sent?: string[]; skipped?: string[] }) | undefined;
@@ -180,13 +180,6 @@ export async function removeMember(formData: FormData): Promise<{ error?: string
   await audit({ action: "member.removed", actorId: user.id, orgId, entityType: "user", entityId: userId });
   revalidatePath("/app", "layout");
   return {};
-}
-
-export async function setOnboardingStep(orgId: string, step: "invite" | "scorecard" | "calls" | "done", nextPath: string) {
-  await requireUser();
-  const supabase = await createClient();
-  await supabase.from("organizations").update({ onboarding_step: step }).eq("id", orgId);
-  redirect(nextPath);
 }
 
 export async function switchOrganization(formData: FormData) {

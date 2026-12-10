@@ -132,7 +132,7 @@ export const LEGAL_DOCS: Record<DocKey, LegalDoc> = {
       {
         h: "6. Free tier, plans and payment",
         list: [
-          "The free tier and paid plans, and their prices and limits, are described on our pricing page or in your order form.",
+          "The free tier and paid plans, and their prices and limits, are described in your quote or order form.",
           "Unless your order form says otherwise, usage is billed monthly in arrears for each scored call at the rates in force when the call was scored, subject to the monthly minimum.",
           "Prices exclude taxes, which you will pay where applicable. Payments are handled by our payment providers.",
           "If an invoice is more than 14 days overdue we may suspend paid features after giving you notice.",
@@ -207,7 +207,7 @@ export const LEGAL_DOCS: Record<DocKey, LegalDoc> = {
       {
         h: "2. Two roles",
         list: [
-          "Website visitors, people who request a demo and the users of a Coops workspace: we are the controller of their personal data and this policy explains how we use it.",
+          "Website visitors, people who contact our sales team and the users of a Coops workspace: we are the controller of their personal data and this policy explains how we use it.",
           "Callers, customers and agents whose voices and details appear in recordings uploaded by a customer: the customer organization is the controller and we act as its processor under our Data Processing Agreement. If you were on a call analysed with Coops, please contact the organization you spoke to.",
         ],
       },
@@ -215,7 +215,7 @@ export const LEGAL_DOCS: Record<DocKey, LegalDoc> = {
         h: "3. What we collect",
         list: [
           "Account data: name, work email, organization, role, and authentication details (passwords are stored hashed; Google sign-in shares your name and email with us).",
-          "Demo requests: the details you submit in the form.",
+          "Sales enquiries: the details you submit in the form.",
           "Usage and device data: pages visited, actions in the app, IP address, browser type and error reports, used to run, secure and improve the Service.",
           "Billing data: plan, invoices and payment status. Card or mobile-money details are handled by our payment providers, not stored by us.",
           "Communications: messages you send us and emails we send you.",
@@ -226,7 +226,7 @@ export const LEGAL_DOCS: Record<DocKey, LegalDoc> = {
         list: [
           "To provide the Service and your account (performance of our contract with your organization).",
           "To keep the Service secure, prevent abuse and keep audit logs (legitimate interests and legal obligations).",
-          "To reply to demo requests and send service messages (legitimate interests; contract).",
+          "To reply to sales enquiries and send service messages (legitimate interests; contract).",
           "To send product updates or marketing, where you agreed or the law permits; you can opt out at any time.",
           "To meet legal, tax and accounting obligations.",
         ],
@@ -248,7 +248,7 @@ export const LEGAL_DOCS: Record<DocKey, LegalDoc> = {
         h: "7. How long we keep it",
         list: [
           "Account data: while the account is active and for up to 12 months after it closes, unless a longer period is required by law.",
-          "Demo requests: up to 24 months after our last contact with you.",
+          "Sales enquiries: up to 24 months after our last contact with you.",
           "Audit and security logs: up to 24 months.",
           "Billing records: as long as tax law requires.",
           "Call recordings and transcripts: as set by the customer organization, and deleted within 30 days after its workspace closes.",

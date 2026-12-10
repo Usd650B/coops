@@ -201,7 +201,7 @@ export function FinalCta({ dict }: { dict: MarketingDict["finalCta"] }) {
             <Link href="/signup">{dict.primary}</Link>
           </Button>
           <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
-            <Link href="/demo">{dict.secondary}</Link>
+            <Link href="/contact-sales">{dict.secondary}</Link>
           </Button>
         </div>
       </div>
@@ -215,12 +215,11 @@ export function SiteFooter({ dict, locale, alternatePath }: { dict: MarketingDic
       title: dict.product,
       links: [
         { href: `${localePath(locale)}#product`, label: dict.links.features },
-        { href: `${localePath(locale)}#pricing`, label: dict.links.pricing },
         { href: localePath(locale, "/security"), label: dict.links.security },
         { href: "/login", label: dict.links.login },
       ],
     },
-    { title: dict.company, links: [{ href: "/demo", label: dict.links.demo }] },
+    { title: dict.company, links: [{ href: "/contact-sales", label: dict.links.demo }] },
     {
       title: dict.legal,
       links: [

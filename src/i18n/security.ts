@@ -57,7 +57,7 @@ const en: SecurityCopy = {
       ],
     },
   ],
-  contact: "Questions, or a security issue to report? Contact us through the demo request form and mark it as security.",
+  contact: "Questions, or a security issue to report? Contact us through the Talk to sales form and mark it as security.",
 };
 
 const sw: SecurityCopy = {
@@ -111,7 +111,7 @@ const sw: SecurityCopy = {
       ],
     },
   ],
-  contact: "Maswali, au tatizo la usalama la kuripoti? Wasiliana nasi kupitia fomu ya kuomba onyesho na uandike kuwa ni la usalama.",
+  contact: "Maswali, au tatizo la usalama la kuripoti? Wasiliana nasi kupitia fomu ya Wasiliana na mauzo na uandike kuwa ni la usalama.",
 };
 
 export const securityCopy: Record<Locale, SecurityCopy> = { en, sw };

@@ -44,5 +44,5 @@ export async function requestDemo(_prev: DemoState, formData: FormData): Promise
     logger.error("demo_request.insert_failed", { err: error.message });
     return { ok: false, message: "Something went wrong. Please try again.", values: raw };
   }
-  return { ok: true, message: "Thanks — we'll reply within one working day to arrange a time." };
+  return { ok: true, message: "Thanks — our sales team will reply within one working day." };
 }

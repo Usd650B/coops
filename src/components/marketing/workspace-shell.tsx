@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Building2,
-  CalendarDays,
+  MessagesSquare,
   ChevronRight,
   ChevronsLeft,
   CircleAlert,
@@ -22,7 +22,6 @@ import {
   PanelLeftOpen,
   Rocket,
   ShieldCheck,
-  Tag,
   Workflow,
   X,
   type LucideIcon,
@@ -54,7 +53,6 @@ const GROUPS: { group: keyof MarketingDict["workspace"]["groups"]; pages: { key:
     pages: [
       { key: "industries", id: "industries", icon: Building2 },
       { key: "security", id: "security", icon: ShieldCheck },
-      { key: "pricing", id: "pricing", icon: Tag },
       { key: "faq", id: "faq", icon: CircleHelp },
       { key: "start", id: "get-started", icon: Rocket },
     ],
@@ -65,7 +63,7 @@ const ALL_PAGES = GROUPS.flatMap((g) => g.pages);
 /** Stand-alone marketing pages that live in the same frame. */
 export type Subpage = "demo" | "securityPage" | "terms" | "privacy" | "dpa";
 const SUBPAGE_ICON: Record<Subpage, LucideIcon> = {
-  demo: CalendarDays,
+  demo: MessagesSquare,
   securityPage: FileLock2,
   terms: FileText,
   privacy: FileText,
@@ -165,7 +163,7 @@ export function WorkspaceShell({
     dpa: dict.footer.links.dpa,
   };
   const subHref: Record<Subpage, string> = {
-    demo: "/demo",
+    demo: "/contact-sales",
     securityPage: localePath(locale, "/security"),
     terms: "/legal/terms",
     privacy: "/legal/privacy",
@@ -337,7 +335,7 @@ export function WorkspaceShell({
             </nav>
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
               <Button asChild variant="ghost" size="sm" className="hidden md:inline-flex">
-                <Link href="/demo">{ws.links.demo}</Link>
+                <Link href="/contact-sales">{ws.links.demo}</Link>
               </Button>
               <Button asChild variant="ghost" size="sm" className="hidden sm:inline-flex">
                 <Link href="/login">{ws.links.login}</Link>

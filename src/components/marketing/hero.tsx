@@ -58,7 +58,7 @@ export function Hero({ dict }: { dict: MarketingDict }) {
               variant="outline"
               className="h-12 px-6 text-base"
             >
-              <Link href="/demo">{h.secondary}</Link>
+              <Link href="/contact-sales">{h.secondary}</Link>
             </Button>
           </div>
           <p className="text-muted-foreground mt-4 text-sm">{h.note}</p>
