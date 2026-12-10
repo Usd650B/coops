@@ -34,18 +34,18 @@ const STATUS: Record<
     icon: Clock,
   },
   transcribing: {
-    label: "Transcribing",
+    label: "Preparing",
     className: "bg-accent text-accent-foreground",
     icon: Loader2,
     spin: true,
   },
   transcribed: {
-    label: "Transcribed",
+    label: "Prepared",
     className: "bg-pass-soft text-pass",
     icon: CheckCircle2,
   },
   grading: {
-    label: "Grading",
+    label: "Scoring",
     className: "bg-accent text-accent-foreground",
     icon: Loader2,
     spin: true,

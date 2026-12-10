@@ -538,7 +538,10 @@ export async function gradeCallNow(callId: string): Promise<ActionResult> {
   } catch {
     await admin
       .from("calls")
-      .update({ status: "transcribed", grading_error: "Couldn't start grading. Try again." })
+      .update({
+        status: "transcribed",
+        grading_error: "Couldn't start grading. Try again.",
+      })
       .eq("id", callId);
     return { ok: false, message: "Couldn't start grading. Try again." };
   }
@@ -631,8 +634,8 @@ export async function swapCallSpeakers(callId: string): Promise<ActionResult> {
   } catch (e) {
     return { ok: false, message: (e as Error).message };
   }
-  const supabase = await createClient();
-  const { data: t } = await supabase
+  // Transcripts are readable only by the service role.
+  const { data: t } = await createAdminClient()
     .from("transcripts")
     .select("id, segments, speaker_roles")
     .eq("call_id", callId)

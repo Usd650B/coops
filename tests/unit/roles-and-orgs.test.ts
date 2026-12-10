@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { assignableRoles, can, ROLES } from "@/lib/orgs/roles";
+import { assignableRoles, ROLE_LABELS, can, ROLES } from "@/lib/orgs/roles";
 import { hashToken, newInviteToken } from "@/lib/orgs/tokens";
 import { createOrgSchema, inviteSchema } from "@/lib/validation/org";
 
@@ -27,10 +27,25 @@ describe("role permissions (UI mirror of RLS)", () => {
     expect(can(null, "calls.view_all")).toBe(false);
   });
 
-  it("admins cannot grant owner", () => {
-    expect(assignableRoles("admin")).not.toContain("owner");
-    expect(assignableRoles("owner")).toContain("owner");
+  it("only Admin and QA analyst can be assigned", () => {
+    expect(assignableRoles("owner")).toEqual(["admin", "qa_lead"]);
+    expect(assignableRoles("admin")).toEqual(["admin", "qa_lead"]);
+    expect(assignableRoles("qa_lead")).toEqual([]);
     expect(assignableRoles("supervisor")).toEqual([]);
+  });
+
+  it("shows the owner as an Admin and qa_lead as QA analyst", () => {
+    expect(ROLE_LABELS.owner).toBe("Admin");
+    expect(ROLE_LABELS.qa_lead).toBe("QA analyst");
+  });
+
+  it("QA analysts can upload, manage documents and score, but not billing", () => {
+    expect(can("qa_lead", "calls.upload")).toBe(true);
+    expect(can("qa_lead", "documents.manage")).toBe(true);
+    expect(can("qa_lead", "reviews.score")).toBe(true);
+    expect(can("qa_lead", "billing.view")).toBe(false);
+    expect(can("admin", "billing.manage")).toBe(false);
+    expect(can("owner", "billing.manage")).toBe(true);
   });
 });
 
@@ -47,19 +62,50 @@ describe("invite tokens", () => {
 
 describe("org validation", () => {
   it("parses onboarding form data", () => {
-    const r = createOrgSchema.parse({ name: " Mwanga Bank ", industry: "bank", country: "tz", expectedMonthlyCalls: "5000" });
-    expect(r).toEqual({ name: "Mwanga Bank", industry: "bank", country: "TZ", expectedMonthlyCalls: 5000 });
+    const r = createOrgSchema.parse({
+      name: " Mwanga Bank ",
+      industry: "bank",
+      country: "tz",
+      expectedMonthlyCalls: "5000",
+    });
+    expect(r).toEqual({
+      name: "Mwanga Bank",
+      industry: "bank",
+      country: "TZ",
+      expectedMonthlyCalls: 5000,
+    });
   });
 
   it("maps 'Other' country to ZZ", () => {
-    expect(createOrgSchema.parse({ name: "Org", industry: "other", country: "OTHER", expectedMonthlyCalls: 0 }).country).toBe("ZZ");
+    expect(
+      createOrgSchema.parse({
+        name: "Org",
+        industry: "other",
+        country: "OTHER",
+        expectedMonthlyCalls: 0,
+      }).country,
+    ).toBe("ZZ");
   });
 
   it("splits, dedupes and validates invite emails; never allows owner", () => {
     const orgId = "6f1c2a8e-3b0d-4b8e-9a51-2a7d4c1e9f00";
-    const r = inviteSchema.parse({ orgId, emails: "A@x.tz, a@x.tz\nb@x.tz;", role: "agent" });
+    const r = inviteSchema.parse({
+      orgId,
+      emails: "A@x.tz, a@x.tz\nb@x.tz;",
+      role: "qa_lead",
+    });
     expect(r.emails).toEqual(["a@x.tz", "b@x.tz"]);
-    expect(inviteSchema.safeParse({ orgId, emails: "a@x.tz", role: "owner" }).success).toBe(false);
-    expect(inviteSchema.safeParse({ orgId, emails: "not-an-email", role: "agent" }).success).toBe(false);
+    expect(
+      inviteSchema.safeParse({ orgId, emails: "a@x.tz", role: "owner" })
+        .success,
+    ).toBe(false);
+    expect(
+      inviteSchema.safeParse({ orgId, emails: "a@x.tz", role: "agent" })
+        .success,
+    ).toBe(false);
+    expect(
+      inviteSchema.safeParse({ orgId, emails: "not-an-email", role: "admin" })
+        .success,
+    ).toBe(false);
   });
 });

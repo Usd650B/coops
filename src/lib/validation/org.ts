@@ -39,13 +39,23 @@ export const VOLUME_BANDS = [
   { value: "300000", label: "More than 200,000" },
 ] as const;
 
-
 export const createOrgSchema = z.object({
   name: z.string().trim().min(2, "Enter your organization's name").max(120),
-  industry: z.enum([
-    "bank", "telecom", "mobile_money", "insurance", "utility",
-    "healthcare", "sacco", "government", "bpo", "other",
-  ], { message: "Choose an industry" }),
+  industry: z.enum(
+    [
+      "bank",
+      "telecom",
+      "mobile_money",
+      "insurance",
+      "utility",
+      "healthcare",
+      "sacco",
+      "government",
+      "bpo",
+      "other",
+    ],
+    { message: "Choose an industry" },
+  ),
   country: z
     .string()
     .length(2)
@@ -54,19 +64,32 @@ export const createOrgSchema = z.object({
   expectedMonthlyCalls: z.coerce.number().int().min(0).max(10_000_000),
 });
 
-export const inviteRoleSchema = z.enum(["admin", "qa_lead", "supervisor", "agent", "viewer"]);
+/** Members are Admins or QA analysts (qa_lead). */
+export const inviteRoleSchema = z.enum(["admin", "qa_lead"]);
 
 export const inviteSchema = z.object({
   orgId: z.string().uuid(),
   emails: z
     .string()
-    .transform((raw) => [...new Set(raw.split(/[\s,;]+/).map((e) => e.trim().toLowerCase()).filter(Boolean))])
-    .pipe(z.array(emailSchema).min(1, "Add at least one email").max(50, "Invite up to 50 people at a time")),
+    .transform((raw) => [
+      ...new Set(
+        raw
+          .split(/[\s,;]+/)
+          .map((e) => e.trim().toLowerCase())
+          .filter(Boolean),
+      ),
+    ])
+    .pipe(
+      z
+        .array(emailSchema)
+        .min(1, "Add at least one email")
+        .max(50, "Invite up to 50 people at a time"),
+    ),
   role: inviteRoleSchema,
 });
 
 export const changeRoleSchema = z.object({
   orgId: z.string().uuid(),
   userId: z.string().uuid(),
-  role: z.enum(["owner", "admin", "qa_lead", "supervisor", "agent", "viewer"]),
+  role: inviteRoleSchema,
 });

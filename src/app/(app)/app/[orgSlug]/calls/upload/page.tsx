@@ -18,23 +18,25 @@ export default async function UploadCallsPage({
   if (!can(role, "calls.upload")) notFound();
 
   const supabase = await createClient();
-  const [{ count: agentCount }, { count: termCount }] = await Promise.all([
-    supabase
-      .from("agents")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", org.id)
-      .eq("archived", false),
-    supabase
-      .from("custom_vocabulary")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", org.id),
-  ]);
+  const [{ count: agentCount }, { count: connectionCount }] = await Promise.all(
+    [
+      supabase
+        .from("agents")
+        .select("id", { count: "exact", head: true })
+        .eq("org_id", org.id)
+        .eq("archived", false),
+      supabase
+        .from("phone_connections")
+        .select("id", { count: "exact", head: true })
+        .eq("org_id", org.id),
+    ],
+  );
 
   return (
     <>
       <PageHeader
         title="Upload calls"
-        description="Recordings go straight to encrypted storage and are transcribed in the background."
+        description="Step 1: bring calls in. Recordings go to encrypted storage, then Coops prepares and scores them on its own."
       />
       <PageBody className="grid max-w-4xl gap-6">
         <CallUploader orgId={org.id} orgSlug={org.slug} />
@@ -57,18 +59,19 @@ export default async function UploadCallsPage({
           </p>
           <p>
             <strong className="text-foreground font-medium">
-              Custom vocabulary
+              Phone system.
             </strong>{" "}
-            helps with product names and local terms.{" "}
-            {termCount
-              ? `${termCount} term${termCount === 1 ? "" : "s"} in use. `
-              : ""}
-            {can(role, "vocabulary.manage") && (
+            {connectionCount
+              ? `${connectionCount} connected, so its calls arrive without uploading. `
+              : "Connect Amazon Connect or Genesys Cloud and calls arrive on their own. "}
+            {can(role, "integrations.manage") && (
               <Link
                 className="text-brand-ink underline-offset-2 hover:underline"
-                href={`/app/${org.slug}/settings/vocabulary`}
+                href={`/app/${org.slug}/settings/connections`}
               >
-                Edit vocabulary
+                {connectionCount
+                  ? "Manage phone systems"
+                  : "Connect a phone system"}
               </Link>
             )}
           </p>

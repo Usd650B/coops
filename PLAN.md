@@ -369,4 +369,16 @@ tests/unit  tests/e2e
 - [ ] No cancellation flow yet (stopping paid billing is a support request)
 - [ ] Payment creation uses the service role inside a server action, after the owner check (the row must
       exist before checkout opens)
+### Simplified product (2026-12-10) — in place, not yet clicked through in the browser
+The app is cut down to one flow: **bring calls in → prepared → scored → reports**.
+- [x] Two user types: **Admin** and **QA analyst** (`qa_lead`). The account owner shows as Admin and keeps billing and deleting the organization. Other roles stay in the DB enum but can't be assigned (`ASSIGNABLE_ROLES`, `inviteRoleSchema`).
+- [x] Navigation: Dashboard, Upload, Calls, Reports, Scorecards, Documents, Settings (Account, Organization, Members, Scorecards, Agents, Phone systems, Billing).
+- [x] Parked, not deleted: review queue, alerts, coaching, calibration, analytics, insights, vocabulary, audit limits. Middleware sends them to the dashboard (`src/lib/app/hidden.ts`).
+- [x] Transcripts and AI evidence quotes are server-only: `transcripts` has no user SELECT; `criterion_scores` grants every column except `evidence`, `start_ms`, `end_ms` (migration `20261210001400`). The call page shows the three steps, the score with verdict, points and a written reason, and the recording.
+- [x] Reference documents (`/documents`, table `reference_documents`): PDF (unpdf), Word (.docx via fflate), Excel (read-excel-file), CSV and text, up to 4 MB and 60,000 characters each. Active documents (newest first, up to 100,000 characters) are added to the grading system prompt after the scorecard; prompt version `grade-2026-12-10-refs`. Reasoning must not quote the transcript.
+- [x] Reports (`/reports`): calls scored, average, pass rate, critical fails, top-scoring agents ranked by average score, scorecard checks weakest first, latest scored calls; 7/30/90-day filter.
+- [x] Dashboard: the three steps with live counts, last-30-day results with the top score, and audit setup (scorecard, documents, phone system, team).
+- [ ] Click through upload → prepared → scored → reports with a real recording and a real reference document.
+- [ ] Scanned (image-only) PDFs aren't read; would need OCR.
+
 ### Phase 8 — Hardening

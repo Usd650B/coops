@@ -2,18 +2,16 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
   ArrowLeft,
+  Check,
   CircleAlert,
   CircleDashed,
-  Clock,
-  GraduationCap,
   Loader2,
-  ShieldCheck,
 } from "lucide-react";
-import { requireOrg, requireUser } from "@/lib/auth/session";
+import { requireOrg } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/orgs/roles";
+import { cn } from "@/lib/utils";
 import { formatBytes, formatDuration } from "@/lib/calls/files";
-import { talkTime } from "@/lib/calls/segments";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import {
   AUDIT_REASON,
@@ -29,20 +27,10 @@ import {
   DeleteCallButton,
   GradeCallButton,
   RetryCallButton,
-  SwapSpeakersButton,
 } from "../call-buttons";
-import { TranscriptPlayer } from "./transcript-player";
-import { DeleteNoteButton, NoteForm } from "../../coaching/coaching-forms";
-import { ScorePanel, type DisputeView, type ScoreSection } from "./score-panel";
-import { ReviewForm } from "./review-form";
-import { ReviewButtons } from "./review-buttons";
+import { CallAudio } from "./call-audio";
+import { ScorePanel, type ScoreSection } from "./score-panel";
 import { definitionSchema } from "@/lib/scorecards/definition";
-import { orgPeople } from "@/lib/reviews/people";
-import {
-  REVIEW_REASON_LABEL,
-  REVIEW_REASON_PRIORITY,
-} from "@/lib/reviews/review";
-import type { Segment } from "@/lib/providers/transcription/types";
 import type { CallStatus } from "@/lib/supabase/database.types";
 
 export const metadata = { title: "Call" };
@@ -59,43 +47,37 @@ const dateFmt = new Intl.DateTimeFormat("en-GB", {
   timeZone: "Africa/Nairobi",
 });
 
+/**
+ * One call: where it is in the three steps (received → prepared → scored) and its score.
+ * The transcript is kept on the server for scoring and is never shown, and neither are the
+ * quotes the AI cites; each check shows its verdict, points and a written reason.
+ */
 export default async function CallPage({
   params,
-  searchParams,
 }: {
   params: Promise<{ orgSlug: string; callId: string }>;
-  searchParams: Promise<{ review?: string }>;
 }) {
   const { orgSlug, callId } = await params;
-  const { review } = await searchParams;
   const { organization: org, role } = await requireOrg(orgSlug);
-  const user = await requireUser();
   if (!/^[0-9a-f-]{36}$/i.test(callId)) notFound();
 
   const supabase = await createClient();
   const { data: call } = await supabase
     .from("calls")
-    .select("*, agent:agents(id, display_name, user_id)")
+    .select("*, agent:agents(id, display_name)")
     .eq("id", callId)
     .eq("org_id", org.id)
     .maybeSingle();
   if (!call) notFound();
 
-  const [{ data: transcript }, { data: agents }] = await Promise.all([
-    supabase
-      .from("transcripts")
-      .select("segments, language_code, words_count, redacted, warnings, model")
-      .eq("call_id", call.id)
-      .maybeSingle(),
-    can(role, "calls.upload")
-      ? supabase
-          .from("agents")
-          .select("id, display_name")
-          .eq("org_id", org.id)
-          .eq("archived", false)
-          .order("display_name")
-      : Promise.resolve({ data: null }),
-  ]);
+  const { data: agents } = can(role, "calls.upload")
+    ? await supabase
+        .from("agents")
+        .select("id, display_name")
+        .eq("org_id", org.id)
+        .eq("archived", false)
+        .order("display_name")
+    : { data: null };
 
   // The score that counts; older calls without one fall back to the latest score.
   const { data: evaluation } = call.final_evaluation_id
@@ -116,7 +98,9 @@ export default async function CallPage({
     ? await Promise.all([
         supabase
           .from("criterion_scores")
-          .select("*")
+          .select(
+            "criterion_key, score, max_score, verdict, reasoning, needs_review, ai_verdict",
+          )
           .eq("evaluation_id", evaluation.id),
         supabase
           .from("scorecard_versions")
@@ -135,85 +119,10 @@ export default async function CallPage({
   const def = definitionSchema.safeParse(version?.definition);
 
   const canGrade = can(role, "reviews.score");
-  const agentRow = call.agent as unknown as {
+  const agent = call.agent as unknown as {
     id: string;
     display_name: string;
-    user_id: string | null;
   } | null;
-  const isOwnCall = role === "agent" && agentRow?.user_id === user.id;
-  const [{ data: disputeRows }, { data: queueRows }, people, { data: aiEval }] =
-    await Promise.all([
-      evaluation
-        ? supabase
-            .from("disputes")
-            .select("*")
-            .eq("call_id", call.id)
-            .order("created_at")
-        : Promise.resolve({ data: [] }),
-      canGrade
-        ? supabase
-            .from("review_queue_items")
-            .select("reason")
-            .eq("call_id", call.id)
-            .eq("status", "open")
-        : Promise.resolve({ data: [] }),
-      evaluation ? orgPeople(org.id) : Promise.resolve([]),
-      evaluation?.kind === "human"
-        ? supabase
-            .from("evaluations")
-            .select("score_pct")
-            .eq("call_id", call.id)
-            .eq("kind", "ai")
-            .order("created_at", { ascending: false })
-            .limit(1)
-            .maybeSingle()
-        : Promise.resolve({ data: null }),
-    ]);
-  const nameOf = new Map(people.map((p) => [p.id, p.name]));
-  const canCoach = can(role, "coaching.manage") && !!agentRow;
-  const { data: coachingNotes } =
-    canCoach || isOwnCall
-      ? await supabase
-          .from("coaching_notes")
-          .select("id, body, author_id, shared_with_agent, created_at")
-          .eq("call_id", call.id)
-          .order("created_at")
-      : { data: [] };
-  const noteAuthors =
-    coachingNotes?.length && !people.length ? await orgPeople(org.id) : people;
-  const authorName = new Map(noteAuthors.map((p) => [p.id, p.name]));
-  const disputesByKey = new Map<string, DisputeView[]>();
-  for (const d of disputeRows ?? []) {
-    const view: DisputeView = {
-      id: d.id,
-      comment: d.comment,
-      status: d.status,
-      resolution: d.resolution,
-      by: (d.raised_by && nameOf.get(d.raised_by)) || "The agent",
-      mine: d.raised_by === user.id,
-      current: d.evaluation_id === evaluation?.id,
-    };
-    // Settled disputes on an earlier score stay visible; open ones there were settled
-    // by the review that replaced it.
-    if (!view.current && d.status === "open") continue;
-    disputesByKey.set(d.criterion_key, [
-      ...(disputesByKey.get(d.criterion_key) ?? []),
-      view,
-    ]);
-  }
-  const openDisputes = (disputeRows ?? [])
-    .filter((d) => d.status === "open" && d.evaluation_id === evaluation?.id)
-    .map((d) => ({
-      id: d.id,
-      criterionKey: d.criterion_key,
-      comment: d.comment,
-      by: (d.raised_by && nameOf.get(d.raised_by)) || "The agent",
-    }));
-  const queueReasons = [...new Set((queueRows ?? []).map((q) => q.reason))].sort(
-    (a, b) => REVIEW_REASON_PRIORITY[a] - REVIEW_REASON_PRIORITY[b],
-  );
-  const reviewing =
-    review === "1" && canGrade && !!evaluation && def.success && !!version;
 
   const scoreByKey = new Map((scores ?? []).map((r) => [r.criterion_key, r]));
   const scoreSections: ScoreSection[] = def.success
@@ -231,31 +140,62 @@ export default async function CallPage({
                   max: Number(r.max_score),
                   verdict: r.verdict,
                   reasoning: r.reasoning,
-                  evidence: r.evidence,
-                  startMs: r.start_ms,
+                  evidence: null,
+                  startMs: null,
                   needsReview: r.needs_review,
                   aiVerdict: r.ai_verdict,
-                  disputes: disputesByKey.get(c.key),
                 },
               ]
             : [];
         }),
       }))
     : [];
+
   const status = call.status as CallStatus;
   const awaitingGrade =
     status === "transcribed" &&
     !call.grading_error &&
     !!call.transcribed_at &&
     Date.now() - Date.parse(call.transcribed_at) < 3 * 60_000;
-  const segments = (transcript?.segments ?? []) as unknown as Segment[];
-  const talk = talkTime(segments);
-  const talkTotal = talk.agent + talk.customer;
-  const agentShare = talkTotal
-    ? Math.round((talk.agent / talkTotal) * 100)
-    : null;
-  const agent = agentRow;
   const listHref = `/app/${org.slug}/calls`;
+  const audioAvailable = Boolean(call.storage_path) && !call.audio_deleted_at;
+
+  const prepared =
+    !!call.transcribed_at ||
+    ["transcribed", "grading", "scored", "needs_review"].includes(status);
+  const scored = status === "scored" || status === "needs_review";
+  const steps: Step[] = [
+    {
+      title: call.source === "upload" ? "Uploaded" : "Received",
+      body:
+        call.source === "upload"
+          ? "The recording is in encrypted storage."
+          : `Collected from ${SOURCE_LABEL[call.source] ?? call.source}.`,
+      state: status === "uploading" ? "active" : "done",
+    },
+    {
+      title: "Prepared",
+      body: "Speakers separated (agent and customer) and the call transcribed for scoring.",
+      state: prepared
+        ? "done"
+        : status === "failed"
+          ? "failed"
+          : status === "queued" || status === "transcribing"
+            ? "active"
+            : "waiting",
+    },
+    {
+      title: "Scored",
+      body: "Graded against your scorecard and your reference documents.",
+      state: scored
+        ? "done"
+        : status === "grading" || awaitingGrade
+          ? "active"
+          : status === "transcribed" && call.grading_error
+            ? "failed"
+            : "waiting",
+    },
+  ];
 
   return (
     <>
@@ -284,98 +224,10 @@ export default async function CallPage({
       />
       <PageBody className="grid gap-8 lg:grid-cols-[1fr_300px]">
         <section
-          aria-labelledby="transcript-heading"
-          className="order-2 grid min-w-0 content-start gap-4 lg:order-1"
+          aria-label="Call progress and score"
+          className="order-2 grid min-w-0 content-start gap-5 lg:order-1"
         >
-          {status === "grading" || awaitingGrade ? (
-            <div className="bg-card text-muted-foreground flex items-center gap-3 rounded-xl border border-dashed p-4 text-sm">
-              <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
-              Grading against your scorecard. This page updates on its own.
-            </div>
-          ) : status === "transcribed" ? (
-            <div className="bg-review-soft text-review grid gap-3 rounded-xl p-4 text-sm">
-              <p className="flex items-start gap-2">
-                <CircleAlert className="mt-0.5 size-4 shrink-0" />
-                <span>{call.grading_error ?? "This call hasn't been graded yet."}</span>
-              </p>
-              {canGrade && (
-                <div>
-                  <GradeCallButton callId={call.id} />
-                </div>
-              )}
-            </div>
-          ) : null}
-          {reviewing && evaluation && def.success && version ? (
-            <ReviewForm
-              orgSlug={org.slug}
-              callId={call.id}
-              target={{ kind: "review", baseEvaluationId: evaluation.id }}
-              baseLabel={evaluation.kind === "ai" ? "the AI" : "the last reviewer"}
-              definition={def.data}
-              passThreshold={Number(version.pass_threshold)}
-              base={(scores ?? []).map((s) => ({
-                key: s.criterion_key,
-                verdict: s.verdict,
-                score: Number(s.score),
-                reasoning: s.reasoning,
-                evidence: s.evidence,
-                start_ms: s.start_ms,
-                end_ms: s.end_ms,
-              }))}
-              summary={evaluation.kind === "human" ? evaluation.summary : null}
-              disputes={openDisputes}
-            />
-          ) : evaluation && status !== "grading" && (
-            <>
-              <ScorePanel
-                callId={call.id}
-                reviewed={evaluation.kind === "human"}
-                acknowledgedAt={evaluation.acknowledged_at}
-                agent={isOwnCall ? { canDispute: true } : undefined}
-                pct={Number(evaluation.score_pct)}
-                total={Number(evaluation.total_score)}
-                max={Number(evaluation.max_score)}
-                passed={evaluation.passed}
-                autoFailed={evaluation.auto_failed}
-                needsReview={evaluation.needs_review}
-                passThreshold={Number(version?.pass_threshold ?? 0)}
-                summary={evaluation.summary}
-                sections={scoreSections}
-                provenance={[
-                  evaluation.kind === "ai"
-                    ? "Graded by AI"
-                    : `Reviewed by ${(evaluation.evaluator_id && nameOf.get(evaluation.evaluator_id)) || "a reviewer"}`,
-                  aiEval ? `AI scored ${Number(aiEval.score_pct)}%` : null,
-                  scorecard ? `${scorecard.name} v${version?.version}` : null,
-                  evaluation.kind === "ai" ? evaluation.model : null,
-                  dateFmt.format(new Date(evaluation.created_at)),
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              />
-              {canGrade && status !== "transcribed" && (
-                <div className="flex flex-wrap items-center gap-2">
-                  <ReviewButtons
-                    orgSlug={org.slug}
-                    callId={call.id}
-                    queued={queueReasons.map((r) => REVIEW_REASON_LABEL[r])}
-                    dismissable={queueReasons.some((r) => r !== "dispute")}
-                  />
-                  {evaluation.kind === "ai" && (
-                    <GradeCallButton callId={call.id} again />
-                  )}
-                </div>
-              )}
-            </>
-          )}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 id="transcript-heading" className="font-medium">
-              Transcript
-            </h2>
-            {transcript && can(role, "reviews.score") && (
-              <SwapSpeakersButton callId={call.id} />
-            )}
-          </div>
+          {status !== "not_sampled" && <CallSteps steps={steps} />}
 
           {status === "failed" ? (
             <div className="bg-alert-soft text-alert grid gap-3 rounded-xl p-4 text-sm">
@@ -401,36 +253,64 @@ export default async function CallPage({
               canAudit={can(role, "calls.upload")}
               callId={call.id}
             />
-          ) : !transcript ? (
-            <div className="bg-card text-muted-foreground flex items-center gap-3 rounded-xl border border-dashed p-6 text-sm">
-              {status === "queued" ? (
-                <Clock className="size-4" />
-              ) : (
-                <Loader2 className="size-4 animate-spin motion-reduce:animate-none" />
+          ) : status === "transcribed" && !awaitingGrade ? (
+            <div className="bg-review-soft text-review grid gap-3 rounded-xl p-4 text-sm">
+              <p className="flex items-start gap-2">
+                <CircleAlert className="mt-0.5 size-4 shrink-0" />
+                <span>
+                  {call.grading_error ?? "This call hasn't been scored yet."}
+                </span>
+              </p>
+              {canGrade && (
+                <div>
+                  <GradeCallButton callId={call.id} />
+                </div>
               )}
-              {status === "queued"
-                ? "Waiting to be transcribed. This page updates on its own."
-                : "Transcribing. Most calls are ready within a few minutes; this page updates on its own."}
             </div>
-          ) : (
+          ) : null}
+
+          {evaluation && scored && (
             <>
-              {transcript.warnings.length > 0 && (
-                <ul className="bg-review-soft text-review grid gap-1 rounded-lg px-3 py-2 text-sm">
-                  {transcript.warnings.map((w) => (
-                    <li key={w}>{w}</li>
-                  ))}
-                </ul>
-              )}
-              <TranscriptPlayer
+              <ScorePanel
                 callId={call.id}
-                segments={segments}
-                audioAvailable={
-                  Boolean(call.storage_path) && !call.audio_deleted_at
-                }
-                durationMs={call.duration_ms}
+                reviewed={evaluation.kind === "human"}
+                acknowledgedAt={evaluation.acknowledged_at}
+                pct={Number(evaluation.score_pct)}
+                total={Number(evaluation.total_score)}
+                max={Number(evaluation.max_score)}
+                passed={evaluation.passed}
+                autoFailed={evaluation.auto_failed}
+                needsReview={evaluation.needs_review}
+                passThreshold={Number(version?.pass_threshold ?? 0)}
+                summary={evaluation.summary}
+                sections={scoreSections}
+                provenance={[
+                  evaluation.kind === "ai" ? "Scored by AI" : "Reviewed",
+                  scorecard ? `${scorecard.name} v${version?.version}` : null,
+                  dateFmt.format(new Date(evaluation.created_at)),
+                ]
+                  .filter(Boolean)
+                  .join(" · ")}
               />
+              {canGrade && evaluation.kind === "ai" && (
+                <div>
+                  <GradeCallButton callId={call.id} again />
+                </div>
+              )}
             </>
           )}
+
+          {audioAvailable &&
+            (status === "scored" ||
+              status === "needs_review" ||
+              status === "transcribed") && (
+              <section aria-labelledby="audio-heading" className="grid gap-2">
+                <h2 id="audio-heading" className="text-sm font-medium">
+                  Recording
+                </h2>
+                <CallAudio callId={call.id} durationMs={call.duration_ms} />
+              </section>
+            )}
         </section>
 
         <aside className="order-1 grid content-start gap-5 text-sm lg:order-2">
@@ -459,70 +339,20 @@ export default async function CallPage({
                   : "Outbound"
                 : "—"}
             </Item>
-            <Item label="Language">
-              {transcript?.language_code
-                ? languageName(transcript.language_code)
-                : "—"}
-            </Item>
-            {call.contact_reason && <Item label="Reason">{call.contact_reason}</Item>}
+            {call.languages?.length > 0 && (
+              <Item label="Language">
+                {call.languages.map((l) => languageName(l)).join(", ")}
+              </Item>
+            )}
+            {call.contact_reason && (
+              <Item label="Reason">{call.contact_reason}</Item>
+            )}
             {call.customer_sentiment && (
               <Item label="Customer">
                 {SENTIMENT_LABEL[call.customer_sentiment]}
               </Item>
             )}
-            {agentShare !== null && (
-              <Item label="Talk time">
-                <span className="grid gap-1.5">
-                  <span
-                    className="bg-muted flex h-1.5 overflow-hidden rounded-full"
-                    aria-hidden="true"
-                  >
-                    <span
-                      className="bg-brand-ink h-full"
-                      style={{ width: `${agentShare}%` }}
-                    />
-                  </span>
-                  <span className="text-muted-foreground text-xs">
-                    Agent {agentShare}% · Customer {100 - agentShare}%
-                  </span>
-                </span>
-              </Item>
-            )}
           </dl>
-          {(canCoach || (coachingNotes?.length ?? 0) > 0) && (
-            <section className="bg-card grid gap-3 rounded-xl border p-4">
-              <h2 className="flex items-center gap-2 font-medium">
-                <GraduationCap className="size-4" aria-hidden /> Coaching notes
-              </h2>
-              {coachingNotes?.length ? (
-                <ul className="grid gap-3">
-                  {coachingNotes.map((n) => (
-                    <li key={n.id} className="grid gap-1">
-                      <div className="flex items-start gap-1">
-                        <p className="min-w-0 flex-1 whitespace-pre-wrap">{n.body}</p>
-                        {canCoach &&
-                          (n.author_id === user.id || can(role, "org.manage")) && (
-                            <DeleteNoteButton noteId={n.id} />
-                          )}
-                      </div>
-                      <p className="text-muted-foreground text-xs">
-                        {n.author_id === user.id
-                          ? "You"
-                          : (authorName.get(n.author_id ?? "") ?? "Coach")}{" "}
-                        · {dateFmt.format(new Date(n.created_at))}
-                        {!n.shared_with_agent && " · Private"}
-                      </p>
-                    </li>
-                  ))}
-                </ul>
-              ) : (
-                <p className="text-muted-foreground text-xs">
-                  Leave a note for {agentRow?.display_name ?? "the agent"} about this call.
-                </p>
-              )}
-              {canCoach && <NoteForm agentId={agentRow!.id} callId={call.id} compact />}
-            </section>
-          )}
           <dl className="text-muted-foreground grid gap-2 px-1 text-xs">
             <Item label={call.source === "upload" ? "Uploaded" : "Received"}>
               {dateFmt.format(new Date(call.created_at))}
@@ -543,20 +373,68 @@ export default async function CallPage({
                 ? ` · ${call.audio_channels === 1 ? "mono" : `${call.audio_channels} channels`}`
                 : ""}
             </Item>
-            {transcript && (
-              <Item label="Transcript">
-                {transcript.words_count.toLocaleString("en")} words
-                {transcript.redacted && (
-                  <span className="text-pass ml-1 inline-flex items-center gap-1">
-                    <ShieldCheck className="size-3" /> personal details redacted
-                  </span>
-                )}
-              </Item>
-            )}
           </dl>
         </aside>
       </PageBody>
     </>
+  );
+}
+
+type Step = {
+  title: string;
+  body: string;
+  state: "done" | "active" | "waiting" | "failed";
+};
+
+/** The three steps every call goes through. */
+function CallSteps({ steps }: { steps: Step[] }) {
+  return (
+    <ol className="bg-card grid gap-0 rounded-xl border p-2 sm:grid-cols-3">
+      {steps.map((s, i) => (
+        <li key={s.title} className="flex items-start gap-3 rounded-lg p-3">
+          <span
+            className={cn(
+              "grid size-7 shrink-0 place-items-center rounded-full text-xs font-medium",
+              s.state === "done" && "bg-pass-soft text-pass",
+              s.state === "active" && "bg-accent text-accent-foreground",
+              s.state === "waiting" && "bg-muted text-muted-foreground",
+              s.state === "failed" && "bg-alert-soft text-alert",
+            )}
+            aria-hidden="true"
+          >
+            {s.state === "done" ? (
+              <Check className="size-3.5" />
+            ) : s.state === "active" ? (
+              <Loader2 className="size-3.5 animate-spin motion-reduce:animate-none" />
+            ) : s.state === "failed" ? (
+              <CircleAlert className="size-3.5" />
+            ) : (
+              i + 1
+            )}
+          </span>
+          <span className="grid gap-0.5">
+            <span className="text-sm font-medium">
+              {s.title}
+              <span className="sr-only">
+                {" "}
+                (
+                {s.state === "done"
+                  ? "done"
+                  : s.state === "active"
+                    ? "in progress"
+                    : s.state === "failed"
+                      ? "needs attention"
+                      : "waiting"}
+                )
+              </span>
+            </span>
+            <span className="text-muted-foreground text-xs leading-relaxed">
+              {s.body}
+            </span>
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 

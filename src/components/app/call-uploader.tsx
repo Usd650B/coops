@@ -452,7 +452,7 @@ export function CallUploader({
               ) : (
                 <>
                   <strong className="font-medium">
-                    {counts.done} queued for transcription
+                    {counts.done} queued for preparing and scoring
                   </strong>
                   {counts.duplicate > 0 && (
                     <span className="text-muted-foreground">
@@ -553,7 +553,7 @@ function ItemStatus({ item, orgSlug }: { item: Item; orgSlug: string }) {
     case "done":
       return (
         <span className={cn(base, "text-pass")}>
-          <CheckCircle2 className="size-3.5" /> Queued for transcription
+          <CheckCircle2 className="size-3.5" /> Queued for preparing
         </span>
       );
     case "duplicate":

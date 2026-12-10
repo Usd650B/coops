@@ -11,7 +11,12 @@ import {
   type RawJudgement,
 } from "@/lib/scorecards/definition";
 import type { Segment } from "@/lib/providers/transcription/types";
-import { getLLMProvider, LLMError, type LLMProvider } from "@/lib/providers/llm";
+import { fitReferences, type ReferenceDoc } from "./references";
+import {
+  getLLMProvider,
+  LLMError,
+  type LLMProvider,
+} from "@/lib/providers/llm";
 import {
   buildSystemPrompt,
   buildUserPrompt,
@@ -32,6 +37,18 @@ const GRADABLE = new Set(["transcribed", "grading", "scored", "needs_review"]);
 const db = () => createAdminClient();
 
 /** The organization's most used contact-reason labels in the last 90 days. */
+/** The organization's active reference documents, newest first, trimmed to fit the prompt. */
+async function activeReferences(orgId: string): Promise<ReferenceDoc[]> {
+  const { data } = await db()
+    .from("reference_documents")
+    .select("title, content")
+    .eq("org_id", orgId)
+    .eq("active", true)
+    .order("created_at", { ascending: false })
+    .limit(50);
+  return fitReferences(data ?? []);
+}
+
 async function recentReasons(orgId: string): Promise<string[]> {
   const since = new Date(Date.now() - 90 * 86_400_000).toISOString();
   const { data } = await db()
@@ -166,17 +183,22 @@ export async function gradeCall(
     .update({ status: "grading", grading_error: null })
     .eq("id", callId);
 
-  const knownReasons = await recentReasons(call.org_id);
+  const [knownReasons, references] = await Promise.all([
+    recentReasons(call.org_id),
+    activeReferences(call.org_id),
+  ]);
   let response;
   try {
     const provider = (deps.provider ?? getLLMProvider)();
     response = await provider.grade({
-      system: buildSystemPrompt(definition.data),
+      system: buildSystemPrompt(definition.data, references),
       user: buildUserPrompt(segments, knownReasons),
     });
   } catch (err) {
     const e =
-      err instanceof LLMError ? err : new LLMError(String(err).slice(0, 300), true);
+      err instanceof LLMError
+        ? err
+        : new LLMError(String(err).slice(0, 300), true);
     await setError(callId, e.message);
     await logRun(call.org_id, callId, "failed", e.message);
     logger.warn("call.grade_failed", {

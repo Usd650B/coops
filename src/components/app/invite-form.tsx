@@ -7,12 +7,17 @@ import { FormMessage, SubmitButton } from "@/components/auth/form-bits";
 import { NativeSelect } from "@/components/ui/native-select";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { ROLE_DESCRIPTIONS, ROLE_LABELS } from "@/lib/orgs/roles";
-
-const INVITABLE = ["qa_lead", "supervisor", "agent", "viewer", "admin"] as const;
+import {
+  ASSIGNABLE_ROLES,
+  ROLE_DESCRIPTIONS,
+  ROLE_LABELS,
+} from "@/lib/orgs/roles";
 
 export function InviteForm({ orgId }: { orgId: string }) {
-  const [state, action] = useActionState<InviteResult, FormData>(inviteMembers, undefined);
+  const [state, action] = useActionState<InviteResult, FormData>(
+    inviteMembers,
+    undefined,
+  );
   const formRef = useRef<HTMLFormElement>(null);
 
   useEffect(() => {
@@ -46,8 +51,13 @@ export function InviteForm({ orgId }: { orgId: string }) {
           </p>
         )}
       </div>
-      <NativeSelect name="role" label="Role" defaultValue="qa_lead" error={state?.errors?.role}>
-        {INVITABLE.map((r) => (
+      <NativeSelect
+        name="role"
+        label="Role"
+        defaultValue="qa_lead"
+        error={state?.errors?.role}
+      >
+        {ASSIGNABLE_ROLES.map((r) => (
           <option key={r} value={r}>
             {ROLE_LABELS[r]} — {ROLE_DESCRIPTIONS[r]}
           </option>

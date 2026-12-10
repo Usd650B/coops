@@ -12,13 +12,11 @@ const ITEMS: { label: string; path: string; permission?: Permission }[] = [
   { label: "Members", path: "members" },
   { label: "Scorecards", path: "scorecards" },
   { label: "Agents", path: "agents", permission: "agents.manage" },
-  { label: "Vocabulary", path: "vocabulary", permission: "vocabulary.manage" },
   {
     label: "Phone systems",
     path: "connections",
     permission: "integrations.manage",
   },
-  { label: "Audit limits", path: "audit-limits" },
   { label: "Billing", path: "billing", permission: "billing.view" },
   // Later phases: knowledge base, notifications
 ];

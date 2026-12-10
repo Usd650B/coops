@@ -30,7 +30,7 @@ const FILTERS: { key: string; label: string; statuses: CallStatus[] | null }[] =
     },
     {
       key: "transcribed",
-      label: "Transcribed",
+      label: "Prepared",
       statuses: ["transcribed", "scored", "needs_review"],
     },
     { key: "needs_review", label: "Needs review", statuses: ["needs_review"] },
@@ -142,7 +142,7 @@ export default async function CallsPage({
         title="Calls"
         description={
           role === "agent"
-            ? "Your recorded calls and their transcripts."
+            ? "Your recorded calls and their scores."
             : "Every call uploaded or received from your phone system."
         }
         actions={
@@ -166,7 +166,7 @@ export default async function CallsPage({
             description={
               role === "agent"
                 ? "Calls assigned to you will appear here once your QA team uploads them."
-                : "Drop in recordings, whole folders or ZIP files. Each call is transcribed in Swahili and English, with agent and caller separated."
+                : "Drop in recordings, whole folders or ZIP files. Each call is prepared (agent and caller separated, Swahili and English) and scored against your scorecard."
             }
             action={
               canUpload && (
@@ -297,10 +297,14 @@ export default async function CallsPage({
                           {(() => {
                             const sc = scoreOf.get(c.id);
                             if (!sc)
-                              return <span className="text-muted-foreground">—</span>;
+                              return (
+                                <span className="text-muted-foreground">—</span>
+                              );
                             return (
                               <span
-                                className={sc.passed ? "text-pass" : "text-alert"}
+                                className={
+                                  sc.passed ? "text-pass" : "text-alert"
+                                }
                                 title={
                                   sc.autoFailed
                                     ? "Critical criterion missed"

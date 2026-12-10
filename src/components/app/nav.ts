@@ -1,13 +1,10 @@
 import {
   BarChart3,
-  ClipboardCheck,
-  GraduationCap,
+  FileText,
   Headphones,
   LayoutDashboard,
-  Lightbulb,
-  Scale,
+  ListChecks,
   Settings,
-  ShieldAlert,
   Upload,
   type LucideIcon,
 } from "lucide-react";
@@ -22,6 +19,10 @@ export type NavItem = {
   phase?: number; // feature lands in this build phase; shown but marked "Soon" until then
 };
 
+/**
+ * The simplified product: bring calls in (upload or phone system), let Coops prepare and score
+ * them against the scorecard and the company's reference documents, then read the reports.
+ */
 export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
   {
     items: [
@@ -32,69 +33,39 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
         shortcut: "G D",
       },
       {
-        label: "Calls",
-        href: (s) => `/app/${s}/calls`,
-        icon: Headphones,
-        shortcut: "G C",
-        phase: 3,
-      },
-      {
         label: "Upload",
         href: (s) => `/app/${s}/calls/upload`,
         icon: Upload,
         shortcut: "G U",
         permission: "calls.upload",
-        phase: 3,
       },
       {
-        label: "Review queue",
-        href: (s) => `/app/${s}/review`,
-        icon: ClipboardCheck,
-        shortcut: "G R",
-        permission: "reviews.score",
-        phase: 5,
+        label: "Calls",
+        href: (s) => `/app/${s}/calls`,
+        icon: Headphones,
+        shortcut: "G C",
       },
       {
-        label: "Alerts",
-        href: (s) => `/app/${s}/alerts`,
-        icon: ShieldAlert,
-        phase: 4,
-      },
-    ],
-  },
-  {
-    title: "Improve",
-    items: [
-      {
-        label: "Coaching",
-        href: (s) => `/app/${s}/coaching`,
-        icon: GraduationCap,
-        phase: 6,
-      },
-      {
-        label: "Calibration",
-        href: (s) => `/app/${s}/calibration`,
-        icon: Scale,
-        permission: "reviews.score",
-        phase: 5,
-      },
-      {
-        label: "Analytics",
-        href: (s) => `/app/${s}/analytics`,
+        label: "Reports",
+        href: (s) => `/app/${s}/reports`,
         icon: BarChart3,
-        phase: 6,
-      },
-      {
-        label: "Insights",
-        href: (s) => `/app/${s}/insights`,
-        icon: Lightbulb,
-        phase: 6,
+        shortcut: "G R",
       },
     ],
   },
   {
-    title: "Configure",
+    title: "Audit setup",
     items: [
+      {
+        label: "Scorecards",
+        href: (s) => `/app/${s}/settings/scorecards`,
+        icon: ListChecks,
+      },
+      {
+        label: "Documents",
+        href: (s) => `/app/${s}/documents`,
+        icon: FileText,
+      },
       {
         label: "Settings",
         href: (s) => `/app/${s}/settings`,
@@ -105,4 +76,4 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
   },
 ];
 
-export const CURRENT_PHASE = 6;
+export const CURRENT_PHASE = 7;

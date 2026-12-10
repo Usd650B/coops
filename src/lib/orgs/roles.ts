@@ -9,23 +9,33 @@ export const ROLES: readonly OrgRole[] = [
   "viewer",
 ];
 
+/**
+ * Coops currently has two user types: Admin and QA analyst. The account owner is shown as an
+ * Admin (and keeps billing and deleting the organization). The other database roles stay so
+ * they can come back later, but can no longer be assigned.
+ */
 export const ROLE_LABELS: Record<OrgRole, string> = {
-  owner: "Owner",
+  owner: "Admin",
   admin: "Admin",
-  qa_lead: "QA Lead",
-  supervisor: "Supervisor",
+  qa_lead: "QA analyst",
+  supervisor: "QA analyst",
   agent: "Agent",
-  viewer: "Viewer",
+  viewer: "QA analyst",
 };
 
 export const ROLE_DESCRIPTIONS: Record<OrgRole, string> = {
-  owner: "Full control, including billing and deleting the organization.",
-  admin: "Manage members, settings, scorecards and integrations.",
-  qa_lead: "Build scorecards, review and calibrate scores, resolve disputes.",
-  supervisor: "Review their team's calls, coach agents, resolve disputes.",
-  agent: "See only their own calls and scores; can dispute a score.",
-  viewer: "Read-only access to dashboards and reports.",
+  owner: "Everything, including billing and deleting the organization.",
+  admin:
+    "Everything: members, phone systems, scorecards, documents and reports.",
+  qa_lead:
+    "Upload calls, manage scorecards and reference documents, and read every report.",
+  supervisor: "Read and score calls.",
+  agent: "See only their own calls.",
+  viewer: "Read-only access to reports.",
 };
+
+/** The roles shown when inviting or changing a member. */
+export const ASSIGNABLE_ROLES: readonly OrgRole[] = ["admin", "qa_lead"];
 
 /** UI-side permission map. The database (RLS) is the source of truth; this only hides controls. */
 export const PERMISSIONS = {
@@ -35,6 +45,7 @@ export const PERMISSIONS = {
   "billing.view": ["owner", "admin"],
   "members.manage": ["owner", "admin"],
   "scorecards.manage": ["owner", "admin", "qa_lead"],
+  "documents.manage": ["owner", "admin", "qa_lead"],
   "calls.upload": ["owner", "admin", "qa_lead", "supervisor"],
   "agents.manage": ["owner", "admin", "qa_lead"],
   "vocabulary.manage": ["owner", "admin", "qa_lead"],
@@ -57,9 +68,8 @@ export function can(
   return (PERMISSIONS[permission] as readonly OrgRole[]).includes(role);
 }
 
-/** Roles an actor may assign. Only owners can grant owner; admins cannot create owners. */
+/** Roles an actor may assign: Admin or QA analyst, and only by an owner or admin. */
 export function assignableRoles(actor: OrgRole): OrgRole[] {
-  if (actor === "owner") return [...ROLES];
-  if (actor === "admin") return ROLES.filter((r) => r !== "owner");
+  if (actor === "owner" || actor === "admin") return [...ASSIGNABLE_ROLES];
   return [];
 }

@@ -207,10 +207,7 @@ export type AgentRow = {
 } & Timestamps;
 
 export type AgentSource =
-  | "manual"
-  | "spreadsheet"
-  | "amazon_connect"
-  | "genesys_cloud";
+  "manual" | "spreadsheet" | "amazon_connect" | "genesys_cloud";
 
 export type UploadBatchRow = {
   id: string;
@@ -499,11 +496,7 @@ export type CoachingNoteRow = {
 type Period = { p_org: string; p_from: string; p_to: string };
 
 export type ReviewReason =
-  | "dispute"
-  | "critical_miss"
-  | "needs_review"
-  | "manual"
-  | "random_sample";
+  "dispute" | "critical_miss" | "needs_review" | "manual" | "random_sample";
 export type ReviewItemStatus = "open" | "done" | "dismissed";
 
 export type ReviewQueueItemRow = {
@@ -642,6 +635,21 @@ export type UsageEventRow = {
   invoice_id: string | null;
 };
 
+export type ReferenceDocumentRow = {
+  id: string;
+  org_id: string;
+  title: string;
+  file_name: string;
+  file_type: "pdf" | "docx" | "xlsx" | "csv" | "txt" | "md";
+  size_bytes: number;
+  content: string;
+  char_count: number;
+  active: boolean;
+  uploaded_by: string | null;
+  created_at: string;
+  updated_at: string;
+};
+
 type Table<Row, Insert, Update = Partial<Insert>> = {
   Row: Row;
   Insert: Insert;
@@ -742,6 +750,20 @@ export type Database = {
         > &
           Partial<Omit<PhoneConnectionRow, "id">>
       >;
+      reference_documents: Table<
+        ReferenceDocumentRow,
+        Pick<
+          ReferenceDocumentRow,
+          | "org_id"
+          | "title"
+          | "file_name"
+          | "file_type"
+          | "size_bytes"
+          | "content"
+          | "char_count"
+        > &
+          Partial<Omit<ReferenceDocumentRow, "id">>
+      >;
       audit_policies: Table<
         AuditPolicyRow,
         Pick<AuditPolicyRow, "org_id"> & Partial<AuditPolicyRow>
@@ -752,7 +774,8 @@ export type Database = {
       >;
       scorecards: Table<
         ScorecardRow,
-        Pick<ScorecardRow, "org_id" | "name"> & Partial<Omit<ScorecardRow, "id">>
+        Pick<ScorecardRow, "org_id" | "name"> &
+          Partial<Omit<ScorecardRow, "id">>
       >;
       scorecard_versions: Table<
         ScorecardVersionRow,
@@ -833,7 +856,10 @@ export type Database = {
       >;
       coaching_focus_areas: Table<
         CoachingFocusAreaRow,
-        Pick<CoachingFocusAreaRow, "org_id" | "agent_id" | "criterion_key" | "label"> &
+        Pick<
+          CoachingFocusAreaRow,
+          "org_id" | "agent_id" | "criterion_key" | "label"
+        > &
           Partial<CoachingFocusAreaRow>
       >;
       coaching_notes: Table<

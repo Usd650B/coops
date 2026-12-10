@@ -127,15 +127,9 @@ curl -X POST ${base}/api/v1/calls/$CALL_ID/complete \\
       <div className="grid gap-1">
         <h2 className="text-lg font-medium">Connect your phone system</h2>
         <p className="text-muted-foreground max-w-2xl text-sm">
-          Calls flow into Coops on their own once a phone system is connected.
-          How many of them are audited is set in{" "}
-          <Link
-            href={`/app/${org.slug}/settings/audit-limits`}
-            className="underline"
-          >
-            Audit limits
-          </Link>
-          . Agents are matched by the ID in{" "}
+          Calls flow into Coops on their own once a phone system is connected,
+          then are prepared and scored like uploaded calls. Agents are matched
+          by the ID in{" "}
           <Link href={`/app/${org.slug}/settings/agents`} className="underline">
             Agents
           </Link>{" "}
