@@ -64,7 +64,8 @@ export async function createCalibrationSession(
   if (!ctx || !can(ctx.role, "scorecards.manage"))
     return {
       ok: false,
-      message: "Only owners, admins and QA leads can start calibration sessions.",
+      message:
+        "Only owners, admins and QA leads can start calibration sessions.",
     };
   const parsed = createSchema.safeParse(input);
   if (!parsed.success)
@@ -90,14 +91,20 @@ export async function createCalibrationSession(
       .in("user_id", people),
   ]);
   if ((calls ?? []).length !== callIds.length)
-    return { ok: false, message: "Some of those calls aren't in this organization." };
+    return {
+      ok: false,
+      message: "Some of those calls aren't in this organization.",
+    };
   if ((calls ?? []).some((c) => !c.final_evaluation_id))
     return { ok: false, message: "Only scored calls can be calibrated." };
   if (
     (members ?? []).length !== people.length ||
     (members ?? []).some((m) => !can(m.role, "reviews.score"))
   )
-    return { ok: false, message: "Every participant must be able to review calls." };
+    return {
+      ok: false,
+      message: "Every participant must be able to review calls.",
+    };
 
   const { data: session, error } = await admin
     .from("calibration_sessions")
@@ -254,6 +261,8 @@ export async function submitCalibration(
       total_score: result.total,
       max_score: result.max,
       score_pct: result.pct,
+      earned_pct: result.earnedPct,
+      critical_rule: result.criticalRule,
       passed: result.passed,
       auto_failed: result.autoFailed,
       needs_review: false,
@@ -280,6 +289,7 @@ export async function submitCalibration(
       confidence: null,
       needs_review: false,
       ai_verdict: aiByKey.get(c.key) ?? null,
+      area: c.area,
     })),
   );
   revalidatePath(`/app/${ctx.org.slug}/calibration/${sessionId}`);
@@ -318,7 +328,9 @@ export async function setCalibrationStatus(
   };
 }
 
-export async function deleteCalibrationSession(sessionId: string): Promise<Result> {
+export async function deleteCalibrationSession(
+  sessionId: string,
+): Promise<Result> {
   const ctx = await sessionFor(sessionId);
   if (!ctx?.manager)
     return { ok: false, message: "You don't have permission to do that." };

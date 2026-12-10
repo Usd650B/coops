@@ -182,6 +182,9 @@ describe("grading prompt", () => {
       summary: "ok",
       contact_reason: null,
       customer_sentiment: null,
+      resolution: null,
+      compliance: [],
+      coaching_tips: [],
       criteria: [
         { key: "greet", requirement: "Use the standard greeting", source: "Call script", verdict: "met", points_awarded: null, reasoning: "Greeted", evidence_quote: "Habari", turn: 0, confidence: 0.95 },
         { key: "verify", requirement: "Ask for two identifiers", source: "scorecard", verdict: "not_met", points_awarded: null, reasoning: "No check", evidence_quote: null, turn: 7, confidence: 0.8 },
@@ -221,6 +224,9 @@ describe("Anthropic grading provider", () => {
     summary: "Polite call.",
     contact_reason: "Blocked card",
     customer_sentiment: "positive",
+    resolution: "resolved",
+    compliance: [],
+    coaching_tips: [],
     criteria: [{ key: "greet", requirement: "Greet", source: "Scorecard", verdict: "met", points_awarded: null, reasoning: "Greeted", evidence_quote: "Habari", turn: 0, confidence: 0.9 }],
   };
   const message = (over: Record<string, unknown> = {}) => ({

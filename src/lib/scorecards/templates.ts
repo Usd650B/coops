@@ -23,6 +23,7 @@ export const TEMPLATES: ScorecardTemplate[] = [
       sections: [
         {
           title: "Opening",
+          area: "greeting",
           criteria: [
             {
               key: "greeting",
@@ -36,7 +37,8 @@ export const TEMPLATES: ScorecardTemplate[] = [
             },
             {
               key: "identity_check",
-              label: "Verified the customer's identity before discussing the account",
+              label:
+                "Verified the customer's identity before discussing the account",
               guidance:
                 "Before sharing or changing account details, the agent confirms identity using the organization's usual checks (for example name plus account or ID number). Not applicable when no account is discussed.",
               points: 10,
@@ -48,6 +50,7 @@ export const TEMPLATES: ScorecardTemplate[] = [
         },
         {
           title: "Understanding and resolution",
+          area: "resolution",
           criteria: [
             {
               key: "understood_need",
@@ -81,7 +84,8 @@ export const TEMPLATES: ScorecardTemplate[] = [
             },
             {
               key: "hold_etiquette",
-              label: "Asked before placing on hold and thanked the customer for waiting",
+              label:
+                "Asked before placing on hold and thanked the customer for waiting",
               guidance:
                 "Not applicable when the customer is never put on hold or asked to wait.",
               points: 5,
@@ -93,6 +97,7 @@ export const TEMPLATES: ScorecardTemplate[] = [
         },
         {
           title: "Communication",
+          area: "communication",
           criteria: [
             {
               key: "courtesy_empathy",
@@ -128,6 +133,7 @@ export const TEMPLATES: ScorecardTemplate[] = [
         },
         {
           title: "Closing",
+          area: "closing",
           criteria: [
             {
               key: "closing",

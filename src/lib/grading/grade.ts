@@ -10,6 +10,12 @@ import {
   scoreEvaluation,
   type RawJudgement,
 } from "@/lib/scorecards/definition";
+import { pickScorecard, pickVersion } from "@/lib/scorecards/select";
+import {
+  failsCall,
+  toFindings,
+  type RuleForGrading,
+} from "@/lib/compliance/findings";
 import type { Segment } from "@/lib/providers/transcription/types";
 import { fitReferences, type ReferenceDoc } from "./references";
 import {
@@ -36,7 +42,6 @@ const GRADABLE = new Set(["transcribed", "grading", "scored", "needs_review"]);
 
 const db = () => createAdminClient();
 
-/** The organization's most used contact-reason labels in the last 90 days. */
 /** The organization's active reference documents, newest first, trimmed to fit the prompt. */
 async function activeReferences(orgId: string): Promise<ReferenceDoc[]> {
   const { data } = await db()
@@ -49,6 +54,32 @@ async function activeReferences(orgId: string): Promise<ReferenceDoc[]> {
   return fitReferences(data ?? []);
 }
 
+/** The organization's active compliance rules, oldest first (a stable prompt). */
+async function activeRules(orgId: string): Promise<RuleForGrading[]> {
+  const { data } = await db()
+    .from("compliance_rules")
+    .select(
+      "id, key, title, description, category, severity, recommended_action, fails_call",
+    )
+    .eq("org_id", orgId)
+    .eq("active", true)
+    .order("created_at", { ascending: true })
+    .limit(MAX_RULES);
+  return data ?? [];
+}
+
+/** At most this many compliance rules are checked on a call. */
+export const MAX_RULES = 40;
+
+/** Tips the grader suggested, cleaned: one line each, at most three. */
+export function cleanTips(tips: string[]): string[] {
+  return tips
+    .map((t) => t.replace(/\s+/g, " ").trim().slice(0, 300))
+    .filter(Boolean)
+    .slice(0, 3);
+}
+
+/** The organization's most used contact-reason labels in the last 90 days. */
 async function recentReasons(orgId: string): Promise<string[]> {
   const since = new Date(Date.now() - 90 * 86_400_000).toISOString();
   const { data } = await db()
@@ -179,31 +210,48 @@ export async function gradeCall(
   const supabase = db();
   const { data: call } = await supabase
     .from("calls")
-    .select("id, org_id, status, audited, final_evaluation_id")
+    .select(
+      "id, org_id, status, audited, final_evaluation_id, direction, queue, call_at, agent:agents(team:teams(department_id))",
+    )
     .eq("id", callId)
     .maybeSingle();
   if (!call) return { state: "skipped", message: "Call not found." };
   if (!GRADABLE.has(call.status))
     return { state: "skipped", message: `Call is ${call.status}.` };
 
-  const { data: card } = await supabase
+  // The most specific scorecard for this call's department and call type, else the default.
+  const departmentId =
+    (
+      call.agent as unknown as {
+        team: { department_id: string | null } | null;
+      } | null
+    )?.team?.department_id ?? null;
+  const { data: cards } = await supabase
     .from("scorecards")
-    .select("id, current_version_id")
+    .select("id, is_default, department_ids, call_types, current_version_id")
     .eq("org_id", call.org_id)
-    .eq("is_default", true)
-    .eq("archived", false)
-    .maybeSingle();
-  const { data: version } = card?.current_version_id
+    .eq("archived", false);
+  const card = pickScorecard(cards ?? [], {
+    departmentId,
+    direction: call.direction,
+    queue: call.queue,
+  });
+  const { data: versions } = card
     ? await supabase
         .from("scorecard_versions")
-        .select("id, definition, pass_threshold")
-        .eq("id", card.current_version_id)
-        .maybeSingle()
-    : { data: null };
+        .select("id, version, effective_from, definition, pass_threshold")
+        .eq("scorecard_id", card.id)
+        .order("version", { ascending: false })
+        .limit(50)
+    : { data: [] };
+  const version = pickVersion(
+    versions ?? [],
+    call.call_at ? new Date(call.call_at) : new Date(),
+  );
   const definition = definitionSchema.safeParse(version?.definition);
   if (!version || !definition.success) {
     const message =
-      "No default scorecard. Add one in Settings → Scorecards, then grade this call.";
+      "No scorecard applies to this call. Add one on the QA Scorecards page, then audit it.";
     await setError(callId, message);
     return { state: "skipped", message };
   }
@@ -227,15 +275,16 @@ export async function gradeCall(
     .update({ status: "grading", grading_error: null })
     .eq("id", callId);
 
-  const [knownReasons, references] = await Promise.all([
+  const [knownReasons, references, rules] = await Promise.all([
     recentReasons(call.org_id),
     activeReferences(call.org_id),
+    activeRules(call.org_id),
   ]);
   let response;
   try {
     const provider = (deps.provider ?? getLLMProvider)();
     response = await provider.grade({
-      system: buildSystemPrompt(definition.data, references),
+      system: buildSystemPrompt(definition.data, references, rules),
       user: buildUserPrompt(segments, knownReasons),
     });
   } catch (err) {
@@ -262,6 +311,9 @@ export async function gradeCall(
       references.map((r) => r.title),
     ),
   );
+  // Compliance is judged apart from the scorecard: it can fail the call, never change its score.
+  const findings = toFindings(rules, response.output, segments);
+  const complianceFailed = failsCall(findings);
 
   const { data: evaluation, error: evalError } = await supabase
     .from("evaluations")
@@ -276,10 +328,15 @@ export async function gradeCall(
       total_score: result.total,
       max_score: result.max,
       score_pct: result.pct,
-      passed: result.passed,
+      earned_pct: result.earnedPct,
+      critical_rule: result.criticalRule,
+      passed: result.passed && !complianceFailed,
       auto_failed: result.autoFailed,
+      compliance_failed: complianceFailed,
       needs_review: result.needsReview,
       summary: response.output.summary.slice(0, 2000),
+      resolution: response.output.resolution,
+      coaching_tips: cleanTips(response.output.coaching_tips),
       input_tokens: response.inputTokens,
       output_tokens: response.outputTokens,
     })
@@ -311,8 +368,46 @@ export async function gradeCall(
       needs_review: c.needs_review,
       source: c.source ?? null,
       requirement: c.requirement ?? null,
+      area: c.area,
     })),
   );
+
+  if (findings.length > 0) {
+    const { error: findingsError } = await supabase
+      .from("compliance_findings")
+      .insert(
+        findings.map((f) => ({
+          ...f,
+          org_id: call.org_id,
+          call_id: callId,
+          evaluation_id: evaluation.id,
+        })),
+      );
+    if (findingsError)
+      logger.error("call.findings_save_failed", {
+        call_id: callId,
+        err: findingsError.message,
+      });
+    // Serious compliance failures raise an alert, like a missed critical criterion.
+    const serious = findings.filter(
+      (f) =>
+        f.status === "fail" &&
+        (f.severity === "critical" || f.severity === "high"),
+    );
+    if (serious.length)
+      await supabase.from("alerts").upsert(
+        serious.map((f) => ({
+          org_id: call.org_id,
+          call_id: callId,
+          evaluation_id: evaluation.id,
+          criterion_key: `compliance:${f.rule_key}`,
+          title: `Compliance rule failed: ${f.rule_title}`.slice(0, 200),
+          severity: "high" as const,
+          start_ms: f.start_ms,
+        })),
+        { onConflict: "call_id,criterion_key", ignoreDuplicates: true },
+      );
+  }
 
   if (result.failedCritical.length > 0) {
     const times = new Map(result.criteria.map((c) => [c.key, c.start_ms]));
@@ -364,7 +459,7 @@ export async function gradeCall(
       reasons: ["needs_review", "critical_miss", "random_sample"],
     });
     const reasons: ReviewReason[] = [];
-    if (result.autoFailed) reasons.push("critical_miss");
+    if (result.autoFailed || complianceFailed) reasons.push("critical_miss");
     if (result.needsReview) reasons.push("needs_review");
     if (!reasons.length) {
       const { data: org } = await supabase
@@ -391,8 +486,10 @@ export async function gradeCall(
   logger.info("call.graded", {
     call_id: callId,
     pct: result.pct,
-    passed: result.passed,
+    passed: result.passed && !complianceFailed,
     auto_failed: result.autoFailed,
+    compliance_failed: complianceFailed,
+    rules: rules.length,
     criteria: allCriteria(definition.data).length,
     model: response.model,
   });

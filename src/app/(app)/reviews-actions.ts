@@ -8,6 +8,7 @@ import { getMemberships, requireUser } from "@/lib/auth/session";
 import { can, type Permission } from "@/lib/orgs/roles";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
+import { carryFindings } from "@/lib/compliance/carry";
 import {
   allCriteria,
   definitionSchema,
@@ -121,7 +122,9 @@ export async function submitReview(
   const admin = createAdminClient();
   const { data: base } = await admin
     .from("evaluations")
-    .select("id, kind, scorecard_version_id, transcript_id")
+    .select(
+      "id, kind, scorecard_version_id, transcript_id, resolution, coaching_tips",
+    )
     .eq("id", p.baseEvaluationId)
     .eq("call_id", callId)
     .maybeSingle();
@@ -196,15 +199,23 @@ export async function submitReview(
       total_score: result.total,
       max_score: result.max,
       score_pct: result.pct,
+      earned_pct: result.earnedPct,
+      critical_rule: result.criticalRule,
       passed: result.passed,
       auto_failed: result.autoFailed,
       needs_review: false,
       summary: p.summary || null,
+      // Observations from the AI audit carry over; the reviewer changes the verdicts.
+      resolution: base.resolution,
+      coaching_tips: base.coaching_tips,
     })
     .select("id")
     .single();
   if (error || !evaluation) {
-    logger.error("review.save_failed", { call_id: callId, err: error?.message });
+    logger.error("review.save_failed", {
+      call_id: callId,
+      err: error?.message,
+    });
     return { ok: false, message: "Couldn't save the review. Try again." };
   }
   await admin.from("criterion_scores").insert(
@@ -222,8 +233,15 @@ export async function submitReview(
       confidence: null,
       needs_review: false,
       ai_verdict: aiByKey.get(c.key) ?? null,
+      area: c.area,
     })),
   );
+  // Compliance findings (and their review decisions) follow the reviewed score.
+  if (await carryFindings(admin, base.id, evaluation.id))
+    await admin
+      .from("evaluations")
+      .update({ compliance_failed: true, passed: false })
+      .eq("id", evaluation.id);
 
   const now = new Date().toISOString();
   await admin
@@ -254,7 +272,9 @@ export async function submitReview(
       { onConflict: "call_id,criterion_key", ignoreDuplicates: true },
     );
   }
-  const cleared = criticalKeys.filter((c) => !failed.has(c.key)).map((c) => c.key);
+  const cleared = criticalKeys
+    .filter((c) => !failed.has(c.key))
+    .map((c) => c.key);
   if (cleared.length)
     await admin
       .from("alerts")
@@ -311,7 +331,8 @@ export async function sendToReview(
   note: string | null,
 ): Promise<Result> {
   const ctx = await callFor(callId, "reviews.score");
-  if (!ctx) return { ok: false, message: "You don't have permission to do that." };
+  if (!ctx)
+    return { ok: false, message: "You don't have permission to do that." };
   if (!ctx.call.final_evaluation_id)
     return { ok: false, message: "Only scored calls can be reviewed." };
   const added = await enqueueReview(createAdminClient(), {
@@ -324,7 +345,9 @@ export async function sendToReview(
   refreshCall(ctx.org.slug, callId);
   return {
     ok: true,
-    message: added ? "Added to the review queue." : "Already in the review queue.",
+    message: added
+      ? "Added to the review queue."
+      : "Already in the review queue.",
   };
 }
 
@@ -334,7 +357,8 @@ export async function assignReview(
   assignee: string | null,
 ): Promise<Result> {
   const ctx = await callFor(callId, "reviews.score");
-  if (!ctx) return { ok: false, message: "You don't have permission to do that." };
+  if (!ctx)
+    return { ok: false, message: "You don't have permission to do that." };
   const admin = createAdminClient();
   if (assignee) {
     if (!uuid.safeParse(assignee).success)
@@ -360,7 +384,8 @@ export async function assignReview(
 /** Takes a call out of the queue without reviewing it. Disputes need a decision instead. */
 export async function dismissReview(callId: string): Promise<Result> {
   const ctx = await callFor(callId, "reviews.score");
-  if (!ctx) return { ok: false, message: "You don't have permission to do that." };
+  if (!ctx)
+    return { ok: false, message: "You don't have permission to do that." };
   await closeReviewItems(createAdminClient(), callId, {
     status: "dismissed",
     by: ctx.user.id,
@@ -374,7 +399,12 @@ export async function setReviewSample(
   orgId: string,
   pct: number,
 ): Promise<Result> {
-  if (!uuid.safeParse(orgId).success || !Number.isInteger(pct) || pct < 0 || pct > 100)
+  if (
+    !uuid.safeParse(orgId).success ||
+    !Number.isInteger(pct) ||
+    pct < 0 ||
+    pct > 100
+  )
     return { ok: false, message: "Enter a whole number from 0 to 100." };
   const ctx = await membershipFor(orgId);
   if (!ctx || !can(ctx.role, "scorecards.manage"))
@@ -423,14 +453,21 @@ export async function raiseDispute(
 ): Promise<Result> {
   const text = comment.trim();
   if (text.length < 5)
-    return { ok: false, message: "Say why you disagree (at least a few words)." };
+    return {
+      ok: false,
+      message: "Say why you disagree (at least a few words).",
+    };
   if (text.length > 1000)
     return { ok: false, message: "Keep it under 1000 characters." };
   const ctx = await ownCall(callId);
   if (!ctx)
-    return { ok: false, message: "You can only dispute scores on your own calls." };
+    return {
+      ok: false,
+      message: "You can only dispute scores on your own calls.",
+    };
   const evaluationId = ctx.call.final_evaluation_id;
-  if (!evaluationId) return { ok: false, message: "This call has no score yet." };
+  if (!evaluationId)
+    return { ok: false, message: "This call has no score yet." };
 
   const admin = createAdminClient();
   const { data: score } = await admin
@@ -439,7 +476,8 @@ export async function raiseDispute(
     .eq("evaluation_id", evaluationId)
     .eq("criterion_key", criterionKey)
     .maybeSingle();
-  if (!score) return { ok: false, message: "That criterion isn't on this score." };
+  if (!score)
+    return { ok: false, message: "That criterion isn't on this score." };
   const { error } = await admin.from("disputes").insert({
     org_id: ctx.call.org_id,
     call_id: callId,
@@ -509,7 +547,10 @@ export async function withdrawDispute(disputeId: string): Promise<Result> {
 export async function acknowledgeScore(callId: string): Promise<Result> {
   const ctx = await ownCall(callId);
   if (!ctx || !ctx.call.final_evaluation_id)
-    return { ok: false, message: "Only the agent on this call can acknowledge it." };
+    return {
+      ok: false,
+      message: "Only the agent on this call can acknowledge it.",
+    };
   await createAdminClient()
     .from("evaluations")
     .update({
