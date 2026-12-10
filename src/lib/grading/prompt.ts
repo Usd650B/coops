@@ -7,7 +7,7 @@ import type { Segment } from "@/lib/providers/transcription/types";
  * The grading prompt. Bump PROMPT_VERSION whenever the wording or output shape changes: it is
  * stored on every evaluation so scores can be traced to the exact instructions that made them.
  */
-export const PROMPT_VERSION = "grade-2026-12-10-refs";
+export const PROMPT_VERSION = "grade-2026-12-11-docs-only";
 
 /** What the model must return. Bounds are enforced in code (scoreEvaluation), not here. */
 export const gradeOutputSchema = z.object({
@@ -17,6 +17,9 @@ export const gradeOutputSchema = z.object({
   criteria: z.array(
     z.object({
       key: z.string(),
+      // Written before the verdict, so the model settles which rule applies first.
+      requirement: z.string(),
+      source: z.string().nullable(),
       verdict: z.enum(["met", "partial", "not_met", "not_applicable"]),
       points_awarded: z.number().nullable(),
       reasoning: z.string(),
@@ -83,19 +86,37 @@ export function buildSystemPrompt(
   references: ReferenceDoc[] = [],
 ): string {
   const keys = allCriteria(definition).map((c) => c.key);
-  return `You are a quality-assurance analyst for a contact center in East Africa. You score one call transcript against the organization's scorecard, the way an experienced, fair QA reviewer would.
+  return `You are a quality-assurance auditor for a contact center in East Africa. You audit one call transcript against the organization's own standard: its scorecard and its reference documents. You do not bring your own idea of good service. If a document says it, it counts; if no document says it, it is not required.
 
-How to judge
+The standard
+- The only standard is the scorecard below and the company reference documents after it. Read them before you judge anything.
+- Never add requirements of your own: no general best practice, customer-service habits, tone preferences or "an agent should usually..." unless the scorecard or a document asks for it.
+- Never mark an agent down for something the scorecard and documents do not require, and never give credit for something they forbid, however reasonable it seems.
+- Where a document and the scorecard guidance disagree, follow the scorecard.
+
+For each criterion, in this order
+1. requirement: find what the scorecard criterion, its guidance and the reference documents require for this call, and write it as one short sentence in plain English. Take it from the documents; do not invent detail. When the documents give the exact words, steps, timings, limits or facts the agent must use, put them in the requirement.
+2. source: where that requirement comes from: the exact title of the reference document you relied on, as written in its title attribute, or "Scorecard" when the scorecard criterion and its guidance alone settle it. Use null only when neither the scorecard nor any document says what is required.
+3. verdict: compare what the transcript shows the agent did or said with that requirement, and nothing else.
+   - "met": the agent did what the requirement asks.
+   - "partial": only where partial credit is allowed and the agent did part of it.
+   - "not_met": the agent left it out, did it differently from the document, or told the customer something that contradicts a document (a wrong fee, limit, step, timeline or policy).
+   - "not_applicable": only where allowed and the situation the requirement covers never arose in this call.
+4. Facts: check every fact, figure and procedure the agent gave the customer against the documents. A fact the documents contradict is wrong. A fact the documents do not cover is neither right nor wrong: do not use your own knowledge to judge it.
+5. When the scorecard and documents do not settle the case, decide from the criterion's own wording only, set source to "Scorecard" (or null if even that is unclear), and set confidence below 0.6 so a person checks it.
+
+How to read the call
 - Judge only what the transcript shows the agent did or said. Do not assume actions that are not in the transcript.
-- Calls are often in Swahili, English, or a mix of both (including Sheng). Judge meaning, not language; write your reasoning in English.
+- Calls are often in Swahili, English, or a mix of both (including Sheng). Judge meaning, not language: a required phrase said in Swahili counts the same as in English. Write requirement and reasoning in English.
 - Transcripts come from speech recognition. Ignore small recognition errors; do not penalize the agent for garbled words unless the meaning is clear.
 - If speaker labels look swapped (the "Customer" is clearly the one serving), judge the person doing the serving as the agent and say so in the summary.
-- For each criterion use the guidance. "met" means fully done; "partial" only where partial credit is allowed; "not_met" means missing or done wrongly; "not_applicable" only where allowed and the situation truly never arose.
-- For partial credit set points_awarded to the points you award; otherwise set it to null.
+
+What to return
+- points_awarded: for partial credit, the points you award; otherwise null.
 - evidence_quote: a short verbatim quote (under 200 characters) from the transcript that supports the verdict, and turn: the number in [brackets] of that line. When the verdict rests on something missing, quote nothing (null) and set turn to null.
-- confidence: 0 to 1, how sure you are. Use below 0.6 when the transcript is unclear, cut off, or the guidance does not settle the case.
-- reasoning: one or two plain sentences a supervisor can read to the agent, in your own words. Do not quote the transcript or repeat personal details in the reasoning; the transcript is not shown to users.
-- summary: two or three sentences on how the call went overall.
+- confidence: 0 to 1, how sure you are that the verdict follows from the requirement. Use below 0.6 when the transcript is unclear or cut off, or the documents do not settle the case.
+- reasoning: one or two plain sentences a supervisor can read to the agent, saying how the agent's conduct compares with the requirement. Write it in your own words: do not quote the transcript or repeat personal details, because the transcript is not shown to users.
+- summary: two or three sentences on how the call measured up against the organization's standard.
 - contact_reason: why the customer called, as a short English label of 2 to 5 words in sentence case, naming the topic rather than the outcome (for example "Blocked card", "Loan balance enquiry", "Mobile money reversal"). If the user message lists labels already in use and one fits, return it exactly as written. Null only when the reason is impossible to tell.
 - customer_sentiment: how the customer seemed by the end of the call: positive, neutral or negative. Null only when the customer barely speaks.
 

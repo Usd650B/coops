@@ -42,8 +42,10 @@ export function createAnthropicProvider(opts: {
             { type: "text", text: req.system, cache_control: { type: "ephemeral" } },
           ],
           messages: [{ role: "user", content: req.user }],
+          // Reading the scorecard and every reference document carefully before each verdict.
+          thinking: { type: "adaptive" },
           output_config: {
-            effort: "medium",
+            effort: "high",
             format: betaZodOutputFormat(gradeOutputSchema),
           },
           betas: fallbacks ? ["server-side-fallback-2026-07-01"] : undefined,

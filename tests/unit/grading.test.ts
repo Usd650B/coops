@@ -4,6 +4,7 @@ import {
   definitionSchema,
   keyFromLabel,
   maxScore,
+  REVIEW_CONFIDENCE,
   scoreEvaluation,
   type Definition,
   type RawJudgement,
@@ -17,7 +18,7 @@ import {
   gradeOutputSchema,
   type GradeOutput,
 } from "@/lib/grading/prompt";
-import { toJudgements } from "@/lib/grading/grade";
+import { matchSource, toJudgements, UNGROUNDED_CONFIDENCE } from "@/lib/grading/grade";
 import { createAnthropicProvider } from "@/lib/providers/llm/anthropic";
 import { LLMError } from "@/lib/providers/llm/types";
 import type { Segment } from "@/lib/providers/transcription/types";
@@ -182,15 +183,36 @@ describe("grading prompt", () => {
       contact_reason: null,
       customer_sentiment: null,
       criteria: [
-        { key: "greet", verdict: "met", points_awarded: null, reasoning: "Greeted", evidence_quote: "Habari", turn: 0, confidence: 0.95 },
-        { key: "verify", verdict: "not_met", points_awarded: null, reasoning: "No check", evidence_quote: null, turn: 7, confidence: 0.8 },
-        { key: "resolve", verdict: "partial", points_awarded: 10, reasoning: "Partly", evidence_quote: "Asante", turn: 2, confidence: 0.7 },
+        { key: "greet", requirement: "Use the standard greeting", source: "Call script", verdict: "met", points_awarded: null, reasoning: "Greeted", evidence_quote: "Habari", turn: 0, confidence: 0.95 },
+        { key: "verify", requirement: "Ask for two identifiers", source: "scorecard", verdict: "not_met", points_awarded: null, reasoning: "No check", evidence_quote: null, turn: 7, confidence: 0.8 },
+        { key: "resolve", requirement: "Refund within 7 days", source: "Refund policy v9", verdict: "partial", points_awarded: 10, reasoning: "Partly", evidence_quote: "Asante", turn: 2, confidence: 0.7 },
       ],
     };
-    const js = toJudgements(out, segments);
+    const js = toJudgements(out, segments, ["Call Script", "Refund policy"]);
     expect(js[0]).toMatchObject({ start_ms: 0, end_ms: 4000, evidence: "Habari" });
     expect(js[1]).toMatchObject({ start_ms: null, end_ms: null, evidence: null });
     expect(js[2]).toMatchObject({ start_ms: 65000, score: 10 });
+    // Sources are checked against what the AI was actually given.
+    expect(js[0]).toMatchObject({ source: "Call Script", requirement: "Use the standard greeting", confidence: 0.95 });
+    expect(js[1]).toMatchObject({ source: "Scorecard", confidence: 0.8 });
+    // A document that doesn't exist is not a source: the verdict goes to human review.
+    expect(js[2]).toMatchObject({ source: null, confidence: UNGROUNDED_CONFIDENCE });
+    expect(UNGROUNDED_CONFIDENCE).toBeLessThan(REVIEW_CONFIDENCE);
+  });
+
+  it("matches sources to document titles, ignoring case and spacing", () => {
+    expect(matchSource("  refund   POLICY ", ["Refund policy"])).toBe("Refund policy");
+    expect(matchSource("SCORECARD", [])).toBe("Scorecard");
+    expect(matchSource("Best practice", ["Refund policy"])).toBeNull();
+    expect(matchSource(null, ["Refund policy"])).toBeNull();
+  });
+
+  it("tells the AI the documents are the only standard", () => {
+    const sys = buildSystemPrompt(TEMPLATES[0]!.definition, [{ title: "Refund policy", content: "Refunds take 7 days." }]);
+    expect(sys).toContain("The only standard is the scorecard below and the company reference documents");
+    expect(sys).toContain("Never add requirements of your own");
+    expect(sys).toContain('<reference_document title="Refund policy">');
+    expect(sys).toContain("cite a document by its exact title");
   });
 });
 
@@ -199,7 +221,7 @@ describe("Anthropic grading provider", () => {
     summary: "Polite call.",
     contact_reason: "Blocked card",
     customer_sentiment: "positive",
-    criteria: [{ key: "greet", verdict: "met", points_awarded: null, reasoning: "Greeted", evidence_quote: "Habari", turn: 0, confidence: 0.9 }],
+    criteria: [{ key: "greet", requirement: "Greet", source: "Scorecard", verdict: "met", points_awarded: null, reasoning: "Greeted", evidence_quote: "Habari", turn: 0, confidence: 0.9 }],
   };
   const message = (over: Record<string, unknown> = {}) => ({
     id: "msg_1",
@@ -236,10 +258,10 @@ describe("Anthropic grading provider", () => {
     const body = JSON.parse(String(init.body));
     expect(body.model).toBe("claude-opus-5-5");
     expect(body.system[0].cache_control).toEqual({ type: "ephemeral" });
-    expect(body.output_config.effort).toBe("medium");
+    expect(body.output_config.effort).toBe("high");
+    expect(body.thinking).toEqual({ type: "adaptive" });
     expect(body.output_config.format.type).toBe("json_schema");
     expect(body.fallbacks).toBe("default");
-    expect(body.thinking).toBeUndefined();
     const headers = new Headers(init.headers);
     expect(headers.get("anthropic-beta")).toContain("server-side-fallback-2026-07-01");
   });

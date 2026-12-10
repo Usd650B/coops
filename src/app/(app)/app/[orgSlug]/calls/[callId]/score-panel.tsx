@@ -44,6 +44,9 @@ export type ScoreRow = {
   max: number;
   verdict: CriterionVerdict;
   reasoning: string | null;
+  /** Where the rule applied comes from: "Scorecard" or a reference document's title. */
+  source?: string | null;
+  requirement?: string | null;
   evidence: string | null;
   startMs: number | null;
   needsReview: boolean;
@@ -53,7 +56,6 @@ export type ScoreRow = {
 };
 
 export type ScoreSection = { title: string; rows: ScoreRow[] };
-
 
 const DISPUTE_STATUS: Record<DisputeStatus, string> = {
   open: "Waiting for a reviewer",
@@ -255,6 +257,20 @@ export function ScorePanel({
                           ; a reviewer changed it.
                         </p>
                       )}
+                      {r.requirement && (
+                        <p className="text-xs">
+                          <span className="text-muted-foreground">
+                            Required by{" "}
+                          </span>
+                          <span className="font-medium">
+                            {r.source === "Scorecard" || !r.source
+                              ? "your scorecard"
+                              : r.source}
+                          </span>
+                          <span className="text-muted-foreground">: </span>
+                          {r.requirement}
+                        </p>
+                      )}
                       {r.reasoning && (
                         <p className="text-muted-foreground">{r.reasoning}</p>
                       )}
@@ -305,7 +321,9 @@ function Acknowledgement({
     return (
       <p className="text-pass flex items-center gap-1.5 text-xs">
         <CheckCheck className="size-3.5" />
-        {isAgent ? "You acknowledged this score" : "The agent acknowledged this score"}{" "}
+        {isAgent
+          ? "You acknowledged this score"
+          : "The agent acknowledged this score"}{" "}
         on{" "}
         {new Date(acknowledgedAt).toLocaleDateString("en-GB", {
           day: "numeric",
@@ -345,7 +363,9 @@ function DisputeNote({ dispute: d }: { dispute: DisputeView }) {
     <div
       className={cn(
         "grid gap-1 rounded-lg border px-3 py-2 text-xs",
-        d.status === "open" ? "bg-review-soft border-transparent" : "bg-muted/40",
+        d.status === "open"
+          ? "bg-review-soft border-transparent"
+          : "bg-muted/40",
       )}
     >
       <p className="flex items-center gap-1.5 font-medium">

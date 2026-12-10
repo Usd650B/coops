@@ -101,6 +101,10 @@ export type RawJudgement = {
   start_ms: number | null;
   end_ms: number | null;
   confidence: number | null;
+  /** Where the rule applied comes from: "Scorecard" or a reference document's title. */
+  source?: string | null;
+  /** The requirement the verdict was judged against. */
+  requirement?: string | null;
 };
 
 export type ScoredCriterion = RawJudgement & {

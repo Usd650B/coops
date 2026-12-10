@@ -99,7 +99,7 @@ export default async function CallPage({
         supabase
           .from("criterion_scores")
           .select(
-            "criterion_key, score, max_score, verdict, reasoning, needs_review, ai_verdict",
+            "criterion_key, score, max_score, verdict, reasoning, needs_review, ai_verdict, source, requirement",
           )
           .eq("evaluation_id", evaluation.id),
         supabase
@@ -140,6 +140,8 @@ export default async function CallPage({
                   max: Number(r.max_score),
                   verdict: r.verdict,
                   reasoning: r.reasoning,
+                  source: r.source,
+                  requirement: r.requirement,
                   evidence: null,
                   startMs: null,
                   needsReview: r.needs_review,

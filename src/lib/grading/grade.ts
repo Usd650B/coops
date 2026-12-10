@@ -97,8 +97,10 @@ async function logRun(
 export function toJudgements(
   output: GradeOutput,
   segments: Segment[],
+  documentTitles: string[] = [],
 ): RawJudgement[] {
   return output.criteria.map((c) => {
+    const source = matchSource(c.source, documentTitles);
     const seg =
       c.turn != null && c.turn >= 0 && c.turn < segments.length
         ? segments[c.turn]
@@ -111,9 +113,35 @@ export function toJudgements(
       evidence: c.evidence_quote ? c.evidence_quote.slice(0, 1000) : null,
       start_ms: seg?.start_ms ?? null,
       end_ms: seg?.end_ms ?? null,
-      confidence: Number.isFinite(c.confidence) ? c.confidence : null,
+      // A verdict that names no real source is not grounded in the organization's documents:
+      // keep it below the review threshold so a person checks it.
+      confidence: Number.isFinite(c.confidence)
+        ? source
+          ? c.confidence
+          : Math.min(c.confidence, UNGROUNDED_CONFIDENCE)
+        : null,
+      source,
+      requirement: c.requirement.replace(/\s+/g, " ").trim().slice(0, 500) || null,
     };
   });
+}
+
+/** Confidence given to a verdict whose source is missing or not one of the documents. */
+export const UNGROUNDED_CONFIDENCE = 0.5;
+
+/**
+ * The model's source, checked against what it was actually given: "Scorecard" or the exact
+ * title of an active reference document (case and spacing ignored). Anything else is null.
+ */
+export function matchSource(
+  source: string | null,
+  documentTitles: string[],
+): string | null {
+  const norm = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
+  const s = norm(source ?? "");
+  if (!s) return null;
+  if (s === "scorecard") return "Scorecard";
+  return documentTitles.find((t) => norm(t) === s) ?? null;
 }
 
 async function setError(callId: string, message: string) {
@@ -212,7 +240,11 @@ export async function gradeCall(
   const result = scoreEvaluation(
     definition.data,
     Number(version.pass_threshold),
-    toJudgements(response.output, segments),
+    toJudgements(
+      response.output,
+      segments,
+      references.map((r) => r.title),
+    ),
   );
 
   const { data: evaluation, error: evalError } = await supabase
@@ -261,6 +293,8 @@ export async function gradeCall(
       end_ms: c.end_ms,
       confidence: c.confidence,
       needs_review: c.needs_review,
+      source: c.source ?? null,
+      requirement: c.requirement ?? null,
     })),
   );
 

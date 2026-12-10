@@ -423,6 +423,10 @@ export type CriterionScoreRow = {
   end_ms: number | null;
   confidence: number | null;
   needs_review: boolean;
+  /** Where the rule applied comes from: "Scorecard" or a reference document's title. */
+  source: string | null;
+  /** The requirement the verdict was judged against, as the AI read it. */
+  requirement: string | null;
   /** On human/calibration scores: what the AI said, for agreement statistics. */
   ai_verdict: CriterionVerdict | null;
 };

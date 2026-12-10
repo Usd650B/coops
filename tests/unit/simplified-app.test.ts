@@ -124,7 +124,7 @@ describe("reference documents in the grading prompt", () => {
 
   it("asks for reasoning without transcript quotes", () => {
     expect(buildSystemPrompt(definition)).toMatch(
-      /Do not quote the transcript/,
+      /do not quote the transcript/i,
     );
   });
 });
