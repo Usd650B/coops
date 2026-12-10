@@ -51,6 +51,7 @@ export default async function DashboardPage({
     { count: preparing },
     { count: scoring },
     { count: scored },
+    { count: unscored },
     { count: connections },
     { count: documents },
     { data: scorecard },
@@ -64,8 +65,9 @@ export default async function DashboardPage({
       .eq("org_id", org.id)
       .neq("status", "uploading"),
     count(["queued", "transcribing"]),
-    count(["transcribed", "grading"]),
+    count(["grading"]),
     count(["scored", "needs_review"]),
+    count(["transcribed"]),
     supabase
       .from("phone_connections")
       .select("id", { count: "exact", head: true })
@@ -151,7 +153,13 @@ export default async function DashboardPage({
       icon: ClipboardList,
       title: "Scored and audited",
       body: "The AI audits every call against your scorecard and your reference documents, then sends the results to Reports.",
-      stat: `${(scored ?? 0).toLocaleString("en")} scored${scoring ? ` · ${scoring} being scored` : ""}`,
+      stat: [
+        `${(scored ?? 0).toLocaleString("en")} scored`,
+        scoring ? `${scoring} being scored` : null,
+        unscored ? `${unscored} not scored yet` : null,
+      ]
+        .filter(Boolean)
+        .join(" · "),
       done: (scored ?? 0) > 0,
       actions: [{ href: `${base}/reports`, label: "Open reports" }],
     },
