@@ -34,9 +34,9 @@ export function UploadSnippet() {
         <UploadCloud className="size-5" aria-hidden="true" /> calls_dec08.zip · 214 files
       </div>
       {files.map((f) => (
-        <div key={f.name} className="grid gap-1.5">
-          <div className="flex items-center justify-between gap-2 text-xs">
-            <span className="truncate font-mono">{f.name}</span>
+        <div key={f.name} className="grid min-w-0 gap-1.5">
+          <div className="flex min-w-0 items-center justify-between gap-2 text-xs">
+            <span className="min-w-0 truncate font-mono">{f.name}</span>
             <Pill tone={f.status === "Scored" ? "pass" : f.status === "Duplicate" ? "muted" : "review"}>{f.status}</Pill>
           </div>
           <div className="bg-muted h-1.5 overflow-hidden rounded-full">
