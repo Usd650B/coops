@@ -267,3 +267,13 @@ html:not(.dark) .mkt {
   outline: 2px solid var(--ring);
   outline-offset: 4px;
 }
+
+/* Clean WebVTT subtitle styling on vertical UGC clips */
+video.ugc-video::cue {
+  background: rgba(11, 15, 26, 0.8);
+  color: #ffffff;
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+  font-size: 0.75rem;
+  line-height: 1.38;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}

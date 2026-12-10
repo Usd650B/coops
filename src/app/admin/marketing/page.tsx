@@ -38,7 +38,16 @@ export default async function AdminUgcPage() {
                 {r.kind === "photo" && r.storage_path && marketingFileUrl(r.storage_path) && (
                   <Image src={marketingFileUrl(r.storage_path)!} alt="" fill sizes="64px" className="object-cover" />
                 )}
-                {r.kind === "video" && <span className="text-muted-foreground grid h-full place-items-center font-mono text-[10px] uppercase">{r.video_source}</span>}
+                {r.kind === "video" && r.poster_path && marketingFileUrl(r.poster_path) ? (
+                  <>
+                    <Image src={marketingFileUrl(r.poster_path)!} alt="" fill sizes="64px" className="object-cover" />
+                    <span className="absolute inset-x-0 bottom-0 bg-black/65 px-1 py-0.5 text-center font-mono text-[9px] text-white uppercase">
+                      {r.video_source}
+                    </span>
+                  </>
+                ) : r.kind === "video" ? (
+                  <span className="text-muted-foreground grid h-full place-items-center font-mono text-[10px] uppercase">{r.video_source}</span>
+                ) : null}
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate font-medium">{r.title}</p>
@@ -49,6 +58,7 @@ export default async function AdminUgcPage() {
                   {r.published && <Badge>published</Badge>}
                   <Badge variant="outline">#{r.sort_order}</Badge>
                 </div>
+                {r.consent_note && <p className="text-muted-foreground mt-1.5 truncate text-xs">{r.consent_note}</p>}
               </div>
               <div className="flex flex-wrap gap-2">
                 <form action={setUgcConsent}>

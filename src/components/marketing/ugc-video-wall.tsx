@@ -60,24 +60,30 @@ function VideoCard({
           hls.loadSource(video.src);
           hls.attachMedia(el);
         }
-      } else {
+      } else if (el.getAttribute("src") !== video.src) {
         el.src = video.src;
       }
       setAttached(true);
     };
+
+    if (!el.paused) setPlaying(true);
 
     const io = new IntersectionObserver(
       ([entry]) => {
         if (!entry) return;
         if (entry.isIntersecting) {
           void load().then(() => {
-            if (!reduced.current && entry.intersectionRatio >= 0.6) el.play().catch(() => {});
+            if (!reduced.current && entry.intersectionRatio >= 0.35) {
+              el.play()
+                .then(() => setPlaying(true))
+                .catch(() => {});
+            }
           });
         } else {
           el.pause();
         }
       },
-      { threshold: [0, 0.6], rootMargin: "200px 0px" },
+      { threshold: [0, 0.35], rootMargin: "200px 0px" },
     );
     io.observe(el);
     return () => {
@@ -102,10 +108,10 @@ function VideoCard({
   const who = [video.personName, video.personRole, video.company].filter(Boolean).join(" · ");
 
   return (
-    <figure className="group bg-muted relative aspect-[9/16] overflow-hidden rounded-2xl">
+    <figure className="group bg-muted relative aspect-[9/16] overflow-hidden rounded-2xl border border-black/10 shadow-[0_24px_60px_-30px_rgba(11,15,26,.45)] dark:border-white/10">
       <video
         ref={ref}
-        className="size-full object-cover"
+        className="ugc-video size-full object-cover"
         poster={video.poster ?? undefined}
         muted
         playsInline
@@ -113,33 +119,34 @@ function VideoCard({
         preload="none"
         crossOrigin="anonymous"
         onPlay={() => setPlaying(true)}
+        onPlaying={() => setPlaying(true)}
         onPause={() => setPlaying(false)}
         aria-label={`${video.title}${who ? ` — ${who}` : ""}`}
       >
         {video.captions && <track kind="captions" src={video.captions} srcLang="en" label="Captions" default />}
       </video>
-      <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-4 pt-16 text-white">
-        <p className="text-sm font-medium">{video.title}</p>
-        {who && <p className="text-xs text-white/75">{who}</p>}
+      <figcaption className="pointer-events-none absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-4 pt-20 text-white">
+        <p className="text-sm leading-snug font-medium text-balance">{video.title}</p>
+        {who && <p className="mt-1 text-xs text-white/80">{who}</p>}
       </figcaption>
-      <div className="absolute top-3 right-3 flex gap-2">
+      <div className="absolute top-3 right-3 flex gap-1.5">
         <button
           type="button"
           onClick={togglePlay}
           disabled={!attached}
-          className="grid size-9 place-items-center rounded-full bg-black/55 text-white backdrop-blur focus-visible:outline-white"
+          className="grid size-8 place-items-center rounded-full border border-white/15 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-white disabled:opacity-60"
           aria-label={playing ? dict.pause : dict.play}
         >
-          {playing ? <Pause className="size-4" /> : <Play className="size-4" />}
+          {playing ? <Pause className="size-3.5" /> : <Play className="size-3.5" />}
         </button>
         <button
           type="button"
           onClick={() => onSound(!soundOn)}
-          className="grid size-9 place-items-center rounded-full bg-black/55 text-white backdrop-blur focus-visible:outline-white"
+          className="grid size-8 place-items-center rounded-full border border-white/15 bg-black/55 text-white backdrop-blur-md transition-colors hover:bg-black/75 focus-visible:outline-white"
           aria-label={soundOn ? dict.mute : dict.unmute}
           aria-pressed={soundOn}
         >
-          {soundOn ? <Volume2 className="size-4" /> : <VolumeX className="size-4" />}
+          {soundOn ? <Volume2 className="size-3.5" /> : <VolumeX className="size-3.5" />}
         </button>
       </div>
     </figure>
