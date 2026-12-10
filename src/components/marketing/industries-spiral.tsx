@@ -26,6 +26,8 @@ const RISE = 0.3;
 const RADIUS = 1.35;
 /** Spacing of the dotted trail, in cards. */
 const TRAIL_STEP = 0.1;
+/** Viewing distance for the cards, in px (matches the stage's CSS perspective). */
+const PERSPECTIVE = 1900;
 /** The workspace top bar is h-12. */
 const TOP = 48;
 
@@ -114,7 +116,10 @@ export function IndustriesSpiral({
         const d = i - p;
         const dist = Math.abs(d);
         const { a, x, y, z } = place(d, R);
-        el.style.transform = `translate3d(-50%,-50%,0) translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${z.toFixed(1)}px) rotateY(${a.toFixed(4)}rad)`;
+        // Perspective in the card's own transform, projected from the stage centre (the
+        // card's top-left, its transform origin), so depth doesn't depend on a shared 3D
+        // rendering context, which browsers flatten differently.
+        el.style.transform = `perspective(${PERSPECTIVE}px) translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,${z.toFixed(1)}px) rotateY(${a.toFixed(4)}rad) translate(-50%,-50%)`;
         el.style.opacity = clamp(1 - Math.max(0, dist - 0.08) * 0.34).toFixed(
           3,
         );
@@ -165,9 +170,7 @@ export function IndustriesSpiral({
       <article
         className={cn(
           "bg-card rounded-3xl border",
-          inSpiral
-            ? "p-7 shadow-[0_40px_90px_-40px_rgba(11,15,26,.45)]"
-            : "h-full rounded-2xl p-6",
+          inSpiral ? "p-7" : "h-full rounded-2xl p-6",
         )}
       >
         <span
@@ -293,6 +296,9 @@ export function IndustriesSpiral({
                     );
                   })}
 
+                  {/* Cards carry their own perspective (see render) and stack by
+                      z-index, so they look the same in every browser and never cut
+                      through each other. */}
                   <ul>
                     {dict.items.map((ind, i) => (
                       <li
@@ -300,8 +306,14 @@ export function IndustriesSpiral({
                         ref={(el) => {
                           cards.current[i] = el;
                         }}
-                        className="absolute top-1/2 left-1/2 w-[400px] [backface-visibility:hidden] will-change-transform"
+                        className="absolute top-1/2 left-1/2 w-[400px] origin-top-left [backface-visibility:hidden] will-change-transform"
                       >
+                        {/* Soft shadow as a gradient: Firefox draws large blurred
+                            box-shadows on 3D-transformed cards as dark bands. */}
+                        <div
+                          aria-hidden="true"
+                          className="pointer-events-none absolute inset-x-6 top-1/2 -bottom-16 -z-10 bg-[radial-gradient(closest-side,rgba(11,15,26,.3),rgba(11,15,26,.12)_55%,transparent)]"
+                        />
                         {card(i, true)}
                       </li>
                     ))}
