@@ -2,14 +2,18 @@ import { notFound } from "next/navigation";
 import { Construction } from "lucide-react";
 import { requireOrg } from "@/lib/auth/session";
 import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
-import { NAV_SECTIONS } from "@/components/app/nav";
+import { ALL_NAV_ITEMS } from "@/components/app/nav";
 
 /** Placeholder for app sections that land in later build phases. */
-export default async function UpcomingSection({ params }: { params: Promise<{ orgSlug: string; section: string[] }> }) {
+export default async function UpcomingSection({
+  params,
+}: {
+  params: Promise<{ orgSlug: string; section: string[] }>;
+}) {
   const { orgSlug, section } = await params;
   await requireOrg(orgSlug);
   const path = `/app/${orgSlug}/${section.join("/")}`;
-  const item = NAV_SECTIONS.flatMap((s) => s.items).find((i) => i.href(orgSlug) === path);
+  const item = ALL_NAV_ITEMS.find((i) => i.href(orgSlug) === path);
   if (!item) notFound();
   return (
     <>

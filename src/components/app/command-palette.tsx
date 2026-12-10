@@ -14,7 +14,7 @@ import {
   CommandShortcut,
 } from "@/components/ui/command";
 import { can } from "@/lib/orgs/roles";
-import { NAV_SECTIONS } from "./nav";
+import { ALL_NAV_ITEMS } from "./nav";
 import type { ShellOrg } from "./app-shell";
 
 export function CommandPalette({
@@ -36,25 +36,37 @@ export function CommandPalette({
   };
 
   return (
-    <CommandDialog open={open} onOpenChange={onOpenChange} title="Command palette" description="Search pages and actions">
+    <CommandDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Command palette"
+      description="Search pages and actions"
+    >
       <CommandInput placeholder="Type a command or search…" />
       <CommandList>
         <CommandEmpty>No results.</CommandEmpty>
         <CommandGroup heading="Go to">
-          {NAV_SECTIONS.flatMap((s) => s.items)
-            .filter((i) => !i.permission || can(current.role, i.permission))
-            .map((item) => (
-              <CommandItem key={item.label} onSelect={() => go(item.href(current.slug))}>
-                <item.icon aria-hidden="true" />
-                {item.label}
-                {item.shortcut && <CommandShortcut>{item.shortcut}</CommandShortcut>}
-              </CommandItem>
-            ))}
+          {ALL_NAV_ITEMS.filter(
+            (i) => !i.permission || can(current.role, i.permission),
+          ).map((item) => (
+            <CommandItem
+              key={item.label}
+              onSelect={() => go(item.href(current.slug))}
+            >
+              <item.icon aria-hidden="true" />
+              {item.label}
+              {item.shortcut && (
+                <CommandShortcut>{item.shortcut}</CommandShortcut>
+              )}
+            </CommandItem>
+          ))}
         </CommandGroup>
         <CommandSeparator />
         <CommandGroup heading="Actions">
           {can(current.role, "members.manage") && (
-            <CommandItem onSelect={() => go(`/app/${current.slug}/settings/members`)}>
+            <CommandItem
+              onSelect={() => go(`/app/${current.slug}/settings/members`)}
+            >
               <UserPlus aria-hidden="true" /> Invite teammates
             </CommandItem>
           )}
@@ -67,7 +79,12 @@ export function CommandPalette({
               onOpenChange(false);
             }}
           >
-            {resolvedTheme === "dark" ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />} Toggle theme
+            {resolvedTheme === "dark" ? (
+              <Sun aria-hidden="true" />
+            ) : (
+              <Moon aria-hidden="true" />
+            )}{" "}
+            Toggle theme
           </CommandItem>
         </CommandGroup>
         {orgs.length > 1 && (
@@ -77,7 +94,10 @@ export function CommandPalette({
               {orgs
                 .filter((o) => o.id !== current.id)
                 .map((org) => (
-                  <CommandItem key={org.id} onSelect={() => go(`/app/${org.slug}`)}>
+                  <CommandItem
+                    key={org.id}
+                    onSelect={() => go(`/app/${org.slug}`)}
+                  >
                     <Building2 aria-hidden="true" /> {org.name}
                   </CommandItem>
                 ))}

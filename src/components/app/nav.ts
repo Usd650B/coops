@@ -59,15 +59,26 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
         label: "Documents",
         href: (s) => `/app/${s}/documents`,
         icon: FileText,
-      },
-      {
-        label: "Settings",
-        href: (s) => `/app/${s}/settings`,
-        icon: Settings,
-        shortcut: "G S",
+        shortcut: "G O",
       },
     ],
   },
+];
+
+/** Pinned to the bottom of the sidebar, next to the signed-in user. */
+export const FOOTER_NAV: NavItem[] = [
+  {
+    label: "Settings",
+    href: (s) => `/app/${s}/settings`,
+    icon: Settings,
+    shortcut: "G S",
+  },
+];
+
+/** Every destination in the sidebar, for shortcuts and the command palette. */
+export const ALL_NAV_ITEMS: NavItem[] = [
+  ...NAV_SECTIONS.flatMap((s) => s.items),
+  ...FOOTER_NAV,
 ];
 
 export const CURRENT_PHASE = 7;
