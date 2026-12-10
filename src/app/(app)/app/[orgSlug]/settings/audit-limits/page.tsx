@@ -112,7 +112,7 @@ export default async function AuditLimitsPage({
             {PERIOD_WORD[period]}.{" "}
             {skipped ? (
               <Link
-                href={`/app/${org.slug}/calls?status=not_audited`}
+                href={`/app/${org.slug}/calls?status=waiting`}
                 className="underline"
               >
                 See them

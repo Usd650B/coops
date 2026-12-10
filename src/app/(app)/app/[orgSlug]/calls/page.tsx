@@ -1,12 +1,11 @@
 import Link from "next/link";
-import { ArrowRight, Headphones, Search, Upload } from "lucide-react";
+import { Headphones, Search, Upload } from "lucide-react";
 import { requireOrg } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/orgs/roles";
 import { formatDuration } from "@/lib/calls/files";
 import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
 import {
-  AUDIT_REASON,
   CallStatusBadge,
   IN_PROGRESS,
   languageName,
@@ -14,27 +13,17 @@ import {
 import { AutoRefresh } from "@/components/app/auto-refresh";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { AuditCallButton, RetryCallButton } from "./call-buttons";
 import type { CallStatus } from "@/lib/supabase/database.types";
 
 export const metadata = { title: "Calls" };
 
 const PAGE_SIZE = 50;
-const FILTERS: { key: string; label: string; statuses: CallStatus[] | null }[] =
-  [
-    { key: "all", label: "All", statuses: null },
-    { key: "audited", label: "Audited", statuses: ["scored", "needs_review"] },
-    {
-      key: "processing",
-      label: "Waiting for preparation",
-      statuses: ["queued", "transcribing"],
-    },
-    { key: "ready", label: "Ready to audit", statuses: ["transcribed"] },
-    { key: "auditing", label: "Auditing", statuses: ["grading"] },
-    { key: "needs_review", label: "Needs review", statuses: ["needs_review"] },
-    { key: "not_audited", label: "Not audited", statuses: ["not_sampled"] },
-    { key: "failed", label: "Failed", statuses: ["failed"] },
-  ];
+/** Two plain lists: calls already audited, and every other call (waiting for its audit). */
+const AUDITED: CallStatus[] = ["scored", "needs_review"];
+const LISTS = [
+  { key: "audited", label: "Audited" },
+  { key: "waiting", label: "Waiting for audit" },
+] as const;
 
 const dateFmt = new Intl.DateTimeFormat("en-GB", {
   day: "numeric",
@@ -53,7 +42,8 @@ export default async function CallsPage({
 }) {
   const [{ orgSlug }, sp] = await Promise.all([params, searchParams]);
   const { organization: org, role } = await requireOrg(orgSlug);
-  const filter = FILTERS.find((f) => f.key === sp.status) ?? FILTERS[0]!;
+  const filter = LISTS.find((f) => f.key === sp.status) ?? LISTS[0];
+  const audited = filter.key === "audited";
   const q = (sp.q ?? "").trim().slice(0, 100);
   const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
 
@@ -61,7 +51,7 @@ export default async function CallsPage({
   let query = supabase
     .from("calls")
     .select(
-      "id, original_filename, source, status, failure_reason, audit_reason, audio_expires_at, audio_deleted_at, occurred_at, created_at, duration_ms, languages, final_evaluation_id, reviewed_at, agent:agents(display_name)",
+      "id, original_filename, source, status, occurred_at, created_at, duration_ms, languages, final_evaluation_id, agent:agents(display_name)",
       {
         count: "exact",
       },
@@ -70,7 +60,9 @@ export default async function CallsPage({
     .neq("status", "uploading")
     .order("created_at", { ascending: false })
     .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
-  if (filter.statuses) query = query.in("status", filter.statuses);
+  query = audited
+    ? query.in("status", AUDITED)
+    : query.not("status", "in", `(${AUDITED.join(",")})`);
   if (q)
     query = query.ilike(
       "original_filename",
@@ -83,16 +75,11 @@ export default async function CallsPage({
     original_filename: string;
     source: string;
     status: CallStatus;
-    failure_reason: string | null;
-    audit_reason: string | null;
-    audio_expires_at: string | null;
-    audio_deleted_at: string | null;
     occurred_at: string | null;
     created_at: string;
     duration_ms: number | null;
     languages: string[];
     final_evaluation_id: string | null;
-    reviewed_at: string | null;
     agent: { display_name: string } | null;
   }>;
   const finalIds = rows.flatMap((r) =>
@@ -118,11 +105,10 @@ export default async function CallsPage({
   const total = count ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const canUpload = can(role, "calls.upload");
-  const now = Date.now();
   const href = (over: Record<string, string | number | undefined>) => {
     const p = new URLSearchParams();
     const merged = {
-      status: filter.key === "all" ? undefined : filter.key,
+      status: filter.key === "audited" ? undefined : filter.key,
       q: q || undefined,
       ...over,
     };
@@ -132,15 +118,24 @@ export default async function CallsPage({
     const s = p.toString();
     return `/app/${org.slug}/calls${s ? `?${s}` : ""}`;
   };
-  const isEmptyOrg = total === 0 && filter.key === "all" && !q;
-  // Uploaded calls that are prepared and wait for someone to press "Audit".
-  const { count: readyCount } = await supabase
-    .from("calls")
-    .select("id", { count: "exact", head: true })
-    .eq("org_id", org.id)
-    .eq("source", "upload")
-    .eq("status", "transcribed");
-  const canAudit = can(role, "reviews.score");
+  // How many calls each list holds, for the tab labels.
+  const [{ count: auditedCount }, { count: allCount }] = await Promise.all([
+    supabase
+      .from("calls")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", org.id)
+      .in("status", AUDITED),
+    supabase
+      .from("calls")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", org.id)
+      .neq("status", "uploading"),
+  ]);
+  const listCount = {
+    audited: auditedCount ?? 0,
+    waiting: Math.max(0, (allCount ?? 0) - (auditedCount ?? 0)),
+  };
+  const isEmptyOrg = (allCount ?? 0) === 0;
 
   return (
     <>
@@ -186,32 +181,16 @@ export default async function CallsPage({
           />
         ) : (
           <>
-            {canAudit && (readyCount ?? 0) > 0 && (
-              <div className="bg-accent text-accent-foreground flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm">
-                <p>
-                  <strong className="font-medium">
-                    {readyCount} uploaded call
-                    {readyCount === 1 ? " is" : "s are"} prepared and waiting
-                    for the audit.
-                  </strong>
-                </p>
-                <Button size="sm" asChild>
-                  <Link href={`/app/${org.slug}/calls/prepare`}>
-                    Continue to preparation <ArrowRight />
-                  </Link>
-                </Button>
-              </div>
-            )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <nav
-                aria-label="Filter calls"
+                aria-label="Call lists"
                 className="bg-muted flex flex-wrap gap-1 rounded-lg p-1"
               >
-                {FILTERS.map((f) => (
+                {LISTS.map((f) => (
                   <Link
                     key={f.key}
                     href={href({
-                      status: f.key === "all" ? undefined : f.key,
+                      status: f.key === "audited" ? undefined : f.key,
                       page: undefined,
                     })}
                     aria-current={f.key === filter.key ? "page" : undefined}
@@ -222,7 +201,10 @@ export default async function CallsPage({
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    {f.label}
+                    {f.label}{" "}
+                    <span className="text-muted-foreground tabular-nums">
+                      {listCount[f.key]}
+                    </span>
                   </Link>
                 ))}
               </nav>
@@ -231,7 +213,7 @@ export default async function CallsPage({
                 className="relative"
                 action={`/app/${org.slug}/calls`}
               >
-                {filter.key !== "all" && (
+                {filter.key !== "audited" && (
                   <input type="hidden" name="status" value={filter.key} />
                 )}
                 <Search
@@ -253,7 +235,11 @@ export default async function CallsPage({
 
             {rows.length === 0 ? (
               <p className="text-muted-foreground py-10 text-center text-sm">
-                No calls match these filters.
+                {q
+                  ? "No calls match this search."
+                  : audited
+                    ? "No audited calls yet."
+                    : "No calls waiting for an audit."}
               </p>
             ) : (
               <div className="bg-card overflow-x-auto rounded-xl border">
@@ -273,13 +259,7 @@ export default async function CallsPage({
                         Language
                       </th>
                       <th scope="col" className="px-4 py-2.5 font-medium">
-                        Score
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 font-medium">
-                        Status
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 font-medium">
-                        <span className="sr-only">Actions</span>
+                        {audited ? "Score" : "Status"}
                       </th>
                     </tr>
                   </thead>
@@ -316,77 +296,48 @@ export default async function CallsPage({
                             : "—"}
                         </td>
                         <td className="px-4 py-3 tabular-nums">
-                          {(() => {
-                            const sc = scoreOf.get(c.id);
-                            if (!sc)
-                              return (
-                                <span className="text-muted-foreground">—</span>
-                              );
-                            return (
-                              <span
-                                className={
-                                  sc.passed ? "text-pass" : "text-alert"
-                                }
-                                title={
-                                  sc.autoFailed
-                                    ? "Critical criterion missed"
-                                    : sc.passed
-                                      ? "Pass"
-                                      : "Fail"
-                                }
-                              >
-                                {Math.round(sc.pct)}%
-                                {sc.autoFailed && (
-                                  <span className="ml-1 text-xs">critical</span>
-                                )}
-                                {sc.reviewed && (
-                                  <span
-                                    className="text-muted-foreground ml-1 text-xs"
-                                    title="Checked by a reviewer"
-                                  >
-                                    reviewed
+                          {!audited ? (
+                            <CallStatusBadge status={c.status} />
+                          ) : (
+                            (() => {
+                              const sc = scoreOf.get(c.id);
+                              if (!sc)
+                                return (
+                                  <span className="text-muted-foreground">
+                                    —
                                   </span>
-                                )}
-                              </span>
-                            );
-                          })()}
-                        </td>
-                        <td className="px-4 py-3">
-                          <CallStatusBadge status={c.status} />
-                          {c.status === "not_sampled" && c.audit_reason && (
-                            <p className="text-muted-foreground mt-1 text-xs">
-                              {AUDIT_REASON[c.audit_reason] ?? c.audit_reason}
-                            </p>
+                                );
+                              return (
+                                <span
+                                  className={
+                                    sc.passed ? "text-pass" : "text-alert"
+                                  }
+                                  title={
+                                    sc.autoFailed
+                                      ? "Critical criterion missed"
+                                      : sc.passed
+                                        ? "Pass"
+                                        : "Fail"
+                                  }
+                                >
+                                  {Math.round(sc.pct)}%
+                                  {sc.autoFailed && (
+                                    <span className="ml-1 text-xs">
+                                      critical
+                                    </span>
+                                  )}
+                                  {sc.reviewed && (
+                                    <span
+                                      className="text-muted-foreground ml-1 text-xs"
+                                      title="Checked by a reviewer"
+                                    >
+                                      reviewed
+                                    </span>
+                                  )}
+                                </span>
+                              );
+                            })()
                           )}
-                          {c.status === "failed" && c.failure_reason && (
-                            <p
-                              className="text-muted-foreground mt-1 max-w-[260px] truncate text-xs"
-                              title={c.failure_reason}
-                            >
-                              {c.failure_reason}
-                            </p>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          {c.status === "failed" && canUpload && (
-                            <RetryCallButton callId={c.id} />
-                          )}
-                          {c.status === "transcribed" &&
-                            c.source === "upload" &&
-                            canAudit && (
-                              <Button size="sm" variant="outline" asChild>
-                                <Link href={`/app/${org.slug}/calls/prepare`}>
-                                  Audit <ArrowRight />
-                                </Link>
-                              </Button>
-                            )}
-                          {c.status === "not_sampled" &&
-                            canUpload &&
-                            !c.audio_deleted_at &&
-                            (!c.audio_expires_at ||
-                              Date.parse(c.audio_expires_at) > now) && (
-                              <AuditCallButton callId={c.id} />
-                            )}
                         </td>
                       </tr>
                     ))}

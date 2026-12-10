@@ -3,14 +3,14 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const STEPS = [
-  { key: "upload", label: "Upload", path: "calls/upload" },
-  { key: "prepare", label: "Preparation", path: "calls/prepare" },
-  { key: "audit", label: "Audit", path: "calls/audit" },
+  { key: "upload", label: "Upload" },
+  { key: "prepare", label: "Preparation" },
+  { key: "audit", label: "Audit" },
 ] as const;
 
 export type CallFlowStep = (typeof STEPS)[number]["key"];
 
-/** Upload → Preparation → Audit: where the user is in the uploaded-call flow. */
+/** Upload → Preparation → Audit: the three steps of the upload page. */
 export function CallFlowSteps({
   current,
   orgSlug,
@@ -18,10 +18,14 @@ export function CallFlowSteps({
 }: {
   current: CallFlowStep;
   orgSlug: string;
-  /** Carried to the step links (for example "?batch=..."), so the same calls stay in view. */
+  /** Carried to the step links (for example "batch=..."), so the same calls stay in view. */
   query?: string;
 }) {
   const at = STEPS.findIndex((s) => s.key === current);
+  const hrefOf = (key: CallFlowStep) =>
+    key === "upload"
+      ? `/app/${orgSlug}/calls/upload`
+      : `/app/${orgSlug}/calls/upload?step=${key}${query ? `&${query}` : ""}`;
   return (
     <nav aria-label="Steps">
       <ol className="flex flex-wrap items-center gap-2 text-sm">
@@ -62,7 +66,7 @@ export function CallFlowSteps({
               )}
               {done ? (
                 <Link
-                  href={`/app/${orgSlug}/${s.path}${s.key === "upload" ? "" : query}`}
+                  href={hrefOf(s.key)}
                   className="hover:text-foreground flex items-center gap-2 rounded-md"
                 >
                   {inner}

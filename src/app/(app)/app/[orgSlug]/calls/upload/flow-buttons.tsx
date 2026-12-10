@@ -8,7 +8,7 @@ import { auditCalls } from "@/app/(app)/calls-actions";
 import { Button } from "@/components/ui/button";
 import { pauseAutoRefresh } from "@/components/app/auto-refresh";
 
-/** "Next: Audit" on the preparation page: starts scoring and opens the audit page. */
+/** "Next: Audit" in the preparation step: starts scoring and opens the audit step. */
 export function StartAuditButton({
   orgId,
   orgSlug,
@@ -30,7 +30,7 @@ export function StartAuditButton({
       onClick={() =>
         start(async () => {
           // The preparation page refreshes itself while calls prepare; keep that from
-          // cancelling the audit request and the move to the audit page.
+          // cancelling the audit request and the move to the audit step.
           pauseAutoRefresh();
           const res = await auditCalls({ orgId, callIds });
           if (!res.ok) {
@@ -40,7 +40,7 @@ export function StartAuditButton({
           }
           toast.success(res.message);
           router.push(
-            `/app/${orgSlug}/calls/audit?${
+            `/app/${orgSlug}/calls/upload?step=audit&${
               batchId ? `batch=${batchId}` : `ids=${callIds.join(",")}`
             }`,
           );

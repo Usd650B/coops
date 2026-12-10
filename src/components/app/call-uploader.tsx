@@ -497,8 +497,8 @@ export function CallUploader({
                 {counts.done > 0 ? (
                   <Button size="sm" asChild>
                     <Link
-                      href={`/app/${orgSlug}/calls/prepare${
-                        batchIds.length === 1 ? `?batch=${batchIds[0]}` : ""
+                      href={`/app/${orgSlug}/calls/upload?step=prepare${
+                        batchIds.length === 1 ? `&batch=${batchIds[0]}` : ""
                       }`}
                     >
                       Go to preparation <ArrowRight />
