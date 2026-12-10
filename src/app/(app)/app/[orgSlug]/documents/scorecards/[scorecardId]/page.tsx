@@ -38,12 +38,12 @@ export default async function ScorecardPage({
   const parsed = definitionSchema.safeParse(current?.definition);
 
   return (
-    <div className="grid gap-4">
+    <div className="grid max-w-5xl gap-4 px-6 py-8 lg:px-10">
       <Link
-        href={`/app/${org.slug}/settings/scorecards`}
+        href={`/app/${org.slug}/documents`}
         className="text-muted-foreground hover:text-foreground flex w-fit items-center gap-1 text-sm"
       >
-        <ArrowLeft className="size-4" /> All scorecards
+        <ArrowLeft className="size-4" /> Documents
       </Link>
       <ScorecardBuilder
         orgId={org.id}

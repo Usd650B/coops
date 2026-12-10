@@ -3,7 +3,6 @@ import {
   FileText,
   Headphones,
   LayoutDashboard,
-  ListChecks,
   Settings,
   Upload,
   type LucideIcon,
@@ -56,11 +55,6 @@ export const NAV_SECTIONS: { title?: string; items: NavItem[] }[] = [
   {
     title: "Audit setup",
     items: [
-      {
-        label: "Scorecards",
-        href: (s) => `/app/${s}/settings/scorecards`,
-        icon: ListChecks,
-      },
       {
         label: "Documents",
         href: (s) => `/app/${s}/documents`,

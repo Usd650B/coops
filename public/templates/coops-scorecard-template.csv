@@ -1,0 +1,8 @@
+Section,Criterion,Points,Critical,Type,Guidance
+Opening,Greets the customer and gives their name,5,No,Yes/No,Uses the standard greeting (English or Swahili) and states their name or the company name.
+Opening,Verifies the customer's identity before discussing the account,10,Yes,Yes/No,Asks for the agreed identifiers before sharing any account details.
+Understanding,Listens and confirms the reason for the call,10,No,Scale,Restates the customer's issue in their own words and asks clarifying questions.
+Resolution,Gives correct information and follows the process,20,No,Scale,Information matches current policy; the right steps are taken or explained.
+Resolution,Offers next steps and timelines,10,No,Yes/No,Tells the customer what happens next and when.
+Courtesy,Polite and patient throughout,10,No,Scale,No interrupting or blaming; stays calm with upset customers.
+Closing,Checks whether anything else is needed and closes properly,5,No,Yes/No,Asks if there is anything else and thanks the customer.

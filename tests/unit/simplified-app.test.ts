@@ -37,7 +37,7 @@ describe("hidden areas", () => {
       "calls/upload",
       "reports",
       "documents",
-      "settings/scorecards",
+      "documents/scorecards/x",
       "settings/members",
       "settings/billing",
       "reviewer",

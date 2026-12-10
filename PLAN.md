@@ -381,6 +381,8 @@ The app is cut down to one flow: **bring calls in → prepared → scored → re
 - [x] Onboarding wizard removed: a new user fills in one "create your organization" form (`/onboarding`) and lands on the dashboard. `organizations.onboarding_step` is no longer used.
 - [x] Landing pricing section and calculator removed (nav, footer and JSON-LD offer too). `/admin/pricing` stays: billing still reads those prices.
 - [x] "Book a demo" is now **Talk to sales** at `/contact-sales` (EN + SW); `/demo` redirects there permanently. Admin list renamed "Sales enquiries"; the `demo_requests` table is unchanged.
+- [x] Scorecards and reference documents are one **Documents** page (`/documents`). Step 1 is the scorecard (required), uploaded as Excel, CSV or PDF: a sheet in the template layout (`public/templates/coops-scorecard-template.csv`) is read directly, anything else is read by Claude (`src/lib/scorecards/import-ai.ts`); the upload becomes the default scorecard and can be fine-tuned in the editor at `/documents/scorecards/[id]`. Step 2 is reference documents. `/settings/scorecards` redirects there.
+- [ ] Try a real PDF scorecard upload (the AI reading path) with ANTHROPIC_API_KEY set.
 - [ ] Click through upload → prepared → scored → reports with a real recording and a real reference document.
 - [ ] Scanned (image-only) PDFs aren't read; would need OCR.
 

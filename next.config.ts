@@ -10,7 +10,20 @@ const supabaseHost = (() => {
 
 const nextConfig: NextConfig = {
   async redirects() {
-    return [{ source: "/demo", destination: "/contact-sales", permanent: true }];
+    return [
+      { source: "/demo", destination: "/contact-sales", permanent: true },
+      // Scorecards moved into Documents.
+      {
+        source: "/app/:org/settings/scorecards",
+        destination: "/app/:org/documents",
+        permanent: true,
+      },
+      {
+        source: "/app/:org/settings/scorecards/:id",
+        destination: "/app/:org/documents/scorecards/:id",
+        permanent: true,
+      },
+    ];
   },
   experimental: {
     // Reference documents (up to 4 MB) are uploaded through a server action.

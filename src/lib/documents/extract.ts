@@ -138,3 +138,24 @@ async function xlsxText(bytes: Uint8Array): Promise<string> {
     );
   }
 }
+
+/** Spreadsheet rows (one list per sheet) for xlsx and csv files; null for other types. */
+export async function documentSheets(
+  type: DocumentType,
+  bytes: Uint8Array,
+): Promise<string[][][] | null> {
+  if (type === "csv") {
+    const { parseCsv } = await import("@/lib/scorecards/import");
+    return [parseCsv(new TextDecoder("utf-8").decode(bytes))];
+  }
+  if (type !== "xlsx") return null;
+  try {
+    const { default: readXlsxFile } = await import("read-excel-file/node");
+    const sheets = await readXlsxFile(Buffer.from(bytes));
+    return sheets.map(({ data }) =>
+      data.map((row) => row.map((cell) => (cell == null ? "" : String(cell)))),
+    );
+  } catch {
+    return null;
+  }
+}

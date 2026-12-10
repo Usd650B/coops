@@ -14,6 +14,21 @@ import {
 } from "@/lib/scorecards/definition";
 import { BLANK_DEFINITION, TEMPLATES } from "@/lib/scorecards/templates";
 import type { Json } from "@/lib/supabase/database.types";
+import {
+  documentSheets,
+  documentType,
+  ExtractError,
+  extractDocumentText,
+  MAX_DOCUMENT_BYTES,
+} from "@/lib/documents/extract";
+import {
+  scorecardFromRows,
+  type ImportedScorecard,
+} from "@/lib/scorecards/import";
+import {
+  ScorecardImportError,
+  scorecardFromText,
+} from "@/lib/scorecards/import-ai";
 
 /**
  * Scorecards. Every save publishes a new immutable version; scores keep pointing at the
@@ -32,7 +47,7 @@ type Result = { ok: true; message?: string } | { ok: false; message: string };
 const DENIED = { ok: false, message: "You don't have permission to do that." } as const;
 
 function refresh(slug: string) {
-  revalidatePath(`/app/${slug}/settings/scorecards`, "layout");
+  revalidatePath(`/app/${slug}/documents`, "layout");
 }
 
 async function insertVersion(
@@ -261,4 +276,108 @@ export async function setScorecardArchived(
   });
   refresh(ctx.org.slug);
   return { ok: true };
+}
+
+export type UploadScorecardResult = { ok: boolean; message: string } | undefined;
+
+/**
+ * Upload the organization's scorecard as a spreadsheet or PDF. A sheet in the Coops template
+ * layout is read directly; anything else is read by the AI. The result becomes the default.
+ */
+export async function uploadScorecard(
+  _prev: UploadScorecardResult,
+  formData: FormData,
+): Promise<UploadScorecardResult> {
+  const orgId = String(formData.get("orgId") ?? "");
+  const file = formData.get("file");
+  const ctx = await guard(orgId);
+  if (!ctx) return DENIED;
+  if (!(file instanceof File) || file.size === 0)
+    return { ok: false, message: "Choose your scorecard file." };
+  const type = documentType(file.name);
+  if (!type || type === "docx" || type === "md")
+    return {
+      ok: false,
+      message: "Upload the scorecard as Excel (.xlsx), CSV or PDF.",
+    };
+  if (file.size > MAX_DOCUMENT_BYTES)
+    return { ok: false, message: "Files can be up to 4 MB." };
+
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let imported: ImportedScorecard | null = null;
+  let viaAi = false;
+  try {
+    for (const rows of (await documentSheets(type, bytes)) ?? []) {
+      imported = scorecardFromRows(rows);
+      if (imported) break;
+    }
+    if (!imported) {
+      const { text } = await extractDocumentText(type, bytes);
+      imported = await scorecardFromText(text);
+      viaAi = true;
+    }
+  } catch (e) {
+    if (e instanceof ExtractError || e instanceof ScorecardImportError)
+      return { ok: false, message: e.message };
+    logger.error("scorecards.upload_failed", { err: String(e) });
+    return { ok: false, message: "This file couldn't be read." };
+  }
+
+  const name =
+    imported.name || file.name.replace(/\.[^.]+$/, "").slice(0, 120) || "Scorecard";
+  const admin = createAdminClient();
+  const { data: card, error } = await admin
+    .from("scorecards")
+    .insert({
+      org_id: orgId,
+      name,
+      description: `Uploaded from ${file.name.slice(0, 200)}`,
+      is_default: false,
+      created_by: ctx.user.id,
+    })
+    .select("id")
+    .single();
+  if (error || !card) {
+    logger.error("scorecards.upload_failed", { err: String(error?.message) });
+    return { ok: false, message: "Could not save the scorecard. Try again." };
+  }
+  try {
+    const v = await insertVersion(
+      orgId,
+      card.id,
+      ctx.user.id,
+      imported.definition,
+      imported.passThreshold,
+    );
+    await admin
+      .from("scorecards")
+      .update({ is_default: false })
+      .eq("org_id", orgId)
+      .eq("is_default", true);
+    await admin
+      .from("scorecards")
+      .update({ current_version_id: v.id, is_default: true })
+      .eq("id", card.id);
+  } catch (err) {
+    await admin.from("scorecards").delete().eq("id", card.id);
+    logger.error("scorecards.upload_failed", { err: String(err) });
+    return { ok: false, message: "Could not save the scorecard. Try again." };
+  }
+  await audit({
+    action: "scorecard.uploaded",
+    actorId: ctx.user.id,
+    orgId,
+    entityType: "scorecard",
+    entityId: card.id,
+    metadata: { file_type: type, read_by_ai: viaAi },
+  });
+  refresh(ctx.org.slug);
+  const count = imported.definition.sections.reduce(
+    (n, s) => n + s.criteria.length,
+    0,
+  );
+  return {
+    ok: true,
+    message: `${name}: ${count} checks found and set as your scorecard. Check them below.`,
+  };
 }
