@@ -12,7 +12,7 @@ import {
 } from "@/lib/calls/pipeline";
 import { AudioFetchError, ensureAudio } from "@/lib/calls/ingest";
 import { failCall } from "@/lib/calls/pipeline";
-import { gradeCall } from "@/lib/grading/grade";
+import { autoAuditsAfterPreparing, gradeCall } from "@/lib/grading/grade";
 
 /**
  * Queue transcription for calls whose audio is stored. Uses Inngest when it is configured
@@ -43,9 +43,7 @@ export async function enqueueTranscription(
 }
 
 /** Grade (or re-grade) transcribed calls against the default scorecard. */
-export async function enqueueGrading(
-  calls: { id: string; orgId: string }[],
-) {
+export async function enqueueGrading(calls: { id: string; orgId: string }[]) {
   if (calls.length === 0) return;
   if (inngestEnabled()) {
     const stamp = Date.now();
@@ -61,7 +59,10 @@ export async function enqueueGrading(
   after(async () => {
     for (const c of calls)
       await gradeCall(c.id).catch((err) =>
-        logger.error("jobs.inline_grade_failed", { call_id: c.id, err: String(err) }),
+        logger.error("jobs.inline_grade_failed", {
+          call_id: c.id,
+          err: String(err),
+        }),
       );
   });
 }
@@ -114,7 +115,12 @@ async function runInline(callId: string) {
       const outcome = await checkTranscription(callId, submission);
       if (outcome.state === "resubmitted") submission = outcome.submission;
       else if (outcome.state !== "pending") {
-        if (outcome.state === "done") await gradeCall(callId);
+        // Phone-system calls are audited straight away; uploads wait for "Audit".
+        if (
+          outcome.state === "done" &&
+          (await autoAuditsAfterPreparing(callId))
+        )
+          await gradeCall(callId);
         return;
       }
     }

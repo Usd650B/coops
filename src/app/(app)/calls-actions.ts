@@ -527,7 +527,7 @@ export async function gradeCallNow(callId: string): Promise<ActionResult> {
   if (!card)
     return {
       ok: false,
-      message: "Choose a default scorecard in Settings → Scorecards first.",
+      message: "Upload your scorecard on the Documents page first.",
     };
   await admin
     .from("calls")
@@ -554,6 +554,91 @@ export async function gradeCallNow(callId: string): Promise<ActionResult> {
   });
   revalidatePath(`/app/${ctx.org.slug}/calls`, "layout");
   return { ok: true, message: "Grading started. This takes about a minute." };
+}
+
+const auditCallsSchema = z.object({
+  orgId: uuid,
+  callIds: z.array(uuid).min(1).max(200),
+});
+
+/**
+ * "Audit" on the preparation page: start AI scoring for prepared calls. Calls still being
+ * prepared, or already audited, are skipped and counted.
+ */
+export async function auditCalls(input: {
+  orgId: string;
+  callIds: string[];
+}): Promise<
+  | { ok: true; started: number; skipped: number; message: string }
+  | { ok: false; message: string }
+> {
+  const parsed = auditCallsSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Choose calls to audit." };
+  const { orgId, callIds } = parsed.data;
+  let ctx;
+  try {
+    ctx = await requireOrgPermission(orgId, "reviews.score");
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+  const admin = createAdminClient();
+  const { data: card } = await admin
+    .from("scorecards")
+    .select("id")
+    .eq("org_id", orgId)
+    .eq("is_default", true)
+    .eq("archived", false)
+    .maybeSingle();
+  if (!card)
+    return {
+      ok: false,
+      message: "Upload your scorecard on the Documents page first.",
+    };
+
+  const { data: rows } = await admin
+    .from("calls")
+    .select("id, status")
+    .eq("org_id", orgId)
+    .in("id", callIds);
+  const ready = (rows ?? []).filter((r) => r.status === "transcribed");
+  if (!ready.length)
+    return {
+      ok: false,
+      message: "None of these calls is prepared and waiting to be audited.",
+    };
+  const ids = ready.map((r) => r.id);
+  await admin
+    .from("calls")
+    .update({ status: "grading", grading_error: null })
+    .in("id", ids)
+    .eq("status", "transcribed");
+  try {
+    await enqueueGrading(ids.map((id) => ({ id, orgId })));
+  } catch {
+    await admin
+      .from("calls")
+      .update({
+        status: "transcribed",
+        grading_error: "Couldn't start the audit. Try again.",
+      })
+      .in("id", ids);
+    return { ok: false, message: "Couldn't start the audit. Try again." };
+  }
+  await audit({
+    action: "call.audit_requested",
+    actorId: ctx.user.id,
+    orgId,
+    entityType: "call",
+    metadata: { calls: ids.length },
+  });
+  revalidatePath(`/app/${ctx.org.slug}/calls`, "layout");
+  const skipped = callIds.length - ids.length;
+  return {
+    ok: true,
+    started: ids.length,
+    skipped,
+    message: `Auditing ${ids.length} call${ids.length === 1 ? "" : "s"}. This takes about a minute each.`,
+  };
 }
 
 export async function deleteCall(callId: string): Promise<ActionResult> {

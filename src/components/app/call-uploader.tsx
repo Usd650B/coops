@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { unzip } from "fflate";
 import {
+  ArrowRight,
   CheckCircle2,
   CircleAlert,
   Copy,
@@ -165,6 +166,7 @@ export function CallUploader({
   const [busy, setBusy] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [batchIds, setBatchIds] = useState<string[]>([]);
   const fileInput = useRef<HTMLInputElement>(null);
   const folderInput = useRef<HTMLInputElement>(null);
   const keySeq = useRef(0);
@@ -235,6 +237,8 @@ export function CallUploader({
         continue;
       }
       batchId = res.batchId;
+      const id = res.batchId;
+      setBatchIds((all) => (all.includes(id) ? all : [...all, id]));
 
       const toUpload: {
         it: Item;
@@ -452,7 +456,8 @@ export function CallUploader({
               ) : (
                 <>
                   <strong className="font-medium">
-                    {counts.done} queued for preparing and scoring
+                    {counts.done} uploaded
+                    {counts.done > 0 ? ". Next: preparation" : ""}
                   </strong>
                   {counts.duplicate > 0 && (
                     <span className="text-muted-foreground">
@@ -484,14 +489,27 @@ export function CallUploader({
                   onClick={() => {
                     setItems([]);
                     setSkipped(0);
+                    setBatchIds([]);
                   }}
                 >
                   <X /> Clear
                 </Button>
-                {counts.done + counts.duplicate > 0 && (
+                {counts.done > 0 ? (
                   <Button size="sm" asChild>
-                    <Link href={`/app/${orgSlug}/calls`}>View calls</Link>
+                    <Link
+                      href={`/app/${orgSlug}/calls/prepare${
+                        batchIds.length === 1 ? `?batch=${batchIds[0]}` : ""
+                      }`}
+                    >
+                      Go to preparation <ArrowRight />
+                    </Link>
                   </Button>
+                ) : (
+                  counts.duplicate > 0 && (
+                    <Button size="sm" variant="outline" asChild>
+                      <Link href={`/app/${orgSlug}/calls`}>View calls</Link>
+                    </Button>
+                  )
                 )}
               </div>
             )}
@@ -553,7 +571,7 @@ function ItemStatus({ item, orgSlug }: { item: Item; orgSlug: string }) {
     case "done":
       return (
         <span className={cn(base, "text-pass")}>
-          <CheckCircle2 className="size-3.5" /> Queued for preparing
+          <CheckCircle2 className="size-3.5" /> Uploaded
         </span>
       );
     case "duplicate":

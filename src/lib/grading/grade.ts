@@ -121,9 +121,25 @@ export function toJudgements(
           : Math.min(c.confidence, UNGROUNDED_CONFIDENCE)
         : null,
       source,
-      requirement: c.requirement.replace(/\s+/g, " ").trim().slice(0, 500) || null,
+      requirement:
+        c.requirement.replace(/\s+/g, " ").trim().slice(0, 500) || null,
     };
   });
+}
+
+/**
+ * Whether a call is audited as soon as it is prepared. Calls from a phone system are; uploaded
+ * calls wait on the preparation page until someone presses "Audit".
+ */
+export async function autoAuditsAfterPreparing(
+  callId: string,
+): Promise<boolean> {
+  const { data } = await db()
+    .from("calls")
+    .select("source")
+    .eq("id", callId)
+    .maybeSingle();
+  return !!data && data.source !== "upload";
 }
 
 /** Confidence given to a verdict whose source is missing or not one of the documents. */

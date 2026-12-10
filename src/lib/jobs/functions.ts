@@ -17,7 +17,7 @@ import {
   purgeNotSampledAudio,
 } from "@/lib/calls/ingest";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { gradeCall } from "@/lib/grading/grade";
+import { autoAuditsAfterPreparing, gradeCall } from "@/lib/grading/grade";
 import { enqueueTranscription } from "./enqueue";
 import {
   issueMonthlyInvoices,
@@ -79,7 +79,11 @@ export const transcribeCall = inngest.createFunction(
       );
       if (outcome.state === "resubmitted") submission = outcome.submission;
       else if (outcome.state !== "pending") {
-        if (outcome.state === "done")
+        // Phone-system calls are audited straight away; uploads wait for "Audit".
+        if (
+          outcome.state === "done" &&
+          (await step.run("auto-audit", () => autoAuditsAfterPreparing(callId)))
+        )
           await step.sendEvent("grade", {
             name: "call/transcribed",
             data: { callId, orgId: event.data.orgId as string },
@@ -215,8 +219,12 @@ export const monthlyInvoices = inngest.createFunction(
     triggers: [{ cron: "TZ=Africa/Dar_es_Salaam 0 1 1 * *" }],
   },
   async ({ step }) => {
-    const issued = await step.run("issue-invoices", () => issueMonthlyInvoices());
-    const statuses = await step.run("refresh-statuses", () => refreshBillingStatuses());
+    const issued = await step.run("issue-invoices", () =>
+      issueMonthlyInvoices(),
+    );
+    const statuses = await step.run("refresh-statuses", () =>
+      refreshBillingStatuses(),
+    );
     return { ...issued, ...statuses };
   },
 );
@@ -227,7 +235,8 @@ export const billingDaily = inngest.createFunction(
     id: "billing-daily",
     triggers: [{ cron: "TZ=Africa/Dar_es_Salaam 0 7 * * *" }],
   },
-  async ({ step }) => step.run("refresh-statuses", () => refreshBillingStatuses()),
+  async ({ step }) =>
+    step.run("refresh-statuses", () => refreshBillingStatuses()),
 );
 
 /** Every 10 minutes: settle checkouts whose webhook or return never arrived. */

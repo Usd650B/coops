@@ -94,7 +94,7 @@ export function GradeCallButton({
       disabled={pending}
       onClick={() => run(() => gradeCallNow(callId))}
     >
-      <Sparkles /> {again ? "Score again" : "Score this call"}
+      <Sparkles /> {again ? "Audit again" : "Audit this call"}
     </Button>
   );
 }

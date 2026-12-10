@@ -5,6 +5,7 @@ import { can } from "@/lib/orgs/roles";
 import { createClient } from "@/lib/supabase/server";
 import { PageBody, PageHeader } from "@/components/app/page-header";
 import { CallUploader } from "@/components/app/call-uploader";
+import { CallFlowSteps } from "@/components/app/call-flow-steps";
 
 export const metadata = { title: "Upload calls" };
 
@@ -36,9 +37,10 @@ export default async function UploadCallsPage({
     <>
       <PageHeader
         title="Upload calls"
-        description="Step 1: bring calls in. Recordings go to encrypted storage, then Coops prepares and scores them on its own."
+        description="Step 1 of 3: upload. Recordings go to encrypted storage. Next you go to preparation, where speakers are separated and the call is transcribed and you can listen to it, and then to the audit."
       />
       <PageBody className="grid max-w-4xl gap-6">
+        <CallFlowSteps current="upload" orgSlug={org.slug} />
         <CallUploader orgId={org.id} orgSlug={org.slug} />
         <aside className="text-muted-foreground grid gap-2 text-sm">
           <p>

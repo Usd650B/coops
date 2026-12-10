@@ -260,7 +260,10 @@ export default async function CallPage({
               <p className="flex items-start gap-2">
                 <CircleAlert className="mt-0.5 size-4 shrink-0" />
                 <span>
-                  {call.grading_error ?? "This call hasn't been scored yet."}
+                  {call.grading_error ??
+                    (call.source === "upload"
+                      ? "This call is prepared. Audit it to get its score."
+                      : "This call hasn't been scored yet.")}
                 </span>
               </p>
               {canGrade && (

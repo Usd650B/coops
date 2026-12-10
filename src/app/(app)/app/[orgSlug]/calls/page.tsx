@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Headphones, Search, Upload } from "lucide-react";
+import { ArrowRight, Headphones, Search, Upload } from "lucide-react";
 import { requireOrg } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/orgs/roles";
@@ -23,16 +23,14 @@ const PAGE_SIZE = 50;
 const FILTERS: { key: string; label: string; statuses: CallStatus[] | null }[] =
   [
     { key: "all", label: "All", statuses: null },
+    { key: "audited", label: "Audited", statuses: ["scored", "needs_review"] },
     {
       key: "processing",
-      label: "In progress",
-      statuses: ["uploading", "queued", "transcribing", "grading"],
+      label: "Waiting for preparation",
+      statuses: ["queued", "transcribing"],
     },
-    {
-      key: "transcribed",
-      label: "Prepared",
-      statuses: ["transcribed", "scored", "needs_review"],
-    },
+    { key: "ready", label: "Ready to audit", statuses: ["transcribed"] },
+    { key: "auditing", label: "Auditing", statuses: ["grading"] },
     { key: "needs_review", label: "Needs review", statuses: ["needs_review"] },
     { key: "not_audited", label: "Not audited", statuses: ["not_sampled"] },
     { key: "failed", label: "Failed", statuses: ["failed"] },
@@ -135,6 +133,14 @@ export default async function CallsPage({
     return `/app/${org.slug}/calls${s ? `?${s}` : ""}`;
   };
   const isEmptyOrg = total === 0 && filter.key === "all" && !q;
+  // Uploaded calls that are prepared and wait for someone to press "Audit".
+  const { count: readyCount } = await supabase
+    .from("calls")
+    .select("id", { count: "exact", head: true })
+    .eq("org_id", org.id)
+    .eq("source", "upload")
+    .eq("status", "transcribed");
+  const canAudit = can(role, "reviews.score");
 
   return (
     <>
@@ -180,10 +186,26 @@ export default async function CallsPage({
           />
         ) : (
           <>
+            {canAudit && (readyCount ?? 0) > 0 && (
+              <div className="bg-accent text-accent-foreground flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 text-sm">
+                <p>
+                  <strong className="font-medium">
+                    {readyCount} uploaded call
+                    {readyCount === 1 ? " is" : "s are"} prepared and waiting
+                    for the audit.
+                  </strong>
+                </p>
+                <Button size="sm" asChild>
+                  <Link href={`/app/${org.slug}/calls/prepare`}>
+                    Continue to preparation <ArrowRight />
+                  </Link>
+                </Button>
+              </div>
+            )}
             <div className="flex flex-wrap items-center justify-between gap-3">
               <nav
                 aria-label="Filter calls"
-                className="bg-muted flex gap-1 rounded-lg p-1"
+                className="bg-muted flex flex-wrap gap-1 rounded-lg p-1"
               >
                 {FILTERS.map((f) => (
                   <Link
@@ -349,6 +371,15 @@ export default async function CallsPage({
                           {c.status === "failed" && canUpload && (
                             <RetryCallButton callId={c.id} />
                           )}
+                          {c.status === "transcribed" &&
+                            c.source === "upload" &&
+                            canAudit && (
+                              <Button size="sm" variant="outline" asChild>
+                                <Link href={`/app/${org.slug}/calls/prepare`}>
+                                  Audit <ArrowRight />
+                                </Link>
+                              </Button>
+                            )}
                           {c.status === "not_sampled" &&
                             canUpload &&
                             !c.audio_deleted_at &&
