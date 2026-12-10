@@ -51,6 +51,8 @@ export type OrganizationRow = {
   onboarding_step: "invite" | "scorecard" | "calls" | "done";
   /** Share of scored calls sent to the review queue for a human spot-check. */
   review_sample_pct: number;
+  /** Agent ranking methodology (weights, minimum calls); see lib/performance/ranking. */
+  ranking_settings: Json;
   created_by: string | null;
 } & Timestamps;
 
@@ -203,6 +205,8 @@ export type AgentRow = {
   /** The agent's user id in Amazon Connect / Genesys Cloud, when imported from there. */
   platform_user_id: string | null;
   source: AgentSource;
+  /** The team the agent works in; its department comes from the team. */
+  team_id: string | null;
   archived: boolean;
 } & Timestamps;
 
@@ -367,6 +371,10 @@ export type ScorecardRow = {
   current_version_id: string | null;
   is_default: boolean;
   archived: boolean;
+  /** Departments the scorecard applies to; empty means every department. */
+  department_ids: string[];
+  /** Call types it applies to (direction such as "inbound", or a queue name); empty means all. */
+  call_types: string[];
   created_by: string | null;
 } & Timestamps;
 
@@ -378,6 +386,8 @@ export type ScorecardVersionRow = {
   definition: Json;
   pass_threshold: number;
   max_score: number;
+  /** Calls on or after this time are scored with this version. */
+  effective_from: string;
   created_by: string | null;
   created_at: string;
 };
@@ -406,8 +416,20 @@ export type EvaluationRow = {
   acknowledged_at: string | null;
   acknowledged_by: string | null;
   calibration_session_id: string | null;
+  /** The score earned before any critical-failure rule was applied. */
+  earned_pct: number | null;
+  /** The scorecard's critical-failure rule, when one fired. */
+  critical_rule: CriticalRule | null;
+  /** A compliance rule that fails the call was failed. */
+  compliance_failed: boolean;
+  resolution: Resolution | null;
+  coaching_tips: string[];
   created_at: string;
 };
+
+export type CriticalRule = "zero_score" | "fail_call";
+export type Resolution =
+  "resolved" | "partially_resolved" | "unresolved" | "unclear";
 
 export type CriterionScoreRow = {
   id: string;
@@ -429,6 +451,8 @@ export type CriterionScoreRow = {
   requirement: string | null;
   /** On human/calibration scores: what the AI said, for agreement statistics. */
   ai_verdict: CriterionVerdict | null;
+  /** The performance area of the criterion's scorecard section (communication, ...). */
+  area: string | null;
 };
 
 export type AlertRow = {
@@ -654,6 +678,92 @@ export type ReferenceDocumentRow = {
   updated_at: string;
 };
 
+export type DepartmentRow = {
+  id: string;
+  org_id: string;
+  name: string;
+  created_at: string;
+};
+
+export type TeamRow = {
+  id: string;
+  org_id: string;
+  department_id: string | null;
+  name: string;
+  leader_name: string | null;
+  created_at: string;
+};
+
+export type ComplianceCategory =
+  | "verification"
+  | "disclosure"
+  | "accuracy"
+  | "privacy"
+  | "procedure"
+  | "prohibited"
+  | "escalation"
+  | "other";
+export type ComplianceSeverity = "critical" | "high" | "medium" | "low";
+export type ComplianceStatus = "pass" | "fail" | "not_applicable" | "unclear";
+export type FindingReview = "open" | "confirmed" | "disputed" | "dismissed";
+
+export type ComplianceRuleRow = {
+  id: string;
+  org_id: string;
+  key: string;
+  title: string;
+  description: string;
+  category: ComplianceCategory;
+  severity: ComplianceSeverity;
+  recommended_action: string;
+  /** Failing this rule fails the call. The QA score itself never changes. */
+  fails_call: boolean;
+  active: boolean;
+  created_by: string | null;
+} & Timestamps;
+
+export type ComplianceFindingRow = {
+  id: string;
+  org_id: string;
+  call_id: string;
+  evaluation_id: string;
+  rule_id: string | null;
+  rule_key: string;
+  rule_title: string;
+  category: ComplianceCategory;
+  severity: ComplianceSeverity;
+  fails_call: boolean;
+  recommended_action: string;
+  status: ComplianceStatus;
+  reasoning: string;
+  /** Server-only (never granted to users), like criterion evidence. */
+  evidence: string | null;
+  start_ms: number | null;
+  end_ms: number | null;
+  confidence: number | null;
+  review_status: FindingReview | null;
+  review_note: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  created_at: string;
+};
+
+export type CoachingActionStatus = "open" | "done" | "cancelled";
+
+export type CoachingActionRow = {
+  id: string;
+  org_id: string;
+  agent_id: string;
+  session_id: string | null;
+  criterion_key: string | null;
+  title: string;
+  due_on: string | null;
+  status: CoachingActionStatus;
+  feedback: string | null;
+  assigned_by: string | null;
+  completed_at: string | null;
+} & Timestamps;
+
 type Table<Row, Insert, Update = Partial<Insert>> = {
   Row: Row;
   Insert: Insert;
@@ -871,6 +981,39 @@ export type Database = {
         Pick<CoachingNoteRow, "org_id" | "agent_id" | "body"> &
           Partial<CoachingNoteRow>
       >;
+      coaching_actions: Table<
+        CoachingActionRow,
+        Pick<CoachingActionRow, "org_id" | "agent_id" | "title"> &
+          Partial<CoachingActionRow>
+      >;
+      departments: Table<
+        DepartmentRow,
+        Pick<DepartmentRow, "org_id" | "name"> & Partial<DepartmentRow>
+      >;
+      teams: Table<
+        TeamRow,
+        Pick<TeamRow, "org_id" | "name"> & Partial<TeamRow>
+      >;
+      compliance_rules: Table<
+        ComplianceRuleRow,
+        Pick<ComplianceRuleRow, "org_id" | "key" | "title"> &
+          Partial<ComplianceRuleRow>
+      >;
+      compliance_findings: Table<
+        ComplianceFindingRow,
+        Pick<
+          ComplianceFindingRow,
+          | "org_id"
+          | "call_id"
+          | "evaluation_id"
+          | "rule_key"
+          | "rule_title"
+          | "category"
+          | "severity"
+          | "status"
+        > &
+          Partial<ComplianceFindingRow>
+      >;
       subscriptions: Table<
         SubscriptionRow,
         Pick<SubscriptionRow, "org_id"> & Partial<SubscriptionRow>
@@ -1009,6 +1152,73 @@ export type Database = {
           met: number;
         }[];
       };
+      agent_performance: {
+        Args: Period & {
+          p_department?: string | null;
+          p_team?: string | null;
+        };
+        Returns: {
+          agent_id: string | null;
+          calls: number;
+          avg_pct: number | null;
+          pass_rate: number | null;
+          critical_calls: number;
+          compliance_rate: number | null;
+          communication_pct: number | null;
+          resolution_pct: number | null;
+          resolved_rate: number | null;
+          sentiment_rate: number | null;
+          sentiment_calls: number;
+          reviewed: number;
+        }[];
+      };
+      quality_trend: {
+        Args: Period & {
+          p_bucket: "day" | "week" | "month";
+          p_department?: string | null;
+          p_team?: string | null;
+          p_agent?: string | null;
+        };
+        Returns: {
+          bucket: string;
+          calls: number;
+          avg_pct: number | null;
+          compliance_rate: number | null;
+        }[];
+      };
+      criteria_breakdown: {
+        Args: Period & {
+          p_department?: string | null;
+          p_team?: string | null;
+          p_agent?: string | null;
+        };
+        Returns: {
+          criterion_key: string;
+          area: string | null;
+          applicable: number;
+          met: number;
+          partial: number;
+          not_met: number;
+          points_pct: number | null;
+        }[];
+      };
+      compliance_summary: {
+        Args: Period & {
+          p_department?: string | null;
+          p_team?: string | null;
+          p_agent?: string | null;
+        };
+        Returns: {
+          rule_key: string;
+          rule_title: string;
+          severity: ComplianceSeverity;
+          checked: number;
+          failed: number;
+          unclear: number;
+          confirmed: number;
+          disputed: number;
+        }[];
+      };
       analytics_topics: {
         Args: Period & { p_agent?: string | null };
         Returns: {
@@ -1038,6 +1248,11 @@ export type Database = {
       invoice_status: InvoiceStatus;
       payment_status: PaymentStatus;
       payment_provider: PaymentProviderId;
+      compliance_category: ComplianceCategory;
+      compliance_severity: ComplianceSeverity;
+      compliance_status: ComplianceStatus;
+      finding_review: FindingReview;
+      coaching_action_status: CoachingActionStatus;
       ugc_kind: "video" | "photo";
       video_source: "mux" | "cloudflare" | "storage";
     };
