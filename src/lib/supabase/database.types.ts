@@ -135,6 +135,10 @@ export type PricingSettingsRow = {
   usd_to_tzs: number;
   calculator_max_calls: number;
   is_draft: boolean;
+  invoice_due_days: number;
+  suspend_after_days: number;
+  tax_label: string;
+  tax_pct: number;
   updated_by: string | null;
   updated_at: string;
 };
@@ -558,6 +562,86 @@ export type CalibrationParticipantRow = {
   org_id: string;
 };
 
+export type SubscriptionStatus = "pilot" | "active" | "past_due" | "suspended";
+export type BillingPeriod = "monthly" | "annual";
+export type InvoiceStatus = "open" | "paid" | "void";
+export type PaymentStatus = "pending" | "succeeded" | "failed" | "cancelled";
+export type PaymentProviderId = "dpo" | "flutterwave" | "manual" | "test";
+export type BillingCurrency = "USD" | "TZS";
+
+export type SubscriptionRow = {
+  org_id: string;
+  status: SubscriptionStatus;
+  billing_period: BillingPeriod;
+  activated_at: string | null;
+  activated_by: string | null;
+  term_ends_at: string | null;
+  past_due_since: string | null;
+  billing_name: string | null;
+  billing_email: string | null;
+  tax_id: string | null;
+  billing_address: string | null;
+  preferred_currency: BillingCurrency;
+} & Timestamps;
+
+export type InvoiceRow = {
+  id: string;
+  org_id: string;
+  number: string;
+  period_start: string;
+  period_end: string;
+  status: InvoiceStatus;
+  billing_period: BillingPeriod;
+  calls: number;
+  free_calls: number;
+  price_per_call_usd: number;
+  usage_usd: number;
+  minimum_usd: number;
+  minimum_applied: boolean;
+  discount_pct: number;
+  discount_usd: number;
+  tax_label: string;
+  tax_pct: number;
+  tax_usd: number;
+  total_usd: number;
+  usd_to_tzs: number;
+  bill_to: Json;
+  issued_at: string;
+  due_at: string;
+  paid_at: string | null;
+  voided_at: string | null;
+  void_reason: string | null;
+  created_at: string;
+};
+
+export type PaymentRow = {
+  id: string;
+  org_id: string;
+  invoice_id: string;
+  provider: PaymentProviderId;
+  provider_ref: string | null;
+  amount: number;
+  currency: BillingCurrency;
+  status: PaymentStatus;
+  checkout_url: string | null;
+  failure_reason: string | null;
+  note: string | null;
+  raw: Json;
+  created_by: string | null;
+  created_at: string;
+  completed_at: string | null;
+  last_checked_at: string | null;
+};
+
+export type UsageEventRow = {
+  id: string;
+  org_id: string;
+  call_id: string | null;
+  occurred_at: string;
+  free: boolean;
+  invoice_id: string | null;
+};
+
 type Table<Row, Insert, Update = Partial<Insert>> = {
   Row: Row;
   Insert: Insert;
@@ -757,6 +841,23 @@ export type Database = {
         Pick<CoachingNoteRow, "org_id" | "agent_id" | "body"> &
           Partial<CoachingNoteRow>
       >;
+      subscriptions: Table<
+        SubscriptionRow,
+        Pick<SubscriptionRow, "org_id"> & Partial<SubscriptionRow>
+      >;
+      invoices: Table<InvoiceRow, Partial<InvoiceRow>>;
+      payments: Table<
+        PaymentRow,
+        Pick<
+          PaymentRow,
+          "org_id" | "invoice_id" | "provider" | "amount" | "currency"
+        > &
+          Partial<PaymentRow>
+      >;
+      usage_events: Table<
+        UsageEventRow,
+        Pick<UsageEventRow, "org_id" | "free"> & Partial<UsageEventRow>
+      >;
       auth_rate_limits: Table<
         { key: string; window_start: string; hits: number },
         { key: string; window_start: string; hits?: number }
@@ -798,6 +899,37 @@ export type Database = {
         Returns: string;
       };
       replace_pricing_tiers: { Args: { p_tiers: Json }; Returns: undefined };
+      update_billing_details: {
+        Args: {
+          p_org: string;
+          p_name: string;
+          p_email: string;
+          p_tax_id: string;
+          p_address: string;
+          p_currency: BillingCurrency;
+        };
+        Returns: undefined;
+      };
+      activate_billing: {
+        Args: { p_org: string; p_period: BillingPeriod };
+        Returns: undefined;
+      };
+      create_invoice: {
+        Args: { p_invoice: Json; p_expected_calls: number };
+        Returns: string;
+      };
+      settle_payment: {
+        Args: { p_payment: string; p_raw?: Json };
+        Returns: boolean;
+      };
+      billing_allows_audit: {
+        Args: { p_org: string; p_exclude_call?: string };
+        Returns: "pilot_used" | "billing_paused" | null;
+      };
+      refresh_billing_status: {
+        Args: { p_org: string };
+        Returns: SubscriptionStatus;
+      };
       analytics_summary: {
         Args: Period & { p_agent?: string | null };
         Returns: {
@@ -871,6 +1003,11 @@ export type Database = {
       review_item_status: ReviewItemStatus;
       dispute_status: DisputeStatus;
       coaching_status: CoachingStatus;
+      subscription_status: SubscriptionStatus;
+      billing_period: BillingPeriod;
+      invoice_status: InvoiceStatus;
+      payment_status: PaymentStatus;
+      payment_provider: PaymentProviderId;
       ugc_kind: "video" | "photo";
       video_source: "mux" | "cloudflare" | "storage";
     };

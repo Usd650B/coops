@@ -2,7 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "./database.types";
 
-const PROTECTED_PREFIXES = ["/app", "/onboarding", "/admin", "/settings"];
+const PROTECTED_PREFIXES = ["/app", "/onboarding", "/admin", "/settings", "/billing"];
 const AUTH_PAGES = ["/login", "/signup"];
 
 /** Refreshes the Supabase session cookie on every request and guards app routes. */

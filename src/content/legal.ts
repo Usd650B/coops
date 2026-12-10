@@ -133,7 +133,7 @@ export const LEGAL_DOCS: Record<DocKey, LegalDoc> = {
         h: "6. Free tier, plans and payment",
         list: [
           "The free tier and paid plans, and their prices and limits, are described on our pricing page or in your order form.",
-          "Paid plans are billed in advance for each billing period unless your order form says otherwise. Usage above your plan is billed at the rates shown when you incurred it.",
+          "Unless your order form says otherwise, usage is billed monthly in arrears for each scored call at the rates in force when the call was scored, subject to the monthly minimum.",
           "Prices exclude taxes, which you will pay where applicable. Payments are handled by our payment providers.",
           "If an invoice is more than 14 days overdue we may suspend paid features after giving you notice.",
           "We will give at least 30 days' notice of price changes; they apply from your next billing period.",

@@ -19,6 +19,11 @@ import {
 import { createAdminClient } from "@/lib/supabase/admin";
 import { gradeCall } from "@/lib/grading/grade";
 import { enqueueTranscription } from "./enqueue";
+import {
+  issueMonthlyInvoices,
+  reconcilePendingPayments,
+  refreshBillingStatuses,
+} from "@/lib/billing/service";
 
 /** Downloads a connected call's audio; permanent problems fail the call instead of retrying. */
 async function fetchAudioOrFail(callId: string): Promise<boolean> {
@@ -203,6 +208,37 @@ export const gradeCallJob = inngest.createFunction(
   },
 );
 
+/** 1st of the month, 01:00 East Africa Time: invoice last month's usage. */
+export const monthlyInvoices = inngest.createFunction(
+  {
+    id: "monthly-invoices",
+    triggers: [{ cron: "TZ=Africa/Dar_es_Salaam 0 1 1 * *" }],
+  },
+  async ({ step }) => {
+    const issued = await step.run("issue-invoices", () => issueMonthlyInvoices());
+    const statuses = await step.run("refresh-statuses", () => refreshBillingStatuses());
+    return { ...issued, ...statuses };
+  },
+);
+
+/** Daily: overdue invoices move subscriptions to past due, then suspended. */
+export const billingDaily = inngest.createFunction(
+  {
+    id: "billing-daily",
+    triggers: [{ cron: "TZ=Africa/Dar_es_Salaam 0 7 * * *" }],
+  },
+  async ({ step }) => step.run("refresh-statuses", () => refreshBillingStatuses()),
+);
+
+/** Every 10 minutes: settle checkouts whose webhook or return never arrived. */
+export const reconcilePayments = inngest.createFunction(
+  {
+    id: "reconcile-payments",
+    triggers: [{ cron: "*/10 * * * *" }],
+  },
+  async ({ step }) => step.run("reconcile", () => reconcilePendingPayments()),
+);
+
 export const functions = [
   transcribeCall,
   gradeCallJob,
@@ -210,4 +246,7 @@ export const functions = [
   pollAllConnections,
   pollOneConnection,
   dailyHousekeeping,
+  monthlyInvoices,
+  billingDaily,
+  reconcilePayments,
 ];

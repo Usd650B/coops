@@ -156,9 +156,17 @@ export async function savePricing(_prev: AdminState, fd: FormData): Promise<Admi
     annual_discount_pct: num(fd, "annual_discount_pct"),
     usd_to_tzs: num(fd, "usd_to_tzs"),
     calculator_max_calls: num(fd, "calculator_max_calls"),
+    invoice_due_days: num(fd, "invoice_due_days"),
+    suspend_after_days: num(fd, "suspend_after_days"),
+    tax_pct: num(fd, "tax_pct"),
   };
   if (Object.values(settings).some((v) => v === null || v < 0)) return { ok: false, message: "Every setting needs a number of 0 or more." };
   if (settings.annual_discount_pct! > 90) return { ok: false, message: "Annual discount must be 90% or less." };
+  if (settings.invoice_due_days! < 1 || settings.invoice_due_days! > 90) return { ok: false, message: "Invoices must be due within 1 to 90 days." };
+  if (settings.suspend_after_days! < 1 || settings.suspend_after_days! > 365) return { ok: false, message: "The overdue grace period must be 1 to 365 days." };
+  if (settings.tax_pct! > 100) return { ok: false, message: "Tax must be 100% or less." };
+  const taxLabel = String(fd.get("tax_label") ?? "").trim() || "VAT";
+  if (taxLabel.length > 20) return { ok: false, message: "Keep the tax name to 20 characters." };
 
   // Tiers arrive as parallel arrays; ranges must be contiguous from 0 with one open-ended last tier.
   const mins = fd.getAll("tier_min").map(Number);
@@ -175,7 +183,7 @@ export async function savePricing(_prev: AdminState, fd: FormData): Promise<Admi
   const supabase = await createClient();
   const { error: sErr } = await supabase
     .from("pricing_settings")
-    .update({ ...(settings as Record<string, number>), is_draft: false, updated_by: user.id })
+    .update({ ...(settings as Record<string, number>), tax_label: taxLabel, is_draft: false, updated_by: user.id })
     .eq("id", true);
   if (sErr) return { ok: false, message: sErr.message };
   const { error: tErr } = await supabase.rpc("replace_pricing_tiers", { p_tiers: tiers });

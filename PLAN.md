@@ -114,8 +114,15 @@ tests/unit  tests/e2e
 - `insight_topics` (org_id, label, call_count, period)
 
 **Billing**
-- `pricing_plans`, `pricing_tiers` (global, admin-editable), `subscriptions`,
-  `usage_events` (one per billable scored call, idempotent on call_id), `invoices`, `payments`
+- `pricing_settings`, `pricing_plans`, `pricing_tiers` (global, admin-editable; settings also hold
+  invoice due days, overdue grace days, tax name and rate)
+- `subscriptions` (org_id, status `pilot|active|past_due|suspended`, billing_period `monthly|annual`,
+  activated_at, term_ends_at, past_due_since, billing name/email/TIN/address, preferred_currency)
+- `usage_events` (one per billable scored call, unique on call_id, `free` for pilot calls, invoice_id)
+- `invoices` (org, number CP-YYYY-NNNNNN, period, calls, rate, usage, prorated minimum, discount, tax,
+  total USD, USD→TZS rate snapshot, bill_to snapshot, due/paid/void) — unique per org and month
+- `payments` (invoice, provider `dpo|flutterwave|manual|test`, provider_ref, amount, currency USD|TZS,
+  status `pending|succeeded|failed|cancelled`) — one successful payment per invoice
 
 **Marketing CMS (public read where published)**
 - `ugc_assets` (kind video|photo, title, person_name, role, company, playback_id/url,
@@ -324,5 +331,42 @@ tests/unit  tests/e2e
 - [ ] Agent acknowledgement not clicked through in a browser (needs an agent login)
 - [ ] Huddle briefs, saved views and stored `insight_topics` not built (topics are computed on the fly)
 - [ ] Calls scored before this phase have no contact reason until graded again
-### Phase 7 — Billing
+### Phase 7 — Billing ✅ (real DPO Pay / Flutterwave checkout not yet tried: no provider accounts)
+- [x] Free pilot: an organization's first `free_pilot_calls` (50) scored calls are free, no card. In-flight
+      audited calls count, so the pilot is never overrun; failed calls don't. Once used, new calls are
+      "Not audited — Free pilot used; set up billing" (audio kept 7 days, so they can still be audited
+      after billing is set up). Manual "Audit now" is gated the same way
+- [x] Metering in Postgres: a trigger writes one `usage_events` row when a billable call first reaches
+      scored/needs review (re-grading never meters twice); existing scored calls back-filled
+- [x] Set up billing (owner only): invoice name, email, TIN, address, preferred currency; monthly or an
+      annual commitment (10% off every monthly invoice for 12 months, then monthly). No card stored
+- [x] Usage meter on Settings → Billing (owners and admins): pilot progress; this month's scored calls,
+      rate, next cheaper tier, estimate with prorated minimum, discount and tax, in USD and TZS
+- [x] Monthly invoices (Inngest, 1st at 01:00 EAT) in arrears: whole month's volume at its tier, monthly
+      minimum prorated in the first month, annual discount, then tax (0% until set in /admin/pricing).
+      Idempotent per org and month; usage attached atomically. Emailed to the invoice email
+- [x] Invoice page: printable / save as PDF, USD with the exact TZS amount at the rate on the invoice,
+      payment attempts. Pay by DPO Pay or Flutterwave hosted checkout in USD or TZS (card or mobile money)
+- [x] Payments are only ever marked paid after asking the provider (DPO verifyToken, Flutterwave
+      verify_by_reference) and checking amount and currency: on return, from webhooks
+      (`/api/webhooks/dpo` push, `/api/webhooks/flutterwave` with verif-hash or HMAC), and every 10 minutes
+      for open checkouts (expire after 48 h). Receipt email on success
+- [x] Overdue: daily job sets past due after the due date (14 days) and pauses auditing ("billing_paused")
+      once 14 days overdue, matching the Terms; paying brings the subscription back. Banner in the app for
+      owners and admins (pilot nearly/used up, overdue, paused)
+- [x] Super admin → Billing: tenants with status, usage this month and open invoices; issue invoices for
+      last month, refresh statuses, mark an invoice paid by bank transfer (with reference), void
+- [x] Dev-only test payment provider (never in production) to exercise checkout without accounts
+- [x] Terms of Service wording changed from "billed in advance" to usage billed monthly in arrears
+- [x] Browser-checked on the test org: details, set up billing, prorated estimate, November invoice from
+      120 seeded usage events ($99 minimum), declined TZS payment, paid USD payment, overdue banner.
+      SQL-checked: past due → paused → active, pilot gate, decide_audit, metering under service role. Test
+      data removed; invoice numbering reset
+- [ ] Real DPO Pay and Flutterwave not tried (need merchant accounts and keys): hosted-page URL, DPO push
+      notification URL (set on the DPO merchant account) and Flutterwave webhook payload to confirm in sandbox
+- [ ] /admin/billing not opened in a browser (the test account isn't a super admin)
+- [ ] Seller details on invoices (Coops legal name, address, TIN) not configured; needed for tax invoices
+- [ ] No cancellation flow yet (stopping paid billing is a support request)
+- [ ] Payment creation uses the service role inside a server action, after the owner check (the row must
+      exist before checkout opens)
 ### Phase 8 — Hardening

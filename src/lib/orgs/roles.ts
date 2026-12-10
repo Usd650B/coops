@@ -32,6 +32,7 @@ export const PERMISSIONS = {
   "org.manage": ["owner", "admin"],
   "org.delete": ["owner"],
   "billing.manage": ["owner"],
+  "billing.view": ["owner", "admin"],
   "members.manage": ["owner", "admin"],
   "scorecards.manage": ["owner", "admin", "qa_lead"],
   "calls.upload": ["owner", "admin", "qa_lead", "supervisor"],

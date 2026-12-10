@@ -19,7 +19,8 @@ const ITEMS: { label: string; path: string; permission?: Permission }[] = [
     permission: "integrations.manage",
   },
   { label: "Audit limits", path: "audit-limits" },
-  // Later phases: knowledge base, billing, notifications
+  { label: "Billing", path: "billing", permission: "billing.view" },
+  // Later phases: knowledge base, notifications
 ];
 
 export function SettingsNav({ slug, role }: { slug: string; role: OrgRole }) {

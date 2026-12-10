@@ -46,9 +46,12 @@ const serverSchema = z
     ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
 
     // Payments
+    // Payments: a provider is offered once its keys are set. PAYMENT_PROVIDER is listed first.
     PAYMENT_PROVIDER: z.enum(["dpo", "flutterwave"]).default("dpo"),
     DPO_COMPANY_TOKEN: z.string().optional(),
     DPO_SERVICE_TYPE: z.string().optional(),
+    DPO_API_URL: z.string().url().optional().or(z.literal("")),
+    DPO_PAYMENT_URL: z.string().url().optional().or(z.literal("")),
     FLUTTERWAVE_SECRET_KEY: z.string().optional(),
     FLUTTERWAVE_WEBHOOK_HASH: z.string().optional(),
 

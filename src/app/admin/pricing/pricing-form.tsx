@@ -20,7 +20,11 @@ export function PricingForm({ settings, tiers }: { settings: PricingSettingsRow;
     annual_discount_pct: String(settings.annual_discount_pct),
     usd_to_tzs: String(settings.usd_to_tzs),
     calculator_max_calls: String(settings.calculator_max_calls),
+    invoice_due_days: String(settings.invoice_due_days),
+    suspend_after_days: String(settings.suspend_after_days),
+    tax_pct: String(settings.tax_pct),
   });
+  const [taxLabel, setTaxLabel] = useState(settings.tax_label);
   const [rows, setRows] = useState<TierDraft[]>(tiers.map((t, i) => ({ key: i, min: String(t.min_calls), price: String(t.price_per_call_usd) })));
 
   // Live preview using the same pricing function as the landing page.
@@ -56,6 +60,14 @@ export function PricingForm({ settings, tiers }: { settings: PricingSettingsRow;
         {setting("annual_discount_pct", "Annual discount (%)", "0.1")}
         {setting("usd_to_tzs", "USD → TZS rate", "0.01")}
         {setting("calculator_max_calls", "Calculator max calls")}
+      </section>
+
+      <section className="bg-card grid gap-5 rounded-xl border p-6 sm:grid-cols-2 lg:grid-cols-4">
+        <h2 className="font-medium sm:col-span-2 lg:col-span-4">Invoices</h2>
+        {setting("invoice_due_days", "Due after (days)")}
+        {setting("suspend_after_days", "Pause auditing when overdue (days)")}
+        <Field name="tax_label" label="Tax name" value={taxLabel} maxLength={20} onChange={(e) => setTaxLabel(e.target.value)} />
+        {setting("tax_pct", "Tax (%), 0 for none", "0.01")}
       </section>
 
       <section className="bg-card rounded-xl border p-6">

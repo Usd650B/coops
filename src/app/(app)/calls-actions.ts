@@ -447,6 +447,18 @@ export async function auditCallNow(callId: string): Promise<ActionResult> {
       message: "This call's audio was only kept for 7 days and is gone.",
     };
   const admin = createAdminClient();
+  const { data: block } = await admin.rpc("billing_allows_audit", {
+    p_org: call.org_id,
+    p_exclude_call: callId,
+  });
+  if (block)
+    return {
+      ok: false,
+      message:
+        block === "pilot_used"
+          ? "Your free pilot calls are used up. An owner can set up billing to audit more calls."
+          : "Auditing is paused until the overdue invoice is paid.",
+    };
   const { data: updated } = await admin
     .from("calls")
     .update({
