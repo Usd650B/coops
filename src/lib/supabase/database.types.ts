@@ -1271,6 +1271,79 @@ export type Database = {
           open_reviews: number;
         }[];
       };
+      /** The All calls table with the dashboard's drill-downs; takes over from calls_page. */
+      call_list: {
+        Args: {
+          p_org: string;
+          p_list?: string;
+          p_q?: string | null;
+          p_from?: string | null;
+          p_to?: string | null;
+          p_agent?: string | null;
+          p_department?: string | null;
+          p_team?: string | null;
+          p_status?: string | null;
+          p_language?: string | null;
+          p_compliance?: string | null;
+          /** A criterion key: calls where it was not met or only partly met. */
+          p_missed?: string | null;
+          /** A compliance rule key: calls where the rule failed (after any review). */
+          p_rule?: string | null;
+          /** resolved, partial, unresolved, unclear or not_resolved. */
+          p_resolution?: string | null;
+          p_sort?: string;
+          p_desc?: boolean;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: {
+          id: string;
+          short_id: string;
+          original_filename: string;
+          external_ref: string | null;
+          source: CallSource;
+          status: CallStatus;
+          call_at: string;
+          duration_ms: number | null;
+          languages: string[];
+          agent_id: string | null;
+          agent_name: string | null;
+          department_name: string | null;
+          score_pct: number | null;
+          passed: boolean | null;
+          critical: boolean | null;
+          reviewed: boolean;
+          compliance: "breach" | "review" | "passed" | "unchecked" | null;
+          total: number;
+        }[];
+      };
+      /** A period's quality figures, counted the way the All calls table filters. */
+      quality_overview: {
+        Args: Period & {
+          p_department?: string | null;
+          p_team?: string | null;
+        };
+        Returns: {
+          /** Calls in the period, audited or not. */
+          received: number;
+          /** Scored or needing review: the Audited tab. The rest count audited calls only. */
+          audited: number;
+          scored: number;
+          score_sum: number;
+          critical: number;
+          /** A compliance rule passed or failed (the Compliance page's checked calls). */
+          checked: number;
+          /** A rule failure that stands after review. */
+          breached: number;
+          compliance_review: number;
+          compliance_passed: number;
+          compliance_unchecked: number;
+          resolved: number;
+          partly_resolved: number;
+          unresolved: number;
+          resolution_unclear: number;
+        }[];
+      };
       calls_page: {
         Args: {
           p_org: string;

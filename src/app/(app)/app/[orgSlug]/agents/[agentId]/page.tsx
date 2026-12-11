@@ -12,6 +12,7 @@ import {
 } from "@/lib/analytics/period";
 import { criterionInfo, criterionLabel } from "@/lib/analytics/criteria";
 import { defaultPassMark } from "@/lib/analytics/scope";
+import { toCriterionStats, trendPoints } from "@/lib/analytics/overview";
 import {
   NO_FILTERS,
   loadPerformanceBoard,
@@ -26,10 +27,8 @@ import {
 import {
   areaScores,
   distinctTips,
-  isPerformanceArea,
   repeatedGaps,
   strongPoints,
-  type CriterionStats,
 } from "@/lib/performance/profile";
 import { PageBody } from "@/components/app/page-header";
 import type { Bucket } from "@/components/app/charts";
@@ -121,7 +120,7 @@ export default async function AgentProfilePage({
     supabase.rpc("criterion_results", range),
     criterionInfo(org.id),
     defaultPassMark(org.id),
-    supabase.rpc("calls_page", {
+    supabase.rpc("call_list", {
       p_org: org.id,
       p_list: "audited",
       p_agent: agentId,
@@ -234,32 +233,13 @@ export default async function AgentProfilePage({
   const rankedCount = board.rows.filter((r) => r.eligible).length;
 
   // Patterns in the criteria.
-  const stats: CriterionStats[] = (criteria ?? []).map((c) => ({
-    key: c.criterion_key,
-    label: criterionLabel(names, c.criterion_key),
-    section: names.get(c.criterion_key)?.section ?? null,
-    area: isPerformanceArea(c.area) ? c.area : null,
-    applicable: num(c.applicable) ?? 0,
-    met: num(c.met) ?? 0,
-    partial: num(c.partial) ?? 0,
-    notMet: num(c.not_met) ?? 0,
-    points: num(c.points) ?? 0,
-    maxPoints: num(c.max_points) ?? 0,
+  const stats = toCriterionStats(criteria, (key) => ({
+    label: criterionLabel(names, key),
+    section: names.get(key)?.section ?? null,
   }));
   const orgAreas = new Map(
     areaScores(
-      (orgCriteria ?? []).map((c) => ({
-        key: c.criterion_key,
-        label: c.criterion_key,
-        section: null,
-        area: isPerformanceArea(c.area) ? c.area : null,
-        applicable: num(c.applicable) ?? 0,
-        met: num(c.met) ?? 0,
-        partial: num(c.partial) ?? 0,
-        notMet: num(c.not_met) ?? 0,
-        points: num(c.points) ?? 0,
-        maxPoints: num(c.max_points) ?? 0,
-      })),
+      toCriterionStats(orgCriteria, (key) => ({ label: key, section: null })),
     ).map((a) => [a.area, a.pct]),
   );
   const areas = areaScores(stats);
@@ -280,29 +260,10 @@ export default async function AgentProfilePage({
   const mine = new Set(openDisputes.map((d) => d.call_id));
 
   // Charts: every bucket in the period, so gaps show as gaps.
-  const byBucket = new Map(
-    (trend ?? []).map((t) => [t.bucket.slice(0, 10), t]),
+  const { qa: qaPoints, compliance: compliancePoints } = trendPoints(
+    trend,
+    bucketDates(period, orgUtcOffsetHours(org.country), view),
   );
-  const buckets = bucketDates(period, orgUtcOffsetHours(org.country), view);
-  const qaPoints = buckets.map((date) => {
-    const t = byBucket.get(date);
-    const calls = num(t?.calls) ?? 0;
-    return {
-      date,
-      calls,
-      value: calls ? (num(t?.score_sum) ?? 0) / calls : null,
-    };
-  });
-  const compliancePoints = buckets.map((date) => {
-    const t = byBucket.get(date);
-    const checked = num(t?.checked_calls) ?? 0;
-    const breached = num(t?.breached_calls) ?? 0;
-    return {
-      date,
-      calls: checked,
-      value: checked ? (100 * (checked - breached)) / checked : null,
-    };
-  });
 
   // Links.
   const tz = orgTimeZone(org.country);

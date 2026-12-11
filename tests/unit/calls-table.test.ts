@@ -105,6 +105,51 @@ describe("All calls URL parameters", () => {
     );
   });
 
+  it("reads the dashboard's drill-downs on audited calls only", () => {
+    const p = parseCallListParams({
+      team: AGENT,
+      missed: "verify_identity",
+      rule: "kyc_check",
+      resolution: "not_resolved",
+    });
+    expect(p).toMatchObject({
+      team: AGENT,
+      missed: "verify_identity",
+      rule: "kyc_check",
+      resolution: "not_resolved",
+    });
+    expect(hasFilters(p)).toBe(true);
+    expect(callListQuery(p)).toBe(
+      `team=${AGENT}&missed=verify_identity&rule=kyc_check&resolution=not_resolved`,
+    );
+    // Switching to calls waiting for their audit keeps the team, drops the results filters.
+    expect(callListQuery(p, { list: "waiting" })).toBe(
+      `list=waiting&team=${AGENT}`,
+    );
+    const waiting = parseCallListParams({
+      list: "waiting",
+      missed: "verify_identity",
+      resolution: "resolved",
+    });
+    expect([waiting.missed, waiting.resolution]).toEqual([null, null]);
+  });
+
+  it("refuses drill-down values that aren't keys or known outcomes", () => {
+    const p = parseCallListParams({
+      team: "north",
+      missed: "Verify identity",
+      rule: "x".repeat(65),
+      resolution: "solved",
+    });
+    expect([p.team, p.missed, p.rule, p.resolution]).toEqual([
+      null,
+      null,
+      null,
+      null,
+    ]);
+    expect(hasFilters(p)).toBe(false);
+  });
+
   it("flips the direction on the same column and starts fresh on another", () => {
     const p = parseCallListParams({ sort: "duration", page: "2" });
     expect(p.dir).toBe("desc");

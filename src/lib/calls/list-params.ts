@@ -33,6 +33,15 @@ export const COMPLIANCE_OPTIONS: readonly Option[] = [
   { value: "unchecked", label: "No rules checked" },
 ];
 
+/** How the customer's issue ended, as the AI judged it (audited calls). */
+export const RESOLUTION_OPTIONS: readonly Option[] = [
+  { value: "resolved", label: "Resolved" },
+  { value: "partial", label: "Partly resolved" },
+  { value: "unresolved", label: "Not resolved" },
+  { value: "not_resolved", label: "Not fully resolved" },
+  { value: "unclear", label: "Resolution unclear" },
+];
+
 /** Base language codes; English also matches regional variants such as en_us. */
 export const LANGUAGE_OPTIONS: readonly Option[] = [
   { value: "sw", label: "Swahili" },
@@ -63,9 +72,16 @@ export type CallListParams = {
   to: string | null;
   agent: string | null;
   department: string | null;
+  /** The agent's current team. */
+  team: string | null;
   status: string | null;
   language: string | null;
   compliance: string | null;
+  /** Drill-downs from the dashboard, audited calls only: a criterion missed (not met or partly
+   * met), a compliance rule failed, and how the customer's issue ended. */
+  missed: string | null;
+  rule: string | null;
+  resolution: string | null;
   sort: CallSort;
   dir: SortDir;
   page: number;
@@ -74,6 +90,8 @@ export type CallListParams = {
 type Raw = Record<string, string | string[] | undefined>;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Scorecard criterion and compliance rule keys. */
+const KEY = /^[a-z0-9][a-z0-9_]{0,63}$/;
 
 function first(v: string | string[] | undefined): string | undefined {
   return Array.isArray(v) ? v[0] : v;
@@ -121,6 +139,9 @@ export function parseCallListParams(raw: Raw): CallListParams {
   const dir: SortDir =
     dirRaw === "asc" || dirRaw === "desc" ? dirRaw : DEFAULT_DIR[sort];
   const pageNum = Number.parseInt(first(raw.page) ?? "1", 10);
+  const audited = list === "audited";
+  const keyOrNull = (v: string | undefined) =>
+    audited && v && KEY.test(v) ? v : null;
   return {
     list,
     q: (first(raw.q) ?? "").trim().slice(0, 100),
@@ -128,12 +149,17 @@ export function parseCallListParams(raw: Raw): CallListParams {
     to,
     agent: uuidOrNull(first(raw.agent)),
     department: uuidOrNull(first(raw.department)),
+    team: uuidOrNull(first(raw.team)),
     status: oneOf(status, STATUS_OPTIONS[list]),
     language: oneOf(first(raw.language), LANGUAGE_OPTIONS),
-    compliance:
-      list === "audited"
-        ? oneOf(first(raw.compliance), COMPLIANCE_OPTIONS)
-        : null,
+    compliance: audited
+      ? oneOf(first(raw.compliance), COMPLIANCE_OPTIONS)
+      : null,
+    missed: keyOrNull(first(raw.missed)),
+    rule: keyOrNull(first(raw.rule)),
+    resolution: audited
+      ? oneOf(first(raw.resolution), RESOLUTION_OPTIONS)
+      : null,
     sort,
     dir,
     page:
@@ -151,9 +177,13 @@ export function hasFilters(p: CallListParams): boolean {
     p.to ||
     p.agent ||
     p.department ||
+    p.team ||
     p.status ||
     p.language ||
-    p.compliance,
+    p.compliance ||
+    p.missed ||
+    p.rule ||
+    p.resolution,
   );
 }
 
@@ -169,6 +199,9 @@ export function callListQuery(
   if (change.list && change.list !== p.list) {
     next.status = change.status ?? null;
     next.compliance = change.compliance ?? null;
+    next.missed = change.missed ?? null;
+    next.rule = change.rule ?? null;
+    next.resolution = change.resolution ?? null;
     if (next.list === "waiting" && next.sort === "score") {
       next.sort = "date";
       next.dir = DEFAULT_DIR.date;
@@ -182,10 +215,15 @@ export function callListQuery(
   if (next.to) out.set("to", next.to);
   if (next.agent) out.set("agent", next.agent);
   if (next.department) out.set("department", next.department);
+  if (next.team) out.set("team", next.team);
   if (next.status) out.set("status", next.status);
   if (next.language) out.set("language", next.language);
-  if (next.compliance && next.list === "audited")
-    out.set("compliance", next.compliance);
+  if (next.list === "audited") {
+    if (next.compliance) out.set("compliance", next.compliance);
+    if (next.missed) out.set("missed", next.missed);
+    if (next.rule) out.set("rule", next.rule);
+    if (next.resolution) out.set("resolution", next.resolution);
+  }
   if (next.sort !== "date") out.set("sort", next.sort);
   if (next.dir !== DEFAULT_DIR[next.sort]) out.set("dir", next.dir);
   if (next.page > 1) out.set("page", String(next.page));

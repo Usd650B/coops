@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useId, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 /**
@@ -118,6 +119,7 @@ export function ScoreTrendChart({
   threshold,
   label,
   measure = "score",
+  hrefs,
 }: {
   points: TrendPoint[];
   bucket: Bucket;
@@ -126,10 +128,14 @@ export function ScoreTrendChart({
   label: string;
   /** What the line measures, for the tooltip: the average score or the compliance rate. */
   measure?: "score" | "compliance";
+  /** Per point, the page listing its calls: a click (or Enter) on the point opens it. */
+  hrefs?: (string | null)[];
 }) {
+  const router = useRouter();
   const [ref, measured] = useWidth<HTMLDivElement>();
   const width = measured ?? 0;
   const { i, setI, onKey } = useHover(points.length);
+  const target = i != null ? (hrefs?.[i] ?? null) : null;
   const gid = useId();
   const n = points.length;
   const iw = width - PAD.left - PAD.right;
@@ -177,7 +183,15 @@ export function ScoreTrendChart({
           role="img"
           aria-label={label}
           tabIndex={0}
-          onKeyDown={onKey}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && target) {
+              e.preventDefault();
+              router.push(target);
+            } else onKey(e);
+          }}
+          onClick={() => {
+            if (target) router.push(target);
+          }}
           onBlur={() => setI(null)}
           onMouseLeave={() => setI(null)}
           onMouseMove={(e) => {
@@ -189,7 +203,10 @@ export function ScoreTrendChart({
                 : Math.round(Math.min(Math.max(px / iw, 0), 1) * (n - 1)),
             );
           }}
-          className="focus-visible:ring-ring block rounded-md outline-none focus-visible:ring-2"
+          className={cn(
+            "focus-visible:ring-ring block rounded-md outline-none focus-visible:ring-2",
+            target && "cursor-pointer",
+          )}
         >
           {[0, 25, 50, 75, 100].map((t) => (
             <g key={t}>
@@ -346,6 +363,11 @@ export function ScoreTrendChart({
             <p className="text-muted-foreground">
               {hovered.calls} call{hovered.calls === 1 ? "" : "s"}
               {measure === "compliance" ? " checked" : ""}
+            </p>
+          )}
+          {target && (
+            <p className="text-brand-ink mt-0.5">
+              Click or press Enter to open these calls
             </p>
           )}
         </Tooltip>

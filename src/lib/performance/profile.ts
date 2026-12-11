@@ -9,7 +9,7 @@ import {
  * how each performance area scores. Pure and client-safe.
  */
 
-/** One criterion over the period, from public.criteria_breakdown. */
+/** One criterion over the period, from public.criterion_results. */
 export type CriterionStats = {
   key: string;
   label: string;

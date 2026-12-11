@@ -25,13 +25,15 @@ export function CallFilters({
   params,
   agents,
   departments,
+  teams,
   showPeople,
 }: {
   basePath: string;
   params: CallListParams;
   agents: { id: string; name: string }[];
   departments: { id: string; name: string }[];
-  /** Agent and department filters, for people who see everyone's calls. */
+  teams: { id: string; name: string; departmentId: string | null }[];
+  /** Agent, department and team filters, for people who see everyone's calls. */
   showPeople: boolean;
 }) {
   const router = useRouter();
@@ -73,6 +75,14 @@ export function CallFilters({
       )}
       {params.dir !== DEFAULT_DIR[params.sort] && (
         <input type="hidden" name="dir" value={params.dir} />
+      )}
+      {/* The dashboard's drill-downs: kept while other filters change, removed from their chips. */}
+      {params.missed && (
+        <input type="hidden" name="missed" value={params.missed} />
+      )}
+      {params.rule && <input type="hidden" name="rule" value={params.rule} />}
+      {params.resolution && (
+        <input type="hidden" name="resolution" value={params.resolution} />
       )}
       <div className="relative">
         <Search
@@ -138,6 +148,29 @@ export function CallFilters({
               {d.name}
             </option>
           ))}
+        </select>
+      )}
+      {showPeople && teams.length > 0 && (
+        <select
+          name="team"
+          aria-label="Team"
+          defaultValue={params.team ?? ""}
+          className={cn(control, "max-w-48")}
+          onChange={apply}
+        >
+          <option value="">All teams</option>
+          {teams
+            .filter(
+              (t) =>
+                !params.department ||
+                t.departmentId === params.department ||
+                t.id === params.team,
+            )
+            .map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
         </select>
       )}
       <select

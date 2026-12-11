@@ -1,10 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Headphones, Upload } from "lucide-react";
+import { Headphones, Upload, X } from "lucide-react";
 import { requireOrg } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/orgs/roles";
 import { formatDuration } from "@/lib/calls/files";
+import { criterionInfo, criterionLabel } from "@/lib/analytics/criteria";
 import { orgTimeZone, orgUtcOffsetHours } from "@/lib/analytics/period";
 import {
   CALL_SORTS,
@@ -12,6 +13,7 @@ import {
   dayBounds,
   hasFilters,
   parseCallListParams,
+  RESOLUTION_OPTIONS,
   sortChange,
   type CallList,
   type CallListParams,
@@ -91,7 +93,7 @@ export default async function CallsPage({
   const viewAll = can(role, "calls.view_all");
   const p: CallListParams = parseCallListParams(sp);
   // Agents see only their own calls (row-level security); people filters don't apply.
-  if (!viewAll) Object.assign(p, { agent: null, department: null });
+  if (!viewAll) Object.assign(p, { agent: null, department: null, team: null });
 
   const basePath = `/app/${org.slug}/calls`;
   const href = (change: Partial<CallListParams> = {}) => {
@@ -101,57 +103,87 @@ export default async function CallsPage({
   const bounds = dayBounds(p.from, p.to, orgUtcOffsetHours(org.country));
 
   const supabase = await createClient();
-  const [pageRes, auditedRes, allRes, agentsRes, departmentsRes, viewsRes] =
-    await Promise.all([
-      supabase.rpc("calls_page", {
-        p_org: org.id,
-        p_list: p.list,
-        p_q: p.q || null,
-        p_from: bounds.from,
-        p_to: bounds.to,
-        p_agent: p.agent,
-        p_department: p.department,
-        p_status: p.status,
-        p_language: p.language,
-        p_compliance: p.compliance,
-        p_sort: p.sort,
-        p_desc: p.dir === "desc",
-        p_limit: PAGE_SIZE,
-        p_offset: (p.page - 1) * PAGE_SIZE,
-      }),
-      // How many calls each list holds, for the tab labels.
-      supabase
-        .from("calls")
-        .select("id", { count: "exact", head: true })
-        .eq("org_id", org.id)
-        .in("status", AUDITED),
-      supabase
-        .from("calls")
-        .select("id", { count: "exact", head: true })
-        .eq("org_id", org.id)
-        .neq("status", "uploading"),
-      viewAll
-        ? supabase
-            .from("agents")
-            .select("id, display_name, archived")
-            .eq("org_id", org.id)
-            .order("display_name")
-            .limit(2000)
-        : null,
-      viewAll
-        ? supabase
-            .from("departments")
-            .select("id, name")
-            .eq("org_id", org.id)
-            .order("name")
-        : null,
-      supabase
-        .from("saved_filters")
-        .select("id, name, query")
-        .eq("org_id", org.id)
-        .eq("page", "calls")
-        .order("name"),
-    ]);
+  const [
+    pageRes,
+    auditedRes,
+    allRes,
+    agentsRes,
+    departmentsRes,
+    teamsRes,
+    viewsRes,
+    missedNames,
+    ruleRes,
+  ] = await Promise.all([
+    supabase.rpc("call_list", {
+      p_org: org.id,
+      p_list: p.list,
+      p_q: p.q || null,
+      p_from: bounds.from,
+      p_to: bounds.to,
+      p_agent: p.agent,
+      p_department: p.department,
+      p_team: p.team,
+      p_status: p.status,
+      p_language: p.language,
+      p_compliance: p.compliance,
+      p_missed: p.missed,
+      p_rule: p.rule,
+      p_resolution: p.resolution,
+      p_sort: p.sort,
+      p_desc: p.dir === "desc",
+      p_limit: PAGE_SIZE,
+      p_offset: (p.page - 1) * PAGE_SIZE,
+    }),
+    // How many calls each list holds, for the tab labels.
+    supabase
+      .from("calls")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", org.id)
+      .in("status", AUDITED),
+    supabase
+      .from("calls")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", org.id)
+      .neq("status", "uploading"),
+    viewAll
+      ? supabase
+          .from("agents")
+          .select("id, display_name, archived")
+          .eq("org_id", org.id)
+          .order("display_name")
+          .limit(2000)
+      : null,
+    viewAll
+      ? supabase
+          .from("departments")
+          .select("id, name")
+          .eq("org_id", org.id)
+          .order("name")
+      : null,
+    viewAll
+      ? supabase
+          .from("teams")
+          .select("id, name, department_id")
+          .eq("org_id", org.id)
+          .order("name")
+      : null,
+    supabase
+      .from("saved_filters")
+      .select("id, name, query")
+      .eq("org_id", org.id)
+      .eq("page", "calls")
+      .order("name"),
+    // Names for the dashboard's drill-downs.
+    p.missed ? criterionInfo(org.id) : null,
+    p.rule
+      ? supabase
+          .from("compliance_rules")
+          .select("title")
+          .eq("org_id", org.id)
+          .eq("key", p.rule)
+          .maybeSingle()
+      : null,
+  ]);
   if (pageRes.error) throw new Error("Couldn't load the calls.");
 
   const found = pageRes.data ?? [];
@@ -191,7 +223,34 @@ export default async function CallsPage({
     .filter((a) => !a.archived)
     .map((a) => ({ id: a.id, name: a.display_name }));
   const departments = departmentsRes?.data ?? [];
+  const teams = (teamsRes?.data ?? []).map((t) => ({
+    id: t.id,
+    name: t.name,
+    departmentId: t.department_id,
+  }));
   const views = viewsRes.data ?? [];
+  // The dashboard's drill-downs have no list of their own: each shows as a chip that removes it.
+  const drillDowns = [
+    p.missed && {
+      key: "missed",
+      label: `Missed: ${missedNames ? criterionLabel(missedNames, p.missed) : p.missed}`,
+      href: href({ missed: null, page: 1 }),
+    },
+    p.rule && {
+      key: "rule",
+      label: `Rule failed: ${ruleRes?.data?.title ?? p.rule.replace(/_/g, " ")}`,
+      href: href({ rule: null, page: 1 }),
+    },
+    p.resolution && {
+      key: "resolution",
+      label:
+        RESOLUTION_OPTIONS.find((o) => o.value === p.resolution)?.label ??
+        p.resolution,
+      href: href({ resolution: null, page: 1 }),
+    },
+  ].filter((d): d is { key: string; label: string; href: string } =>
+    Boolean(d),
+  );
   const currentQuery = callListQuery({ ...p, page: 1 });
   const sortHrefs = Object.fromEntries(
     CALL_SORTS.map((s) => [s, href(sortChange(p, s))]),
@@ -203,9 +262,13 @@ export default async function CallsPage({
     to: null,
     agent: null,
     department: null,
+    team: null,
     status: null,
     language: null,
     compliance: null,
+    missed: null,
+    rule: null,
+    resolution: null,
     page: 1,
   });
 
@@ -288,6 +351,7 @@ export default async function CallsPage({
                 params={p}
                 agents={filterAgents}
                 departments={departments}
+                teams={teams}
                 showPeople={viewAll}
               />
               {filtered && (
@@ -299,6 +363,25 @@ export default async function CallsPage({
                 </Link>
               )}
             </div>
+            {drillDowns.length > 0 && (
+              <ul
+                aria-label="Also showing only"
+                className="-mt-1 flex flex-wrap items-center gap-2"
+              >
+                {drillDowns.map((d) => (
+                  <li key={d.key}>
+                    <Link
+                      href={d.href}
+                      className="bg-brand-soft text-brand-ink hover:bg-brand-soft/70 inline-flex items-center gap-1.5 rounded-full py-1 pr-2 pl-3 text-sm"
+                    >
+                      {d.label}
+                      <X className="size-3.5" aria-hidden="true" />
+                      <span className="sr-only">Remove this filter</span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
             <CallsTable
               key={`${currentQuery}|${p.page}`}
               orgId={org.id}
