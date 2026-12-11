@@ -89,20 +89,42 @@ export function toFindings(
   });
 }
 
+type Judged = {
+  status: ComplianceStatus;
+  /** A reviewer's verdict, when it differs from or settles the AI's result. */
+  reviewed_status?: ComplianceStatus | null;
+};
+
+/** The result that counts: the reviewer's verdict where there is one, else the AI's. */
+export function effectiveStatus(f: Judged): ComplianceStatus {
+  return f.reviewed_status ?? f.status;
+}
+
 /**
- * Whether the findings fail the call: a failed rule that is set to fail the call, unless a
- * reviewer disputed or dismissed that finding.
+ * Whether the findings fail the call: a rule set to fail the call whose result, after any
+ * review, is a failure.
  */
-export function failsCall(
-  findings: Pick<FindingDraft, "status" | "fails_call" | "review_status">[],
-): boolean {
-  return findings.some(
-    (f) =>
-      f.status === "fail" &&
-      f.fails_call &&
-      f.review_status !== "disputed" &&
-      f.review_status !== "dismissed",
-  );
+export function failsCall(findings: (Judged & { fails_call: boolean })[]): boolean {
+  return findings.some((f) => f.fails_call && effectiveStatus(f) === "fail");
+}
+
+/** What a reviewer can decide about a rule on one call. */
+export type ReviewVerdict = "pass" | "fail" | "not_applicable";
+
+/**
+ * How a reviewer's verdict is recorded next to the AI's result, which never changes:
+ * agreeing confirms it; settling an unclear result confirms it with the verdict; saying the
+ * rule didn't apply dismisses it; reversing a result disputes it.
+ */
+export function reviewOutcome(
+  ai: ComplianceStatus,
+  verdict: ReviewVerdict,
+): { review_status: FindingReview; reviewed_status: ComplianceStatus | null } {
+  if (verdict === ai) return { review_status: "confirmed", reviewed_status: null };
+  if (verdict === "not_applicable")
+    return { review_status: "dismissed", reviewed_status: "not_applicable" };
+  if (ai === "unclear") return { review_status: "confirmed", reviewed_status: verdict };
+  return { review_status: "disputed", reviewed_status: verdict };
 }
 
 export const SEVERITY_LABELS: Record<ComplianceSeverity, string> = {
@@ -129,3 +151,16 @@ export const STATUS_LABELS: Record<ComplianceStatus, string> = {
   not_applicable: "Not applicable",
   unclear: "Unclear",
 };
+
+/**
+ * Whether an evaluation passes once compliance is known: the scorecard result (no missed
+ * critical criterion and a score at or above the pass mark) and no standing compliance failure.
+ */
+export function evaluationPassed(e: {
+  autoFailed: boolean;
+  scorePct: number;
+  passThreshold: number;
+  complianceFailed: boolean;
+}): boolean {
+  return !e.autoFailed && e.scorePct >= e.passThreshold && !e.complianceFailed;
+}

@@ -372,7 +372,7 @@ tests/unit  tests/e2e
 ### Simplified product (2026-12-10) — in place, not yet clicked through in the browser
 The app is cut down to one flow: **bring calls in → prepared → scored → reports**.
 - [x] Two user types: **Admin** and **QA analyst** (`qa_lead`). The account owner shows as Admin and keeps billing and deleting the organization. Other roles stay in the DB enum but can't be assigned (`ASSIGNABLE_ROLES`, `inviteRoleSchema`).
-- [x] Navigation: Dashboard, Upload, Calls, Reports, Scorecards, Documents, Settings (Account, Organization, Members, Scorecards, Agents, Phone systems, Billing).
+- [x] Navigation: Dashboard, Upload, Calls, Reports, Scorecards, Documents, Settings (Account, Organization, Members, Scorecards, Agents, Phone systems, Billing). *(Replaced 2026-12-11 by the spec sidebar; see the enterprise QA build.)*
 - [x] Parked, not deleted: review queue, alerts, coaching, calibration, analytics, insights, vocabulary, audit limits. Middleware sends them to the dashboard (`src/lib/app/hidden.ts`).
 - [x] Transcripts and AI evidence quotes are server-only: `transcripts` has no user SELECT; `criterion_scores` grants every column except `evidence`, `start_ms`, `end_ms` (migration `20261210001400`). The call page shows the three steps, the score with verdict, points and a written reason, and the recording.
 - [x] Reference documents (`/documents`, table `reference_documents`): PDF (unpdf), Word (.docx via fflate), Excel (read-excel-file), CSV and text, up to 4 MB and 60,000 characters each. Active documents (newest first, up to 100,000 characters) are added to the grading system prompt after the scorecard; prompt version `grade-2026-12-10-refs`. Reasoning must not quote the transcript.
@@ -381,7 +381,7 @@ The app is cut down to one flow: **bring calls in → prepared → scored → re
 - [x] Onboarding wizard removed: a new user fills in one "create your organization" form (`/onboarding`) and lands on the dashboard. `organizations.onboarding_step` is no longer used.
 - [x] Landing pricing section and calculator removed (nav, footer and JSON-LD offer too). `/admin/pricing` stays: billing still reads those prices.
 - [x] "Book a demo" is now **Talk to sales** at `/contact-sales` (EN + SW); `/demo` redirects there permanently. Admin list renamed "Sales enquiries"; the `demo_requests` table is unchanged.
-- [x] Scorecards and reference documents are one **Documents** page (`/documents`). Step 1 is the scorecard (required), uploaded as Excel, CSV or PDF: a sheet in the template layout (`public/templates/coops-scorecard-template.csv`) is read directly, anything else is read by Claude (`src/lib/scorecards/import-ai.ts`); the upload becomes the default scorecard and can be fine-tuned in the editor at `/documents/scorecards/[id]`. Step 2 is reference documents. `/settings/scorecards` redirects there.
+- [x] Scorecards and reference documents are one **Documents** page (`/documents`). Step 1 is the scorecard (required), uploaded as Excel, CSV or PDF: a sheet in the template layout (`public/templates/coops-scorecard-template.csv`) is read directly, anything else is read by Claude (`src/lib/scorecards/import-ai.ts`); the upload becomes the default scorecard and can be fine-tuned in the editor at `/documents/scorecards/[id]`. Step 2 is reference documents. `/settings/scorecards` redirects there. *(Changed 2026-12-11: scorecards have their own page, `/scorecards`; Documents keeps reference documents.)*
 - [x] Scoring follows the organization's documents only (`PROMPT_VERSION` "grade-2026-12-11-docs-only"): the scorecard and active reference documents are the whole standard, and the AI may not add requirements of its own. For each check it first writes the `requirement` and its `source` (a document title or "Scorecard"), then the verdict. A source that is not one of the documents it was given is dropped and the verdict goes to human review (`UNGROUNDED_CONFIDENCE` 0.5). The call page shows "Required by <document>: <rule>". Grading now runs with adaptive thinking at high effort.
 - [ ] Score a real call with documents uploaded and check the cited sources.
 - [x] Uploaded calls go Upload → Preparation → Audit, all three steps on the upload page (`/calls/upload`, then `?step=prepare` and `?step=audit`, with `batch` or `ids`). In preparation, speakers are separated, the call is transcribed and each recording can be played. "Next: Audit" (`auditCalls`) starts AI scoring and opens the audit step with each score. Uploaded calls are not scored on their own (`autoAuditsAfterPreparing`); calls from a phone system still are. The Calls page is only two lists: Audited, and Waiting for audit.
@@ -389,5 +389,55 @@ The app is cut down to one flow: **bring calls in → prepared → scored → re
 - [ ] Try a real PDF scorecard upload (the AI reading path) with ANTHROPIC_API_KEY set.
 - [ ] Click through upload → prepared → scored → reports with a real recording and a real reference document.
 - [ ] Scanned (image-only) PDFs aren't read; would need OCR.
+
+### Enterprise QA build (2026-12-11) — in progress
+The two pasted specs (call auditing and agent performance; enterprise UI design system), named Coops and
+built into the existing product. Decisions taken with the user:
+- Extend the current product: keep the code, database and data.
+- Uploaded calls still wait for the Audit button; phone-system calls are scored on their own.
+- Calls page: the spec's table, filters and bulk actions, keeping the Audited / Waiting for audit tabs.
+- QA scorecards get their own page; Documents keeps only reference documents.
+- Transcripts stay server-only: no transcript view, no evidence quotes; results link to the time in the recording.
+- No demo data in the shared database without asking (the spec allows it only in a clearly marked demo environment).
+
+- [x] Database (`20261211000200_enterprise_qa`): departments and teams, scorecard targeting and effective
+      dates, compliance rules and findings with human review, richer call results, coaching actions,
+      ranking settings, analytics functions.
+- [x] Scoring engine: the most specific scorecard per call (department, call type, then the default),
+      performance areas, an explicit critical rule, compliance checks kept apart from the score,
+      resolution and coaching tips. Prompt `grade-2026-12-11-compliance`.
+- [x] App shell: spec sidebar (navy, collapsible), top bar (breadcrumb, search, period, alerts, help,
+      organization, profile), period kept in a cookie, help page. Sidebar pages not built yet show an
+      "on the way" placeholder; Coaching, Customer intelligence and Service quality insights show it at
+      their own address while their earlier pages stay parked (`onTheWayPath` in `src/lib/app/hidden.ts`).
+- [x] QA scorecards (`/scorecards`): every scorecard with what it applies to, criteria, pass mark,
+      compliance checks and version in use; upload one or start from a template. Editor
+      (`/scorecards/[id]`) in tabs: Criteria (sections with a performance area, points and weight,
+      critical and N/A, the critical rule), Report preview (the evaluation report's layout, no invented
+      scores), Where it applies (departments, call types, which compliance rules run:
+      `scorecards.compliance_rule_ids`, empty = all active), Versions. A version is published either for
+      every call audited from then on (`effective_from` = epoch) or for calls made on or after a date; a
+      scored call keeps its version. `/documents/scorecards/[id]` redirects. Migration `20261211000400`.
+- [x] Compliance (`/compliance`): pass rate (calls with no standing breach, among calls with a rule
+      checked), calls with a breach, critical failures, waiting for review, unclear; a rules table with
+      checks, pass rate, failures and open reviews per rule, on/off and edit; six common rules to start
+      from; results on calls (needs review, failed, unclear, reviewed, all) with paging and "Open call at
+      m:ss". Functions `compliance_overview`, `compliance_summary`, `compliance_findings_page`
+      (migrations `20261211000300`, `000500`).
+- [x] Human review of a finding: breach, no breach or doesn't apply, with a reason when it differs from
+      the AI. The AI's result is kept and the verdict stored beside it (`reviewed_status`, migration
+      `20261211000600`) with reviewer and time; every report counts the verdict, the call's pass/fail and
+      alerts follow it, and each decision goes to the audit log.
+- [ ] Teams & departments page; calls table (filters, columns, bulk actions, search, sorting, saved filters).
+- [ ] Call audit workspace: no transcript, results jump to the recording time, review actions.
+- [ ] Agent performance, agent profiles and leaderboard (ranking weights, minimum sample, previous rank,
+      methodology).
+- [ ] Quality overview dashboard.
+- [ ] AI evaluations page, coaching workspace, reports and exports.
+- [ ] Final checks and build report.
+- [ ] Not verified: compliance results and reviews with real findings (the test organization has no
+      scored calls; scoring needs ANTHROPIC_API_KEY).
+- [ ] Not clicked through: publishing a scorecard version with a start date, saving "where it applies",
+      adding rules (each writes to the shared database).
 
 ### Phase 8 — Hardening

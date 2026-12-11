@@ -496,7 +496,7 @@ export async function auditCallNow(callId: string): Promise<ActionResult> {
   return { ok: true, message: "Added to auditing. Transcription has started." };
 }
 
-/** Grade (or re-grade) a transcribed call against the organization's default scorecard. */
+/** Grade (or re-grade) a transcribed call with the scorecard that applies to it. */
 export async function gradeCallNow(callId: string): Promise<ActionResult> {
   if (!uuid.safeParse(callId).success)
     return { ok: false, message: "Invalid call." };
@@ -521,13 +521,14 @@ export async function gradeCallNow(callId: string): Promise<ActionResult> {
     .from("scorecards")
     .select("id")
     .eq("org_id", call.org_id)
-    .eq("is_default", true)
     .eq("archived", false)
+    .not("current_version_id", "is", null)
+    .limit(1)
     .maybeSingle();
   if (!card)
     return {
       ok: false,
-      message: "Upload your scorecard on the Documents page first.",
+      message: "Add a scorecard on the QA scorecards page first.",
     };
   await admin
     .from("calls")
@@ -586,13 +587,14 @@ export async function auditCalls(input: {
     .from("scorecards")
     .select("id")
     .eq("org_id", orgId)
-    .eq("is_default", true)
     .eq("archived", false)
+    .not("current_version_id", "is", null)
+    .limit(1)
     .maybeSingle();
   if (!card)
     return {
       ok: false,
-      message: "Upload your scorecard on the Documents page first.",
+      message: "Add a scorecard on the QA scorecards page first.",
     };
 
   const { data: rows } = await admin

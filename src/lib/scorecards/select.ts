@@ -49,6 +49,13 @@ export function pickScorecard<T extends CardForSelection>(
   return best?.card ?? null;
 }
 
+/** The effective date of a version that scores every call, whenever the call was made. */
+export const EVERY_CALL = "1970-01-01T00:00:00.000Z";
+
+export function forEveryCall(effectiveFrom: string): boolean {
+  return Date.parse(effectiveFrom) <= 0;
+}
+
 export type VersionForSelection = {
   id: string;
   version: number;

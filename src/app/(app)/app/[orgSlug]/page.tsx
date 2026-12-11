@@ -172,10 +172,10 @@ export default async function DashboardPage({
       title: "Scorecard",
       body: scorecard
         ? "Default scorecard set."
-        : "Upload your scorecard as a spreadsheet or PDF.",
+        : "Upload your scorecard, or start from a template.",
       done: !!scorecard,
-      href: `${base}/documents`,
-      cta: scorecard ? "View" : "Upload",
+      href: `${base}/scorecards`,
+      cta: scorecard ? "View" : "Add",
       show: true,
     },
     {

@@ -1,0 +1,85 @@
+import { cn } from "@/lib/utils";
+
+/**
+ * Plain, dense tables for records: a bordered frame, a quiet header and row dividers. Server
+ * and client components can both use them.
+ */
+export function Table({
+  children,
+  className,
+  label,
+}: {
+  children: React.ReactNode;
+  className?: string;
+  /** Read out by screen readers as the table's name. */
+  label?: string;
+}) {
+  return (
+    <div className={cn("bg-card overflow-x-auto rounded-lg border", className)}>
+      <table className="w-full text-sm" aria-label={label}>
+        {children}
+      </table>
+    </div>
+  );
+}
+
+export function THead({ children }: { children: React.ReactNode }) {
+  return (
+    <thead className="bg-muted/40 text-muted-foreground border-b text-left text-xs">
+      {children}
+    </thead>
+  );
+}
+
+export function TH({
+  children,
+  className,
+  align,
+  ...props
+}: React.ComponentProps<"th"> & { align?: "right" | "center" }) {
+  return (
+    <th
+      scope="col"
+      className={cn(
+        "px-3 py-2.5 font-medium whitespace-nowrap first:pl-4 last:pr-4",
+        align === "right" && "text-right",
+        align === "center" && "text-center",
+        className,
+      )}
+      {...props}
+    >
+      {children}
+    </th>
+  );
+}
+
+export function TBody({ children }: { children: React.ReactNode }) {
+  return <tbody className="divide-y">{children}</tbody>;
+}
+
+export function TR({ className, ...props }: React.ComponentProps<"tr">) {
+  return (
+    <tr
+      className={cn("hover:bg-muted/30 transition-colors", className)}
+      {...props}
+    />
+  );
+}
+
+export function TD({
+  className,
+  align,
+  ...props
+}: React.ComponentProps<"td"> & { align?: "right" | "center" }) {
+  return (
+    <td
+      className={cn(
+        "px-3 py-3 align-middle first:pl-4 last:pr-4",
+        align === "right" && "text-right tabular-nums",
+        align === "center" && "text-center",
+        className,
+      )}
+      {...props}
+    />
+  );
+}

@@ -36,9 +36,11 @@ export default async function HelpPage({
               that fits it best: a scorecard limited to the agent&apos;s
               department and the call type (inbound, outbound or a queue name)
               wins over a general one, and the organization&apos;s default
-              scorecard is used when nothing more specific applies. The
-              scorecard version in effect on the day of the call is the one
-              used, so a later edit never changes how an older call was scored.
+              scorecard is used when nothing more specific applies. Each edit
+              is published as a new version, either for every call audited
+              from then on or for calls made on or after a chosen date. A call
+              that was already scored keeps the version it was scored with, so
+              a later edit never changes a past result.
             </p>
           </Section>
 

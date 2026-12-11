@@ -3,8 +3,12 @@ import { Construction } from "lucide-react";
 import { requireOrg } from "@/lib/auth/session";
 import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
 import { ALL_NAV_ITEMS } from "@/components/app/nav";
+import { ON_THE_WAY_SEGMENT } from "@/lib/app/hidden";
 
-/** Placeholder for sidebar pages that are not built yet. */
+/**
+ * Placeholder for sidebar pages that are not built yet. The middleware also serves it, at the
+ * page's own address, for sidebar pages whose earlier version is parked (/on-the-way/<page>).
+ */
 export default async function UpcomingSection({
   params,
 }: {
@@ -12,7 +16,8 @@ export default async function UpcomingSection({
 }) {
   const { orgSlug, section } = await params;
   await requireOrg(orgSlug);
-  const path = `/app/${orgSlug}/${section.join("/")}`;
+  const parts = section[0] === ON_THE_WAY_SEGMENT ? section.slice(1) : section;
+  const path = `/app/${orgSlug}/${parts.join("/")}`;
   const item = ALL_NAV_ITEMS.find((i) => i.href(orgSlug) === path);
   if (!item) notFound();
   return (

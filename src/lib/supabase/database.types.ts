@@ -375,6 +375,8 @@ export type ScorecardRow = {
   department_ids: string[];
   /** Call types it applies to (direction such as "inbound", or a queue name); empty means all. */
   call_types: string[];
+  /** Compliance rules the scorecard checks; empty means every active rule. */
+  compliance_rule_ids: string[];
   created_by: string | null;
 } & Timestamps;
 
@@ -386,7 +388,10 @@ export type ScorecardVersionRow = {
   definition: Json;
   pass_threshold: number;
   max_score: number;
-  /** Calls on or after this time are scored with this version. */
+  /**
+   * Calls made on or after this time are scored with this version. The epoch means every
+   * call, whenever it was made (see EVERY_CALL in lib/scorecards/select).
+   */
   effective_from: string;
   created_by: string | null;
   created_at: string;
@@ -742,6 +747,11 @@ export type ComplianceFindingRow = {
   end_ms: number | null;
   confidence: number | null;
   review_status: FindingReview | null;
+  /**
+   * A reviewer's verdict where it differs from or settles the AI's result; reports count
+   * coalesce(reviewed_status, status). The AI's status itself never changes.
+   */
+  reviewed_status: ComplianceStatus | null;
   review_note: string | null;
   reviewed_by: string | null;
   reviewed_at: string | null;
@@ -1212,11 +1222,66 @@ export type Database = {
           rule_key: string;
           rule_title: string;
           severity: ComplianceSeverity;
+          /** Results other than not applicable: passed, failed and unclear. */
           checked: number;
+          passed: number;
+          /** Failures still standing: not disputed or dismissed by a reviewer. */
           failed: number;
           unclear: number;
-          confirmed: number;
-          disputed: number;
+          /** Results a reviewer changed. */
+          overruled: number;
+          open_reviews: number;
+        }[];
+      };
+      compliance_findings_page: {
+        Args: Period & {
+          /** review (open), failed, unclear, reviewed, or all. */
+          p_view?: string;
+          p_rule?: string | null;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: {
+          id: string;
+          call_id: string;
+          rule_key: string;
+          rule_title: string;
+          category: ComplianceCategory;
+          severity: ComplianceSeverity;
+          fails_call: boolean;
+          status: ComplianceStatus;
+          reasoning: string;
+          start_ms: number | null;
+          confidence: number | null;
+          review_status: FindingReview | null;
+          reviewed_status: ComplianceStatus | null;
+          review_note: string | null;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          call_at: string;
+          agent_id: string | null;
+          agent_name: string | null;
+          /** All matching findings, for paging. */
+          total: number;
+        }[];
+      };
+      compliance_overview: {
+        Args: Period & {
+          p_department?: string | null;
+          p_team?: string | null;
+          p_agent?: string | null;
+        };
+        Returns: {
+          audited_calls: number;
+          /** Calls with at least one rule passed or failed. */
+          checked_calls: number;
+          /** Calls with a failure still standing. */
+          breached_calls: number;
+          checks: number;
+          failed_checks: number;
+          unclear_checks: number;
+          open_reviews: number;
+          critical_calls: number;
         }[];
       };
       analytics_topics: {

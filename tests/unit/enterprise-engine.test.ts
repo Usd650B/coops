@@ -12,6 +12,7 @@ import {
 import { pickScorecard, pickVersion } from "@/lib/scorecards/select";
 import {
   failsCall,
+  reviewOutcome,
   toFindings,
   type RuleForGrading,
 } from "@/lib/compliance/findings";
@@ -295,13 +296,46 @@ describe("compliance findings", () => {
     expect(f[0]!.review_status).toBe("open");
   });
 
-  it("a disputed failure no longer fails the call", () => {
+  it("a failure a reviewer reversed no longer fails the call", () => {
     expect(
       failsCall([
-        { status: "fail", fails_call: true, review_status: "disputed" },
-        { status: "fail", fails_call: false, review_status: "confirmed" },
+        { status: "fail", fails_call: true, reviewed_status: "pass" },
+        { status: "fail", fails_call: false },
       ]),
     ).toBe(false);
+  });
+
+  it("a breach a reviewer found fails the call, whatever the AI said", () => {
+    expect(
+      failsCall([{ status: "unclear", fails_call: true, reviewed_status: "fail" }]),
+    ).toBe(true);
+    expect(
+      failsCall([{ status: "pass", fails_call: true, reviewed_status: "fail" }]),
+    ).toBe(true);
+    expect(failsCall([{ status: "fail", fails_call: true, reviewed_status: null }])).toBe(true);
+  });
+
+  it("records a review next to the AI's result", () => {
+    expect(reviewOutcome("fail", "fail")).toEqual({
+      review_status: "confirmed",
+      reviewed_status: null,
+    });
+    expect(reviewOutcome("fail", "pass")).toEqual({
+      review_status: "disputed",
+      reviewed_status: "pass",
+    });
+    expect(reviewOutcome("unclear", "fail")).toEqual({
+      review_status: "confirmed",
+      reviewed_status: "fail",
+    });
+    expect(reviewOutcome("pass", "not_applicable")).toEqual({
+      review_status: "dismissed",
+      reviewed_status: "not_applicable",
+    });
+    expect(reviewOutcome("not_applicable", "fail")).toEqual({
+      review_status: "disputed",
+      reviewed_status: "fail",
+    });
   });
 });
 

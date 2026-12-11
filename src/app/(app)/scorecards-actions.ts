@@ -13,6 +13,8 @@ import {
   type Definition,
 } from "@/lib/scorecards/definition";
 import { BLANK_DEFINITION, TEMPLATES } from "@/lib/scorecards/templates";
+import { EVERY_CALL } from "@/lib/scorecards/select";
+import { orgUtcOffsetHours } from "@/lib/analytics/period";
 import type { Json } from "@/lib/supabase/database.types";
 import {
   documentSheets,
@@ -44,9 +46,13 @@ async function guard(orgId: string) {
 }
 
 type Result = { ok: true; message?: string } | { ok: false; message: string };
-const DENIED = { ok: false, message: "You don't have permission to do that." } as const;
+const DENIED = {
+  ok: false,
+  message: "You don't have permission to do that.",
+} as const;
 
 function refresh(slug: string) {
+  revalidatePath(`/app/${slug}/scorecards`, "layout");
   revalidatePath(`/app/${slug}/documents`, "layout");
 }
 
@@ -56,6 +62,7 @@ async function insertVersion(
   userId: string,
   definition: Definition,
   passThreshold: number,
+  effectiveFrom: string = EVERY_CALL,
 ) {
   const admin = createAdminClient();
   for (let attempt = 0; attempt < 2; attempt++) {
@@ -75,6 +82,7 @@ async function insertVersion(
         definition: definition as unknown as Json,
         pass_threshold: passThreshold,
         max_score: maxScore(definition),
+        effective_from: effectiveFrom,
         created_by: userId,
       })
       .select("id, version")
@@ -102,7 +110,10 @@ export async function createScorecard(
     .eq("org_id", orgId)
     .eq("archived", false);
   if ((count ?? 0) >= 25)
-    return { ok: false, message: "Up to 25 scorecards. Archive one you no longer use." };
+    return {
+      ok: false,
+      message: "Up to 25 scorecards. Archive one you no longer use.",
+    };
   const { count: defaults } = await admin
     .from("scorecards")
     .select("id", { count: "exact", head: true })
@@ -161,15 +172,38 @@ const publishSchema = z.object({
     .min(0, "Pass mark is between 0 and 100")
     .max(100, "Pass mark is between 0 and 100"),
   definition: definitionSchema,
+  /**
+   * The local date (YYYY-MM-DD) from which calls are scored with this version, or null for
+   * every call, whenever it was made.
+   */
+  effectiveDate: z
+    .string()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Pick the date the version starts")
+    .nullable()
+    .default(null),
 });
 export type PublishInput = z.input<typeof publishSchema>;
+
+const DAY = 86_400_000;
+
+/** Midnight of a local date in the organization's time zone, as an ISO time. */
+function localMidnight(
+  date: string,
+  country: string | null | undefined,
+): string | null {
+  const [y, m, d] = date.split("-").map(Number);
+  const utc = Date.UTC(y ?? 0, (m ?? 1) - 1, d ?? 1);
+  if (!Number.isFinite(utc)) return null;
+  return new Date(utc - orgUtcOffsetHours(country) * 3_600_000).toISOString();
+}
 
 export async function publishScorecard(
   orgId: string,
   scorecardId: string,
   input: PublishInput,
 ): Promise<
-  { ok: true; version: number } | { ok: false; message: string; issues?: string[] }
+  | { ok: true; version: number }
+  | { ok: false; message: string; issues?: string[] }
 > {
   const ctx = await guard(orgId);
   if (!ctx) return DENIED;
@@ -190,17 +224,39 @@ export async function publishScorecard(
   if (card.archived)
     return { ok: false, message: "Restore the scorecard before editing it." };
 
-  const { name, description, passThreshold, definition } = parsed.data;
+  const { name, description, passThreshold, definition, effectiveDate } =
+    parsed.data;
+  let effectiveFrom = EVERY_CALL;
+  if (effectiveDate) {
+    const at = localMidnight(effectiveDate, ctx.org.country);
+    if (!at || Math.abs(Date.parse(at) - Date.now()) > 366 * DAY)
+      return {
+        ok: false,
+        message: "Pick a start date within a year of today.",
+      };
+    effectiveFrom = at;
+  }
   let v: { id: string; version: number };
   try {
-    v = await insertVersion(orgId, scorecardId, ctx.user.id, definition, passThreshold);
+    v = await insertVersion(
+      orgId,
+      scorecardId,
+      ctx.user.id,
+      definition,
+      passThreshold,
+      effectiveFrom,
+    );
   } catch (err) {
     logger.error("scorecards.publish_failed", { err: String(err) });
     return { ok: false, message: "Could not save. Try again." };
   }
   await admin
     .from("scorecards")
-    .update({ name, description: description || null, current_version_id: v.id })
+    .update({
+      name,
+      description: description || null,
+      current_version_id: v.id,
+    })
     .eq("id", scorecardId);
   await audit({
     action: "scorecard.published",
@@ -208,7 +264,11 @@ export async function publishScorecard(
     orgId,
     entityType: "scorecard",
     entityId: scorecardId,
-    metadata: { version: v.version },
+    metadata: {
+      version: v.version,
+      effective_from: effectiveDate ? effectiveFrom : "every_call",
+      critical_rule: definition.critical_rule ?? "zero_score",
+    },
   });
   refresh(ctx.org.slug);
   return { ok: true, version: v.version };
@@ -239,7 +299,8 @@ export async function setDefaultScorecard(
     .from("scorecards")
     .update({ is_default: true })
     .eq("id", scorecardId);
-  if (error) return { ok: false, message: "Could not change the default. Try again." };
+  if (error)
+    return { ok: false, message: "Could not change the default. Try again." };
   await audit({
     action: "scorecard.set_default",
     actorId: ctx.user.id,
@@ -261,7 +322,9 @@ export async function setScorecardArchived(
   if (!z.string().uuid().safeParse(scorecardId).success) return DENIED;
   const { data, error } = await createAdminClient()
     .from("scorecards")
-    .update(archived ? { archived: true, is_default: false } : { archived: false })
+    .update(
+      archived ? { archived: true, is_default: false } : { archived: false },
+    )
     .eq("id", scorecardId)
     .eq("org_id", orgId)
     .select("id")
@@ -278,7 +341,9 @@ export async function setScorecardArchived(
   return { ok: true };
 }
 
-export type UploadScorecardResult = { ok: boolean; message: string } | undefined;
+export type UploadScorecardResult =
+  | { ok: boolean; message: string; id?: string }
+  | undefined;
 
 /**
  * Upload the organization's scorecard as a spreadsheet or PDF. A sheet in the Coops template
@@ -324,7 +389,9 @@ export async function uploadScorecard(
   }
 
   const name =
-    imported.name || file.name.replace(/\.[^.]+$/, "").slice(0, 120) || "Scorecard";
+    imported.name ||
+    file.name.replace(/\.[^.]+$/, "").slice(0, 120) ||
+    "Scorecard";
   const admin = createAdminClient();
   const { data: card, error } = await admin
     .from("scorecards")
@@ -378,6 +445,104 @@ export async function uploadScorecard(
   );
   return {
     ok: true,
-    message: `${name}: ${count} checks found and set as your scorecard. Check them below.`,
+    id: card.id,
+    message: `${name}: ${count} criteria found. It is now your default scorecard.`,
   };
+}
+
+const scopeSchema = z.object({
+  departmentIds: z.array(z.string().uuid()).max(50).default([]),
+  callTypes: z
+    .array(
+      z.string().trim().min(1).max(60, "Call types are up to 60 characters"),
+    )
+    .max(20, "Up to 20 call types")
+    .default([]),
+  complianceRuleIds: z.array(z.string().uuid()).max(60).default([]),
+});
+export type ScopeInput = z.input<typeof scopeSchema>;
+
+/**
+ * Where a scorecard applies (departments and call types; empty means everywhere) and which
+ * compliance rules it checks (empty means every active rule). Not versioned: it takes effect
+ * for the next audit.
+ */
+export async function setScorecardScope(
+  orgId: string,
+  scorecardId: string,
+  input: ScopeInput,
+): Promise<Result> {
+  const ctx = await guard(orgId);
+  if (!ctx) return DENIED;
+  if (!z.string().uuid().safeParse(scorecardId).success) return DENIED;
+  const parsed = scopeSchema.safeParse(input);
+  if (!parsed.success)
+    return {
+      ok: false,
+      message: parsed.error.issues[0]?.message ?? "Check the choices.",
+    };
+  const admin = createAdminClient();
+  const unique = <T>(xs: T[]) => [...new Set(xs)];
+  const departmentIds = unique(parsed.data.departmentIds);
+  const ruleIds = unique(parsed.data.complianceRuleIds);
+  const seen = new Set<string>();
+  const callTypes = parsed.data.callTypes.filter((t) => {
+    const k = t.toLowerCase();
+    if (seen.has(k)) return false;
+    seen.add(k);
+    return true;
+  });
+
+  const [{ data: depts }, { data: rules }] = await Promise.all([
+    departmentIds.length
+      ? admin
+          .from("departments")
+          .select("id")
+          .eq("org_id", orgId)
+          .in("id", departmentIds)
+      : Promise.resolve({ data: [] as { id: string }[] }),
+    ruleIds.length
+      ? admin
+          .from("compliance_rules")
+          .select("id")
+          .eq("org_id", orgId)
+          .in("id", ruleIds)
+      : Promise.resolve({ data: [] as { id: string }[] }),
+  ]);
+  if (
+    (depts?.length ?? 0) !== departmentIds.length ||
+    (rules?.length ?? 0) !== ruleIds.length
+  )
+    return {
+      ok: false,
+      message: "Some of those choices no longer exist. Reload the page.",
+    };
+
+  const { data, error } = await admin
+    .from("scorecards")
+    .update({
+      department_ids: departmentIds,
+      call_types: callTypes,
+      compliance_rule_ids: ruleIds,
+    })
+    .eq("id", scorecardId)
+    .eq("org_id", orgId)
+    .select("id")
+    .maybeSingle();
+  if (error || !data)
+    return { ok: false, message: "Could not save. Try again." };
+  await audit({
+    action: "scorecard.scope_changed",
+    actorId: ctx.user.id,
+    orgId,
+    entityType: "scorecard",
+    entityId: scorecardId,
+    metadata: {
+      department_ids: departmentIds,
+      call_types: callTypes,
+      compliance_rule_ids: ruleIds,
+    },
+  });
+  refresh(ctx.org.slug);
+  return { ok: true, message: "Saved. The next audits use these settings." };
 }

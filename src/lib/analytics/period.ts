@@ -95,3 +95,8 @@ export function orgUtcOffsetHours(country: string | null | undefined): number {
     ? 2
     : 3;
 }
+
+/** An IANA time zone with the organization's UTC offset, for showing dates and times. */
+export function orgTimeZone(country: string | null | undefined): string {
+  return orgUtcOffsetHours(country) === 2 ? "Africa/Maputo" : "Africa/Nairobi";
+}

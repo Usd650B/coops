@@ -54,15 +54,23 @@ async function activeReferences(orgId: string): Promise<ReferenceDoc[]> {
   return fitReferences(data ?? []);
 }
 
-/** The organization's active compliance rules, oldest first (a stable prompt). */
-async function activeRules(orgId: string): Promise<RuleForGrading[]> {
-  const { data } = await db()
+/**
+ * The organization's active compliance rules, oldest first (a stable prompt), or only the
+ * ones the scorecard names.
+ */
+async function activeRules(
+  orgId: string,
+  onlyIds: string[],
+): Promise<RuleForGrading[]> {
+  let query = db()
     .from("compliance_rules")
     .select(
       "id, key, title, description, category, severity, recommended_action, fails_call",
     )
     .eq("org_id", orgId)
-    .eq("active", true)
+    .eq("active", true);
+  if (onlyIds.length > 0) query = query.in("id", onlyIds);
+  const { data } = await query
     .order("created_at", { ascending: true })
     .limit(MAX_RULES);
   return data ?? [];
@@ -228,7 +236,9 @@ export async function gradeCall(
     )?.team?.department_id ?? null;
   const { data: cards } = await supabase
     .from("scorecards")
-    .select("id, is_default, department_ids, call_types, current_version_id")
+    .select(
+      "id, is_default, department_ids, call_types, compliance_rule_ids, current_version_id",
+    )
     .eq("org_id", call.org_id)
     .eq("archived", false);
   const card = pickScorecard(cards ?? [], {
@@ -278,7 +288,7 @@ export async function gradeCall(
   const [knownReasons, references, rules] = await Promise.all([
     recentReasons(call.org_id),
     activeReferences(call.org_id),
-    activeRules(call.org_id),
+    activeRules(call.org_id, card?.compliance_rule_ids ?? []),
   ]);
   let response;
   try {

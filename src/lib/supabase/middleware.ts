@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import type { Database } from "./database.types";
-import { isHiddenAppPath } from "@/lib/app/hidden";
+import { isHiddenAppPath, onTheWayPath } from "@/lib/app/hidden";
 
 const PROTECTED_PREFIXES = [
   "/app",
@@ -57,8 +57,18 @@ export async function updateSession(request: NextRequest) {
     return NextResponse.redirect(redirect);
   }
 
-  // Areas hidden while the product is kept simple go to the organization's dashboard.
+  // Areas hidden while the product is kept simple go to the organization's dashboard, except
+  // the sidebar pages being rebuilt, which show their placeholder at the same address.
   if (user && isHiddenAppPath(path)) {
+    const placeholder = onTheWayPath(path);
+    if (placeholder) {
+      const target = request.nextUrl.clone();
+      target.pathname = placeholder;
+      const rewrite = NextResponse.rewrite(target, { request });
+      for (const cookie of response.cookies.getAll())
+        rewrite.cookies.set(cookie);
+      return rewrite;
+    }
     const redirect = request.nextUrl.clone();
     redirect.pathname = path.split("/").slice(0, 3).join("/");
     redirect.search = "";
