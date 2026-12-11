@@ -9,12 +9,10 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { cn } from "@/lib/utils";
-import {
-  scoreEvaluation,
-  type Definition,
-} from "@/lib/scorecards/definition";
+import { scoreEvaluation, type Definition } from "@/lib/scorecards/definition";
 import {
   allowedVerdicts,
+  changedFromBase,
   reviewJudgements,
   validateReview,
   type BaseScore,
@@ -23,7 +21,8 @@ import {
 import { submitReview } from "@/app/(app)/reviews-actions";
 import { submitCalibration } from "@/app/(app)/calibration-actions";
 import type { CriterionVerdict } from "@/lib/supabase/database.types";
-import { fmt, seekTo } from "./score-panel";
+import { fmt } from "@/lib/calls/audit-view";
+import { seekTo } from "./recording";
 import { VERDICT } from "@/components/app/verdict";
 import { formatDuration } from "@/lib/calls/files";
 
@@ -68,10 +67,7 @@ export function ReviewForm({
 }) {
   const router = useRouter();
   const [pending, start] = useTransition();
-  const baseByKey = useMemo(
-    () => new Map(base.map((b) => [b.key, b])),
-    [base],
-  );
+  const baseByKey = useMemo(() => new Map(base.map((b) => [b.key, b])), [base]);
   const blind = target.kind === "calibration";
   const cancelHref =
     target.kind === "calibration"
@@ -97,7 +93,9 @@ export function ReviewForm({
   );
   const [overall, setOverall] = useState(summary ?? "");
   const [decisions, setDecisions] = useState<Record<string, Decision>>(() =>
-    Object.fromEntries(disputes.map((d) => [d.id, { decision: null, note: "" }])),
+    Object.fromEntries(
+      disputes.map((d) => [d.id, { decision: null, note: "" }]),
+    ),
   );
   const [errors, setErrors] = useState<Record<string, string>>({});
 
@@ -106,16 +104,12 @@ export function ReviewForm({
   const remaining = all.length - list.length;
   const result = useMemo(
     () =>
-      scoreEvaluation(
-        definition,
-        passThreshold,
-        reviewJudgements(list, base),
-      ),
+      scoreEvaluation(definition, passThreshold, reviewJudgements(list, base)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [inputs, definition, passThreshold, base],
   );
-  const changed = list.filter(
-    (i) => baseByKey.get(i.key)?.verdict !== i.verdict,
+  const changed = list.filter((i) =>
+    changedFromBase(i, baseByKey.get(i.key)),
   ).length;
 
   const set = (key: string, patch: Partial<FormInput>) => {
@@ -129,7 +123,8 @@ export function ReviewForm({
   };
 
   const submit = () => {
-    const local = validateReview(definition, list);
+    // Every change needs a reason (not in blind calibration scoring).
+    const local = validateReview(definition, list, blind ? undefined : base);
     for (const d of disputes)
       if (!decisions[d.id]?.decision)
         local[d.criterionKey] = "Uphold or reject the agent's dispute";
@@ -179,17 +174,14 @@ export function ReviewForm({
         return;
       }
       toast.success(res.message);
-      router.push(
-        res.nextCallId
-          ? `/app/${orgSlug}/calls/${res.nextCallId}?review=1`
-          : `/app/${orgSlug}/review`,
-      );
+      router.push(`/app/${orgSlug}/calls/${callId}`);
+      router.refresh();
     });
   };
 
   return (
     <section aria-labelledby="review-heading" className="grid gap-4">
-      <div className="bg-card sticky top-16 z-10 lg:top-2 grid gap-2 rounded-xl border p-4 shadow-sm">
+      <div className="bg-card sticky top-[4.5rem] z-10 grid gap-2 rounded-lg border p-4 shadow-sm">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <div className="grid">
             <h2 id="review-heading" className="text-muted-foreground text-xs">
@@ -243,7 +235,7 @@ export function ReviewForm({
       <p className="text-muted-foreground text-sm">
         {blind
           ? "Score this call on your own: the AI's score and other reviewers' scores stay hidden until the results are shown. Listen to the call below."
-          : `Each criterion starts at ${baseLabel}'s verdict. Change what you disagree with; a comment tells the agent why. Your score becomes the call's score, and ${baseLabel}'s is kept on record.`}
+          : `Each criterion starts at ${baseLabel}'s verdict. Change what you disagree with and say why: a reason is required for every change, and the agent sees it. Your score becomes the call's score; ${baseLabel}'s stays on record with your name and the time.`}
       </p>
 
       {definition.sections.map((s) => (
@@ -257,7 +249,11 @@ export function ReviewForm({
               const b = baseByKey.get(c.key);
               const dispute = disputes.find((d) => d.criterionKey === c.key);
               const err = errors[c.key];
-              const differs = !blind && b && b.verdict !== i.verdict;
+              const differs =
+                !blind &&
+                !!b &&
+                i.verdict !== null &&
+                changedFromBase({ verdict: i.verdict, points: i.points }, b);
               return (
                 <li
                   key={c.key}
@@ -334,7 +330,7 @@ export function ReviewForm({
                     </label>
                   )}
 
-                  {!blind && b && (b.reasoning || b.evidence) && (
+                  {!blind && b && (b.reasoning || b.start_ms != null) && (
                     <div className="text-muted-foreground grid gap-1 border-l-2 pl-3 text-xs">
                       <p>
                         <span className="font-medium">
@@ -343,18 +339,16 @@ export function ReviewForm({
                         </span>{" "}
                         {b.reasoning}
                       </p>
-                      {b.evidence && (
-                        <p className="italic">
-                          &ldquo;{b.evidence}&rdquo;
-                          {b.start_ms != null && (
-                            <button
-                              type="button"
-                              onClick={() => seekTo(b.start_ms!)}
-                              className="text-brand-ink ml-2 not-italic underline-offset-2 hover:underline"
-                            >
-                              at {formatDuration(b.start_ms)}
-                            </button>
-                          )}
+                      {b.start_ms != null && (
+                        <p>
+                          In the recording at{" "}
+                          <button
+                            type="button"
+                            onClick={() => seekTo(b.start_ms!)}
+                            className="text-brand-ink tabular-nums underline-offset-2 hover:underline"
+                          >
+                            {formatDuration(b.start_ms)}
+                          </button>
                         </p>
                       )}
                     </div>
@@ -381,7 +375,7 @@ export function ReviewForm({
                       aria-label={`Comment on ${c.label}`}
                       placeholder={
                         differs
-                          ? "Why you changed it (the agent sees this)"
+                          ? "Why you changed it (required; the agent sees this)"
                           : "Comment (optional)"
                       }
                       value={i.comment ?? ""}
@@ -484,7 +478,9 @@ function DisputeDecision({
         <MessageSquareWarning className="size-3.5" />
         {dispute.by} disputed this
       </p>
-      <p className="text-sm whitespace-pre-line">&ldquo;{dispute.comment}&rdquo;</p>
+      <p className="text-sm whitespace-pre-line">
+        &ldquo;{dispute.comment}&rdquo;
+      </p>
       <div className="flex flex-wrap items-center gap-2">
         <div role="radiogroup" aria-label="Decision" className="flex gap-1">
           {(

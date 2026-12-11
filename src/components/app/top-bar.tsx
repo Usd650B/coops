@@ -70,7 +70,7 @@ export function TopBar({
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
 
   return (
-    <header className="bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 backdrop-blur sm:px-4 lg:px-6">
+    <header className="bg-background/95 supports-[backdrop-filter]:bg-background/80 sticky top-0 z-30 flex h-14 items-center gap-2 border-b px-3 backdrop-blur sm:px-4 lg:px-6 print:hidden">
       <Button
         variant="ghost"
         size="icon"

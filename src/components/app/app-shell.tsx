@@ -208,7 +208,7 @@ export function AppShell({
     <TooltipProvider delayDuration={150}>
       <div
         className={cn(
-          "min-h-dvh lg:grid",
+          "min-h-dvh lg:grid print:block!",
           collapsed ? "lg:grid-cols-[64px_1fr]" : "lg:grid-cols-[244px_1fr]",
         )}
       >
@@ -219,7 +219,7 @@ export function AppShell({
           Skip to content
         </a>
         {/* The navigation is always navy, in light and dark mode alike. */}
-        <aside className="dark bg-sidebar text-sidebar-foreground border-sidebar-border sticky top-0 hidden h-dvh border-r lg:block">
+        <aside className="dark bg-sidebar text-sidebar-foreground border-sidebar-border sticky top-0 hidden h-dvh border-r lg:block print:hidden!">
           {sidebar(collapsed)}
         </aside>
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>

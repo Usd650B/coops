@@ -60,13 +60,34 @@ export function allowedVerdicts(c: Criterion): CriterionVerdict[] {
   ];
 }
 
-/** Checks a review against the scorecard. Returns problems by criterion key ("" = whole form). */
+/**
+ * Whether a reviewer's answer changes the score being revised: another verdict, or other
+ * points on a partly met criterion.
+ */
+export function changedFromBase(
+  input: Pick<ReviewInput, "verdict" | "points">,
+  base: Pick<BaseScore, "verdict" | "score"> | undefined,
+): boolean {
+  if (!base || base.verdict !== input.verdict) return true;
+  return (
+    input.verdict === "partial" &&
+    input.points != null &&
+    Math.abs(input.points - base.score) > 1e-6
+  );
+}
+
+/**
+ * Checks a review against the scorecard. Returns problems by criterion key ("" = whole form).
+ * Given the score being revised, every change needs a reason.
+ */
 export function validateReview(
   definition: Definition,
   inputs: ReviewInput[],
+  base?: Pick<BaseScore, "key" | "verdict" | "score">[],
 ): Record<string, string> {
   const errors: Record<string, string> = {};
   const byKey = new Map(inputs.map((i) => [i.key, i]));
+  const baseByKey = new Map((base ?? []).map((b) => [b.key, b]));
   for (const c of allCriteria(definition)) {
     const i = byKey.get(c.key);
     if (!i) {
@@ -92,6 +113,13 @@ export function validateReview(
     }
     if (i.comment && i.comment.length > 2000)
       errors[c.key] = "Comment is too long (2000 characters max)";
+    else if (
+      base &&
+      !errors[c.key] &&
+      !i.comment?.trim() &&
+      changedFromBase(i, baseByKey.get(c.key))
+    )
+      errors[c.key] = "Say why you changed it";
   }
   const known = new Set(allCriteria(definition).map((c) => c.key));
   if (inputs.some((i) => !known.has(i.key)))

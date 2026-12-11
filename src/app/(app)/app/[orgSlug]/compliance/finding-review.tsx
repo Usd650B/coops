@@ -50,12 +50,15 @@ export function FindingReview({
   aiStatus,
   reviewedStatus,
   reviewStatus,
+  quiet = false,
 }: {
   findingId: string;
   ruleTitle: string;
   aiStatus: ComplianceStatus;
   reviewedStatus: ComplianceStatus | null;
   reviewStatus: Review | null;
+  /** A plain button, for results nobody has to decide on. */
+  quiet?: boolean;
 }) {
   const router = useRouter();
   const current = reviewedStatus ?? aiStatus;
@@ -97,7 +100,7 @@ export function FindingReview({
       }}
     >
       <DialogTrigger asChild>
-        <Button size="sm" variant={reviewed ? "outline" : "default"}>
+        <Button size="sm" variant={reviewed || quiet ? "outline" : "default"}>
           {reviewed ? "Change decision" : "Review"}
         </Button>
       </DialogTrigger>

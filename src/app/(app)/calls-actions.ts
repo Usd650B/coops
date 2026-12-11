@@ -365,7 +365,7 @@ async function loadCallForAction(callId: string) {
   const { data } = await supabase
     .from("calls")
     .select(
-      "id, org_id, status, storage_path, audio_deleted_at, source, audio_expires_at",
+      "id, org_id, status, storage_path, audio_deleted_at, source, audio_expires_at, original_filename",
     )
     .eq("id", callId)
     .maybeSingle();
@@ -631,7 +631,7 @@ export async function auditCalls(input: {
     actorId: ctx.user.id,
     orgId,
     entityType: "call",
-    metadata: { calls: ids.length },
+    metadata: { calls: ids.length, call_ids: ids },
   });
   revalidatePath(`/app/${ctx.org.slug}/calls`, "layout");
   const skipped = callIds.length - ids.length;
@@ -964,4 +964,72 @@ export async function getCallAudioUrl(
     entityId: callId,
   });
   return { ok: true, url: data.signedUrl };
+}
+
+/** A file name safe for a download header: the original name, else the call id. */
+function downloadName(original: string | null, callId: string): string {
+  const cleaned = (original ?? "")
+    .replace(/[^\w.\- ]+/g, "_")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 120);
+  return cleaned || `call-${callId.slice(0, 8)}`;
+}
+
+/**
+ * A short-lived link that downloads the recording, for people allowed to export call data.
+ * Every download is logged.
+ */
+export async function getCallAudioDownload(
+  callId: string,
+): Promise<{ ok: true; url: string } | { ok: false; message: string }> {
+  if (!uuid.safeParse(callId).success)
+    return { ok: false, message: "Invalid call." };
+  const call = await loadCallForAction(callId);
+  if (!call) return { ok: false, message: "Call not found." };
+  let ctx;
+  try {
+    ctx = await requireOrgPermission(call.org_id, "exports.create");
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+  if (!call.storage_path || call.audio_deleted_at)
+    return { ok: false, message: "Audio isn't available for this call." };
+  if (!call.storage_path.startsWith(`${call.org_id}/${call.id}/`))
+    return { ok: false, message: "Audio isn't available." };
+  const { data, error } = await createAdminClient()
+    .storage.from(CALLS_BUCKET)
+    .createSignedUrl(call.storage_path, 60 * 5, {
+      download: downloadName(call.original_filename, call.id),
+    });
+  if (error || !data)
+    return { ok: false, message: "Couldn't prepare the download." };
+  await audit({
+    action: "call.audio_downloaded",
+    actorId: ctx.user.id,
+    orgId: call.org_id,
+    entityType: "call",
+    entityId: callId,
+  });
+  return { ok: true, url: data.signedUrl };
+}
+
+/** Records that someone printed or saved a call's audit report. */
+export async function logReportExport(callId: string): Promise<void> {
+  if (!uuid.safeParse(callId).success) return;
+  const call = await loadCallForAction(callId);
+  if (!call) return;
+  let ctx;
+  try {
+    ctx = await requireOrgPermission(call.org_id, "exports.create");
+  } catch {
+    return;
+  }
+  await audit({
+    action: "call.report_exported",
+    actorId: ctx.user.id,
+    orgId: call.org_id,
+    entityType: "call",
+    entityId: callId,
+  });
 }

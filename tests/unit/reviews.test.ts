@@ -6,6 +6,7 @@ import {
 } from "@/lib/scorecards/definition";
 import {
   allowedVerdicts,
+  changedFromBase,
   inSample,
   reviewJudgements,
   validateReview,
@@ -39,10 +40,42 @@ const def: Definition = definitionSchema.parse({
 });
 
 const base: BaseScore[] = [
-  { key: "greet", verdict: "met", score: 5, reasoning: "Said hello.", evidence: "Habari", start_ms: 1000, end_ms: 2000 },
-  { key: "verify", verdict: "not_met", score: 0, reasoning: "No ID check.", evidence: null, start_ms: null, end_ms: null },
-  { key: "solve", verdict: "partial", score: 5, reasoning: "Partly.", evidence: null, start_ms: null, end_ms: null },
-  { key: "upsell", verdict: "not_applicable", score: 0, reasoning: "n/a", evidence: null, start_ms: null, end_ms: null },
+  {
+    key: "greet",
+    verdict: "met",
+    score: 5,
+    reasoning: "Said hello.",
+    evidence: "Habari",
+    start_ms: 1000,
+    end_ms: 2000,
+  },
+  {
+    key: "verify",
+    verdict: "not_met",
+    score: 0,
+    reasoning: "No ID check.",
+    evidence: null,
+    start_ms: null,
+    end_ms: null,
+  },
+  {
+    key: "solve",
+    verdict: "partial",
+    score: 5,
+    reasoning: "Partly.",
+    evidence: null,
+    start_ms: null,
+    end_ms: null,
+  },
+  {
+    key: "upsell",
+    verdict: "not_applicable",
+    score: 0,
+    reasoning: "n/a",
+    evidence: null,
+    start_ms: null,
+    end_ms: null,
+  },
 ];
 
 const input = (
@@ -54,11 +87,17 @@ const input = (
 
 describe("allowedVerdicts", () => {
   it("offers partial only on scale criteria and n/a only where allowed", () => {
-    const [greet, verify, solve, upsell] = def.sections.flatMap((s) => s.criteria);
+    const [greet, verify, solve, upsell] = def.sections.flatMap(
+      (s) => s.criteria,
+    );
     expect(allowedVerdicts(greet!)).toEqual(["met", "not_met"]);
     expect(allowedVerdicts(verify!)).toEqual(["met", "not_met"]);
     expect(allowedVerdicts(solve!)).toEqual(["met", "partial", "not_met"]);
-    expect(allowedVerdicts(upsell!)).toEqual(["met", "not_met", "not_applicable"]);
+    expect(allowedVerdicts(upsell!)).toEqual([
+      "met",
+      "not_met",
+      "not_applicable",
+    ]);
   });
 });
 
@@ -94,8 +133,12 @@ describe("validateReview", () => {
   it("requires partial points strictly between 0 and the maximum", () => {
     for (const pts of [null, 0, 10, 12, Number.NaN])
       expect(
-        validateReview(def, [full[0]!, full[1]!, input("solve", "partial", pts), full[3]!])
-          .solve,
+        validateReview(def, [
+          full[0]!,
+          full[1]!,
+          input("solve", "partial", pts),
+          full[3]!,
+        ]).solve,
       ).toMatch(/Partial points/);
   });
 
@@ -133,10 +176,16 @@ describe("reviewJudgements", () => {
 
   it("scores a reviewer's override with the scorecard's rules", () => {
     // The AI auto-failed the call on the critical criterion; the reviewer disagrees.
-    const ai = scoreEvaluation(def, 80, reviewJudgements(
-      base.map((b) => input(b.key, b.verdict, b.verdict === "partial" ? b.score : null)),
-      base,
-    ));
+    const ai = scoreEvaluation(
+      def,
+      80,
+      reviewJudgements(
+        base.map((b) =>
+          input(b.key, b.verdict, b.verdict === "partial" ? b.score : null),
+        ),
+        base,
+      ),
+    );
     expect(ai.autoFailed).toBe(true);
     expect(ai.pct).toBe(0);
 
@@ -179,11 +228,26 @@ describe("computeCalibration", () => {
       {
         callId: "c1",
         reviews: [
-          { reviewerId: "amina", pct: 80, verdicts: { greet: "met", verify: "met", solve: "partial" } },
-          { reviewerId: "baraka", pct: 60, verdicts: { greet: "met", verify: "not_met", solve: "partial" } },
-          { reviewerId: "chausiku", pct: 70, verdicts: { greet: "met", verify: "met", solve: "met" } },
+          {
+            reviewerId: "amina",
+            pct: 80,
+            verdicts: { greet: "met", verify: "met", solve: "partial" },
+          },
+          {
+            reviewerId: "baraka",
+            pct: 60,
+            verdicts: { greet: "met", verify: "not_met", solve: "partial" },
+          },
+          {
+            reviewerId: "chausiku",
+            pct: 70,
+            verdicts: { greet: "met", verify: "met", solve: "met" },
+          },
         ],
-        ai: { pct: 75, verdicts: { greet: "met", verify: "met", solve: "met" } },
+        ai: {
+          pct: 75,
+          verdicts: { greet: "met", verify: "met", solve: "met" },
+        },
       },
     ]);
     const call = r.calls[0]!;
@@ -208,16 +272,19 @@ describe("computeCalibration", () => {
   });
 
   it("leaves consensus empty on an even split and skips it in the stats", () => {
-    const r = computeCalibration(["verify"], [
-      {
-        callId: "c1",
-        reviews: [
-          { reviewerId: "a", pct: 100, verdicts: { verify: "met" } },
-          { reviewerId: "b", pct: 0, verdicts: { verify: "not_met" } },
-        ],
-        ai: null,
-      },
-    ]);
+    const r = computeCalibration(
+      ["verify"],
+      [
+        {
+          callId: "c1",
+          reviews: [
+            { reviewerId: "a", pct: 100, verdicts: { verify: "met" } },
+            { reviewerId: "b", pct: 0, verdicts: { verify: "not_met" } },
+          ],
+          ai: null,
+        },
+      ],
+    );
     expect(r.calls[0]!.criteria[0]!.consensus).toBeNull();
     expect(r.calls[0]!.agreement).toBe(0.5);
     expect(r.reviewers.every((x) => x.agreement === null)).toBe(true);
@@ -225,9 +292,88 @@ describe("computeCalibration", () => {
   });
 
   it("handles a session nobody scored", () => {
-    const r = computeCalibration(keys, [{ callId: "c1", reviews: [], ai: null }]);
+    const r = computeCalibration(keys, [
+      { callId: "c1", reviews: [], ai: null },
+    ]);
     expect(r.agreement).toBeNull();
     expect(r.reviewers).toEqual([]);
     expect(r.calls[0]!.meanPct).toBeNull();
+  });
+});
+
+describe("changedFromBase", () => {
+  it("counts a new verdict, or new points on a partial verdict, as a change", () => {
+    const met = { verdict: "met" as const, score: 5 };
+    const half = { verdict: "partial" as const, score: 5 };
+    expect(changedFromBase({ verdict: "met", points: null }, met)).toBe(false);
+    expect(changedFromBase({ verdict: "not_met", points: null }, met)).toBe(
+      true,
+    );
+    expect(changedFromBase({ verdict: "partial", points: 5 }, half)).toBe(
+      false,
+    );
+    expect(changedFromBase({ verdict: "partial", points: 7.5 }, half)).toBe(
+      true,
+    );
+    expect(changedFromBase({ verdict: "met", points: null }, undefined)).toBe(
+      true,
+    );
+  });
+});
+
+describe("validateReview against the score being revised", () => {
+  const unchanged = [
+    input("greet", "met"),
+    input("verify", "not_met"),
+    input("solve", "partial", 5),
+    input("upsell", "not_applicable"),
+  ];
+
+  it("accepts the score as it stands with no comments (an approval)", () => {
+    expect(validateReview(def, unchanged, base)).toEqual({});
+  });
+
+  it("requires a reason for every change", () => {
+    const changed = [
+      input("greet", "not_met"),
+      input("verify", "met", null, "Confirmed the account number at 1:10."),
+      input("solve", "partial", 8),
+      input("upsell", "not_applicable"),
+    ];
+    expect(validateReview(def, changed, base)).toEqual({
+      greet: "Say why you changed it",
+      solve: "Say why you changed it",
+    });
+  });
+
+  it("treats a blank comment as no reason", () => {
+    const changed = [
+      ...unchanged.slice(1),
+      input("greet", "not_met", null, "   "),
+    ];
+    expect(validateReview(def, changed, base)).toEqual({
+      greet: "Say why you changed it",
+    });
+  });
+
+  it("asks for no reasons when there is nothing to compare with (blind calibration)", () => {
+    const changed = [
+      input("greet", "not_met"),
+      input("verify", "met"),
+      input("solve", "partial", 8),
+      input("upsell", "not_applicable"),
+    ];
+    expect(validateReview(def, changed)).toEqual({});
+  });
+
+  it("reports a broken value before a missing reason", () => {
+    const changed = [
+      ...unchanged.slice(0, 2),
+      input("solve", "partial", 10),
+      unchanged[3]!,
+    ];
+    expect(validateReview(def, changed, base)).toEqual({
+      solve: "Partial points must be more than 0 and less than 10",
+    });
   });
 });

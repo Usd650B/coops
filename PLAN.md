@@ -437,7 +437,34 @@ built into the existing product. Decisions taken with the user:
       sortable columns, 50 per page, bulk actions (audit, retry, change agent, export CSV, delete), saved
       views per person (`saved_filters`), old `?status=waiting` links still work. Function `calls_page`
       (migration `20261211000700`). CSV cells that start like a formula are escaped.
-- [ ] Call audit workspace: no transcript, results jump to the recording time, review actions.
+- [x] Call audit workspace (`/calls/[id]`): header with call ID, agent, date, duration, department, QA
+      score and compliance, and the actions Play recording, Download (exports only, a 5-minute signed
+      link, logged), Review evaluation, Export report. Left: the recording with every timed result
+      marked along it and a "Moments in the call" list (the playing one is highlighted); `?t=` links
+      start there. Right: overall result (pass mark, critical rule, compliance failure), critical
+      failures kept apart from deductions, human review, category scores, compliance results (with the
+      finding review), every criterion with its reason and a time link, AI observations (summary,
+      sentiment, resolution, communication, strengths, areas to improve), coaching recommendations,
+      call details, and the call's history (scores, reviews, decisions, disputes, acknowledgements; for
+      owners and admins also plays, downloads, retries, agent changes and report prints from the audit
+      log). Loader `src/lib/calls/call-audit.ts`, pure helpers `src/lib/calls/audit-view.ts`.
+- [x] Human review: approve the AI's evaluation as it stands (`approveScore`: a reviewer's score with the
+      same verdicts, refused while the agent's dispute is open) or review it, where every changed verdict
+      or partial points needs a reason (checked in the browser and again on the server). The AI's score
+      stays on record; reviewer, time and changes show on the call and in its history. After saving,
+      the reviewer returns to the call.
+- [x] Printable report (`/calls/[id]/report`, exports only): result, critical failures, category scores,
+      compliance, criteria with reasons and times, observations, coaching and history. "Print or save as
+      PDF", and a print from the browser menu, are logged (`call.report_exported`). The sidebar and top
+      bar are hidden and colours forced light when printing.
+- [ ] Not clicked through: approving or saving a review, a finding decision, playing or downloading the
+      recording, printing (each writes to the shared database or downloads a file). No call is scored
+      yet, so the scored workspace, review mode and report were checked with made-up data on a temporary
+      local page (removed): layout at 1440px and 375px, review mode, the approve dialog opening and
+      closing, the report. Real calls checked: a prepared call, a failed call, `?t=`, the report's
+      "no report yet".
+- [ ] Agents' own acknowledge and dispute controls on the call page are still not wired (they weren't
+      before either; the server actions exist). Belongs with the coaching / agent profile work.
 - [ ] Agent performance, agent profiles and leaderboard (ranking weights, minimum sample, previous rank,
       methodology).
 - [ ] Quality overview dashboard.

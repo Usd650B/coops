@@ -107,7 +107,80 @@ export async function submitReview(
 ): Promise<Result<{ nextCallId: string | null }>> {
   const parsed = reviewSchema.safeParse(payload);
   if (!parsed.success) return { ok: false, message: "Invalid review." };
-  const p = parsed.data;
+  return saveReview(callId, parsed.data, "review");
+}
+
+/**
+ * Approves the AI's score as it stands: a reviewer's score with the same verdicts and points,
+ * so the call records who checked it and when. The AI's score stays on record. A score the
+ * agent disputed needs a full review, where the dispute is settled.
+ */
+export async function approveScore(
+  callId: string,
+  baseEvaluationId: string,
+): Promise<Result> {
+  if (!uuid.safeParse(baseEvaluationId).success)
+    return { ok: false, message: "Invalid score." };
+  const ctx = await callFor(callId, "reviews.score");
+  if (!ctx)
+    return { ok: false, message: "You don't have permission to review calls." };
+  if (ctx.call.final_evaluation_id !== baseEvaluationId)
+    return {
+      ok: false,
+      message:
+        "This call was scored again. Reload the page to see the latest score.",
+    };
+  const admin = createAdminClient();
+  const [{ data: base }, { data: scores }, { count: openDisputes }] =
+    await Promise.all([
+      admin
+        .from("evaluations")
+        .select("id, kind, summary")
+        .eq("id", baseEvaluationId)
+        .eq("call_id", callId)
+        .maybeSingle(),
+      admin
+        .from("criterion_scores")
+        .select("criterion_key, verdict, score")
+        .eq("evaluation_id", baseEvaluationId),
+      admin
+        .from("disputes")
+        .select("id", { count: "exact", head: true })
+        .eq("evaluation_id", baseEvaluationId)
+        .eq("status", "open"),
+    ]);
+  if (!base || !scores?.length)
+    return { ok: false, message: "Score not found." };
+  if (base.kind !== "ai")
+    return { ok: false, message: "This score has already been reviewed." };
+  if (openDisputes)
+    return {
+      ok: false,
+      message:
+        "The agent disputed this score. Review it instead, so the dispute is settled.",
+    };
+  return saveReview(
+    callId,
+    {
+      baseEvaluationId,
+      summary: base.summary,
+      criteria: scores.map((s) => ({
+        key: s.criterion_key,
+        verdict: s.verdict,
+        points: s.verdict === "partial" ? Number(s.score) : null,
+        comment: null,
+      })),
+      disputes: [],
+    },
+    "approve",
+  );
+}
+
+async function saveReview(
+  callId: string,
+  p: ReviewPayload,
+  mode: "review" | "approve",
+): Promise<Result<{ nextCallId: string | null }>> {
   const ctx = await callFor(callId, "reviews.score");
   if (!ctx)
     return { ok: false, message: "You don't have permission to review calls." };
@@ -148,7 +221,16 @@ export async function submitReview(
     return { ok: false, message: "This call's scorecard can't be read." };
 
   const inputs: ReviewInput[] = p.criteria;
-  const errors = validateReview(def.data, inputs);
+  // A reviewer must say why for every change; an approval changes nothing.
+  const errors = validateReview(
+    def.data,
+    inputs,
+    (baseScores ?? []).map((s) => ({
+      key: s.criterion_key,
+      verdict: s.verdict,
+      score: Number(s.score),
+    })),
+  );
   const decisions = new Map(p.disputes.map((d) => [d.id, d]));
   for (const d of openDisputes ?? [])
     if (!decisions.has(d.id))
@@ -156,7 +238,11 @@ export async function submitReview(
   if (Object.keys(errors).length)
     return {
       ok: false,
-      message: errors[""] ?? "Check the highlighted criteria.",
+      message:
+        errors[""] ??
+        (mode === "approve"
+          ? "This score can't be approved as it stands. Choose Review evaluation instead."
+          : "Check the highlighted criteria."),
       errors,
     };
 
@@ -302,7 +388,7 @@ export async function submitReview(
     (c) => aiByKey.get(c.key) && aiByKey.get(c.key) !== c.verdict,
   ).length;
   await audit({
-    action: "call.reviewed",
+    action: mode === "approve" ? "call.approved" : "call.reviewed",
     actorId: user.id,
     orgId: call.org_id,
     entityType: "call",
@@ -317,7 +403,7 @@ export async function submitReview(
   revalidatePath(`/app/${org.slug}/alerts`);
   return {
     ok: true,
-    message: `Review saved: ${result.pct}%${result.passed ? ", pass" : ", fail"}.`,
+    message: `${mode === "approve" ? "Evaluation approved" : "Review saved"}: ${result.pct}%${result.passed ? ", pass" : ", fail"}.`,
     nextCallId: await nextInQueue(admin, call.org_id, user.id, callId),
   };
 }
