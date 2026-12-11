@@ -3,7 +3,6 @@
 import Link from "next/link";
 import { useTheme } from "next-themes";
 import {
-  ChevronsUpDown,
   LogOut,
   Monitor,
   Moon,
@@ -37,28 +36,27 @@ export function UserMenu({
   const { theme, setTheme } = useTheme();
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent focus-visible:ring-ring/50 flex w-full items-center gap-2.5 rounded-lg p-2 text-left transition-colors outline-none focus-visible:ring-2">
+      <DropdownMenuTrigger className="focus-visible:ring-ring/50 hover:ring-border data-[state=open]:ring-border rounded-full ring-2 ring-transparent transition-shadow outline-none focus-visible:ring-2">
         <Avatar className="size-8">
           {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
           <AvatarFallback className="bg-foreground text-background text-[11px] font-semibold">
             {initials(user.name ?? user.email)}
           </AvatarFallback>
         </Avatar>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm leading-tight font-medium">
-            {user.name ?? user.email}
-          </span>
-          <span className="text-muted-foreground block truncate text-xs leading-tight">
-            {user.email}
-          </span>
-        </span>
-        <ChevronsUpDown
-          className="text-muted-foreground size-4 shrink-0"
-          aria-hidden="true"
-        />
         <span className="sr-only">Account menu</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" side="top" className="w-60">
+      <DropdownMenuContent align="end" className="w-60">
+        <DropdownMenuLabel className="grid gap-0.5 font-normal">
+          <span className="truncate text-sm font-medium">
+            {user.name ?? user.email}
+          </span>
+          {user.name && (
+            <span className="text-muted-foreground truncate text-xs">
+              {user.email}
+            </span>
+          )}
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
           <Link href={`/app/${orgSlug}/settings/account`}>
             <UserRound aria-hidden="true" /> Account

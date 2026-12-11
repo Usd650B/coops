@@ -15,7 +15,8 @@ import {
 import { requireOrg, getProfile } from "@/lib/auth/session";
 import { can } from "@/lib/orgs/roles";
 import { createClient } from "@/lib/supabase/server";
-import { num, resolvePeriod } from "@/lib/analytics/period";
+import { num } from "@/lib/analytics/period";
+import { pagePeriod } from "@/lib/analytics/period-server";
 import { cn } from "@/lib/utils";
 import type { CallStatus } from "@/lib/supabase/database.types";
 import { PageBody, PageHeader } from "@/components/app/page-header";
@@ -38,7 +39,7 @@ export default async function DashboardPage({
   ]);
   const firstName = profile?.full_name?.split(" ")[0];
   const supabase = await createClient();
-  const period = resolvePeriod("30d");
+  const period = await pagePeriod();
   const count = (statuses: CallStatus[]) =>
     supabase
       .from("calls")

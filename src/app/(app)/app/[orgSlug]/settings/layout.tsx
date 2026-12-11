@@ -13,8 +13,11 @@ export default async function SettingsLayout({
   const { organization: org, role } = await requireOrg(orgSlug);
   return (
     <>
-      <PageHeader title="Settings" description={org.name} />
-      <div className="grid gap-8 px-6 py-8 lg:grid-cols-[200px_1fr] lg:px-10">
+      <PageHeader
+        title="Administration"
+        description={`People, phone systems and company settings for ${org.name}.`}
+      />
+      <div className="grid gap-8 px-4 pt-4 pb-10 sm:px-6 lg:grid-cols-[190px_1fr] lg:px-8">
         <SettingsNav slug={org.slug} role={role} />
         <div className="min-w-0">{children}</div>
       </div>

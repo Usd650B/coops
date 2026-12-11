@@ -5,14 +5,8 @@ import { z } from "zod";
 import { requireOrg, requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/orgs/roles";
-import {
-  bucketDates,
-  delta,
-  num,
-  orgUtcOffsetHours,
-  rate,
-  resolvePeriod,
-} from "@/lib/analytics/period";
+import { bucketDates, delta, num, orgUtcOffsetHours, rate } from "@/lib/analytics/period";
+import { pagePeriod } from "@/lib/analytics/period-server";
 import { criterionInfo, criterionLabel } from "@/lib/analytics/criteria";
 import { defaultPassMark } from "@/lib/analytics/scope";
 import { orgPeople } from "@/lib/reviews/people";
@@ -24,7 +18,6 @@ import {
   type CriterionStat,
 } from "@/lib/coaching/coaching";
 import { PageBody, PageHeader } from "@/components/app/page-header";
-import { ReportFilters } from "@/components/app/report-filters";
 import { ScoreTrendChart, ShareBar } from "@/components/app/charts";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -80,7 +73,7 @@ export default async function AgentCoachingPage({
   const self = agent.user_id === user.id;
   if (!coach && !self) notFound();
 
-  const period = resolvePeriod(sp.p);
+  const period = await pagePeriod(sp.p);
   const range = { p_org: org.id, p_from: period.from, p_to: period.to };
   const [
     { data: cur },
@@ -230,8 +223,6 @@ export default async function AgentCoachingPage({
         }
       />
       <PageBody className="grid gap-6">
-        <ReportFilters period={period.key} />
-
         <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="bg-card rounded-xl border p-4">
             <dt className="text-muted-foreground text-sm">Scored calls</dt>

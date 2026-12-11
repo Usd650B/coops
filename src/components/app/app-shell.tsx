@@ -2,26 +2,25 @@
 
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
-import { Menu, Search } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { toast } from "sonner";
-import { Logo } from "@/components/brand/logo";
-import { Button } from "@/components/ui/button";
+import { Logo, LogoMark } from "@/components/brand/logo";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
-import { Badge } from "@/components/ui/badge";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
 import { can } from "@/lib/orgs/roles";
 import { cn } from "@/lib/utils";
 import type { OrgRole } from "@/lib/supabase/database.types";
-import {
-  ALL_NAV_ITEMS,
-  CURRENT_PHASE,
-  FOOTER_NAV,
-  NAV_SECTIONS,
-  type NavItem,
-} from "./nav";
-import { OrgSwitcher } from "./org-switcher";
-import { UserMenu } from "./user-menu";
+import type { PeriodKey } from "@/lib/analytics/period";
+import { activeItem, ALL_NAV_ITEMS, NAV_SECTIONS, type NavItem } from "./nav";
 import { CommandPalette } from "./command-palette";
+import { TopBar } from "./top-bar";
+import { SIDEBAR_COOKIE } from "./shell-prefs";
 
 export type ShellOrg = {
   id: string;
@@ -44,18 +43,35 @@ export function AppShell({
   current,
   orgs,
   user,
+  collapsed: initiallyCollapsed,
+  savedPeriod,
+  openAlerts,
   children,
 }: {
   current: ShellOrg;
   orgs: ShellOrg[];
   user: ShellUser;
+  collapsed: boolean;
+  savedPeriod: PeriodKey;
+  openAlerts: number;
   children: React.ReactNode;
 }) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [collapsed, setCollapsed] = useState(initiallyCollapsed);
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const router = useRouter();
+
+  const toggleCollapsed = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    document.cookie = `${SIDEBAR_COOKIE}=${next ? "collapsed" : "expanded"}; path=/; max-age=31536000; samesite=lax`;
+  };
+  const toggleRef = useRef(toggleCollapsed);
+  useEffect(() => {
+    toggleRef.current = toggleCollapsed;
+  });
 
   // One-shot toasts passed via ?toast=key after redirects.
   useEffect(() => {
@@ -70,7 +86,7 @@ export function AppShell({
     }
   }, [searchParams, pathname, router]);
 
-  // Global shortcuts: ⌘K / Ctrl+K palette, "g" then a letter to navigate.
+  // Global shortcuts: ⌘K / Ctrl+K palette, "g" then a letter to navigate, "[" to fold the sidebar.
   useEffect(() => {
     let pendingG = 0;
     const onKey = (e: KeyboardEvent) => {
@@ -85,13 +101,20 @@ export function AppShell({
         return;
       }
       if (typing || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.key === "[") {
+        e.preventDefault();
+        toggleRef.current();
+        return;
+      }
       if (e.key === "g") {
         pendingG = Date.now();
         return;
       }
       if (Date.now() - pendingG < 1000) {
         const item = ALL_NAV_ITEMS.find(
-          (i) => i.shortcut === `G ${e.key.toUpperCase()}`,
+          (i) =>
+            i.shortcut === `G ${e.key.toUpperCase()}` &&
+            (!i.permission || can(current.role, i.permission)),
         );
         if (item) {
           e.preventDefault();
@@ -102,158 +125,192 @@ export function AppShell({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [router, current.slug]);
+  }, [router, current.slug, current.role]);
 
+  const active = activeItem(pathname, current.slug);
   const visible = (items: NavItem[]) =>
     items.filter(
       (item) => !item.permission || can(current.role, item.permission),
     );
 
-  const navLink = (item: NavItem) => {
-    const href = item.href(current.slug);
-    const active =
-      href === `/app/${current.slug}`
-        ? pathname === href
-        : pathname.startsWith(href);
-    const soon = (item.phase ?? 0) > CURRENT_PHASE;
-    return (
-      <Link
-        key={item.label}
-        href={href}
-        onClick={() => setMobileOpen(false)}
-        aria-current={active ? "page" : undefined}
+  const sidebar = (folded: boolean) => (
+    <nav aria-label="Main" className="flex h-full flex-col">
+      <div
         className={cn(
-          "group relative flex h-9 items-center gap-3 rounded-lg px-2.5 text-sm transition-colors",
-          active
-            ? "bg-background text-foreground font-medium shadow-[0_1px_2px_rgb(0_0_0/0.06),0_0_0_1px_var(--sidebar-border)]"
-            : "text-muted-foreground hover:bg-sidebar-accent hover:text-foreground",
+          "flex h-14 shrink-0 items-center gap-2 pr-2 pl-4",
+          folded && "flex-col justify-center gap-1 px-0 pt-3 h-auto",
         )}
       >
-        {active && (
-          <span
-            aria-hidden="true"
-            className="bg-brand absolute top-2 bottom-2 -left-3 w-1 rounded-r-full"
-          />
-        )}
-        <item.icon
-          className={cn(
-            "size-[18px] shrink-0",
-            active
-              ? "text-brand-ink"
-              : "text-muted-foreground group-hover:text-foreground",
-          )}
-          strokeWidth={active ? 2.25 : 1.75}
-          aria-hidden="true"
-        />
-        <span className="flex-1 truncate">{item.label}</span>
-        {soon && (
-          <Badge
-            variant="outline"
-            className="px-1.5 py-0 text-[10px] font-normal"
-          >
-            Soon
-          </Badge>
-        )}
-      </Link>
-    );
-  };
-
-  const sidebar = (
-    <nav aria-label="Main" className="flex h-full flex-col">
-      <div className="grid gap-4 px-3 pt-5 pb-4">
         <Link
           href={`/app/${current.slug}`}
-          className="w-fit rounded-md px-2.5"
+          className="rounded-md"
           aria-label="Coops dashboard"
         >
-          <Logo />
+          {folded ? <LogoMark className="size-7" /> : <Logo />}
         </Link>
-        <OrgSwitcher current={current} orgs={orgs} />
         <button
           type="button"
-          onClick={() => setPaletteOpen(true)}
-          className="text-muted-foreground hover:text-foreground hover:bg-sidebar-accent flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors"
+          onClick={toggleCollapsed}
+          aria-label={folded ? "Expand sidebar" : "Collapse sidebar"}
+          title={folded ? "Expand sidebar  [" : "Collapse sidebar  ["}
+          className={cn(
+            "text-muted-foreground hover:bg-sidebar-accent hover:text-sidebar-foreground hidden size-8 place-items-center rounded-md transition-colors lg:grid",
+            !folded && "ml-auto",
+          )}
         >
-          <Search className="size-4" aria-hidden="true" />
-          <span className="flex-1 text-left">Search</span>
-          <kbd className="border-sidebar-border bg-background text-muted-foreground rounded border px-1.5 py-px font-mono text-[10px]">
-            ⌘K
-          </kbd>
+          {folded ? (
+            <PanelLeftOpen className="size-[17px]" aria-hidden="true" />
+          ) : (
+            <PanelLeftClose className="size-[17px]" aria-hidden="true" />
+          )}
         </button>
       </div>
 
-      <div className="flex-1 space-y-6 overflow-y-auto px-3 py-2">
-        {NAV_SECTIONS.map((section, si) => {
+      <div
+        className={cn(
+          "flex-1 space-y-5 overflow-y-auto pt-2 pb-4",
+          folded ? "px-2" : "px-3",
+        )}
+      >
+        {NAV_SECTIONS.map((section) => {
           const items = visible(section.items);
           if (!items.length) return null;
           return (
-            <div key={si} className="grid gap-1">
-              {section.title && (
-                <p className="text-muted-foreground/80 px-2.5 pb-1 text-[11px] font-semibold tracking-[0.08em] uppercase">
+            <div key={section.title} className="grid gap-0.5">
+              {folded ? (
+                <div
+                  aria-hidden="true"
+                  className="bg-sidebar-border mx-2 mb-1 h-px first:hidden"
+                />
+              ) : (
+                <p className="text-muted-foreground px-2.5 pb-1 text-[11px] font-medium tracking-[0.08em] uppercase">
                   {section.title}
                 </p>
               )}
-              {items.map(navLink)}
+              {items.map((item) => (
+                <NavLink
+                  key={item.label}
+                  item={item}
+                  slug={current.slug}
+                  active={item === active}
+                  folded={folded}
+                  onNavigate={() => setMobileOpen(false)}
+                />
+              ))}
             </div>
           );
         })}
-      </div>
-
-      <div className="border-sidebar-border grid gap-1 border-t px-3 pt-3 pb-4">
-        {visible(FOOTER_NAV).map(navLink)}
-        <UserMenu user={user} orgSlug={current.slug} />
       </div>
     </nav>
   );
 
   return (
-    <div className="min-h-dvh lg:grid lg:grid-cols-[260px_1fr]">
-      <a
-        href="#main"
-        className="bg-foreground text-background sr-only z-50 rounded px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
+    <TooltipProvider delayDuration={150}>
+      <div
+        className={cn(
+          "min-h-dvh lg:grid",
+          collapsed ? "lg:grid-cols-[64px_1fr]" : "lg:grid-cols-[244px_1fr]",
+        )}
       >
-        Skip to content
-      </a>
-      <aside className="bg-sidebar border-sidebar-border sticky top-0 hidden h-dvh border-r lg:block">
-        {sidebar}
-      </aside>
-
-      <header className="bg-background/80 sticky top-0 z-30 flex items-center gap-2 border-b px-4 py-2 backdrop-blur lg:hidden">
-        <Button
-          variant="ghost"
-          size="icon"
-          onClick={() => setMobileOpen(true)}
-          aria-label="Open navigation"
+        <a
+          href="#main"
+          className="bg-foreground text-background sr-only z-50 rounded px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2"
         >
-          <Menu />
-        </Button>
-        <Logo />
-        <Button
-          variant="ghost"
-          size="icon"
-          className="ml-auto"
-          onClick={() => setPaletteOpen(true)}
-          aria-label="Search"
-        >
-          <Search />
-        </Button>
-      </header>
-      <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
-        <SheetContent side="left" className="bg-sidebar w-[280px] p-0">
-          <SheetTitle className="sr-only">Navigation</SheetTitle>
-          {sidebar}
-        </SheetContent>
-      </Sheet>
+          Skip to content
+        </a>
+        {/* The navigation is always navy, in light and dark mode alike. */}
+        <aside className="dark bg-sidebar text-sidebar-foreground border-sidebar-border sticky top-0 hidden h-dvh border-r lg:block">
+          {sidebar(collapsed)}
+        </aside>
+        <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
+          <SheetContent
+            side="left"
+            className="dark bg-sidebar text-sidebar-foreground w-[272px] border-none p-0"
+          >
+            <SheetTitle className="sr-only">Navigation</SheetTitle>
+            {sidebar(false)}
+          </SheetContent>
+        </Sheet>
 
-      <main id="main" className="min-w-0">
-        {children}
-      </main>
-      <CommandPalette
-        open={paletteOpen}
-        onOpenChange={setPaletteOpen}
-        current={current}
-        orgs={orgs}
+        <div className="flex min-w-0 flex-col">
+          <TopBar
+            current={current}
+            orgs={orgs}
+            user={user}
+            savedPeriod={savedPeriod}
+            openAlerts={openAlerts}
+            onOpenMenu={() => setMobileOpen(true)}
+            onSearch={() => setPaletteOpen(true)}
+          />
+          <main id="main" className="min-w-0 flex-1">
+            {children}
+          </main>
+        </div>
+        <CommandPalette
+          open={paletteOpen}
+          onOpenChange={setPaletteOpen}
+          current={current}
+          orgs={orgs}
+        />
+      </div>
+    </TooltipProvider>
+  );
+}
+
+function NavLink({
+  item,
+  slug,
+  active,
+  folded,
+  onNavigate,
+}: {
+  item: NavItem;
+  slug: string;
+  active: boolean;
+  folded: boolean;
+  onNavigate: () => void;
+}) {
+  const link = (
+    <Link
+      href={item.href(slug)}
+      onClick={onNavigate}
+      aria-current={active ? "page" : undefined}
+      aria-label={folded ? item.label : undefined}
+      className={cn(
+        "group relative flex h-8 items-center gap-3 rounded-md px-2.5 text-[13px] transition-colors",
+        folded && "h-9 justify-center px-0",
+        active
+          ? "bg-sidebar-accent text-sidebar-foreground font-medium"
+          : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+      )}
+    >
+      {active && (
+        <span
+          aria-hidden="true"
+          className={cn(
+            "bg-brand absolute top-1.5 bottom-1.5 w-[3px] rounded-r-full",
+            folded ? "-left-2" : "-left-3",
+          )}
+        />
+      )}
+      <item.icon
+        className={cn(
+          "size-[17px] shrink-0",
+          active ? "text-brand" : "group-hover:text-sidebar-foreground",
+        )}
+        strokeWidth={active ? 2.1 : 1.8}
+        aria-hidden="true"
       />
-    </div>
+      {!folded && <span className="flex-1 truncate">{item.label}</span>}
+    </Link>
+  );
+  if (!folded) return link;
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>{link}</TooltipTrigger>
+      <TooltipContent side="right" sideOffset={8}>
+        {item.label}
+      </TooltipContent>
+    </Tooltip>
   );
 }

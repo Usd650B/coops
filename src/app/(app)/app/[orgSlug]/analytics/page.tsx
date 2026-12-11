@@ -3,14 +3,8 @@ import { BarChart3, ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { requireOrg, requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/orgs/roles";
-import {
-  bucketDates,
-  delta,
-  num,
-  orgUtcOffsetHours,
-  rate,
-  resolvePeriod,
-} from "@/lib/analytics/period";
+import { bucketDates, delta, num, orgUtcOffsetHours, rate } from "@/lib/analytics/period";
+import { pagePeriod } from "@/lib/analytics/period-server";
 import { criterionInfo, criterionLabel } from "@/lib/analytics/criteria";
 import { defaultPassMark, reportScope } from "@/lib/analytics/scope";
 import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
@@ -97,7 +91,7 @@ export default async function AnalyticsPage({
   const [{ orgSlug }, sp] = await Promise.all([params, searchParams]);
   const { organization: org, role } = await requireOrg(orgSlug);
   const user = await requireUser();
-  const period = resolvePeriod(sp.p);
+  const period = await pagePeriod(sp.p);
   const scope = await reportScope(org.id, role, user.id, sp.agent);
   const supabase = await createClient();
   const agentArg = scope.agentId ?? null;
@@ -172,7 +166,6 @@ export default async function AnalyticsPage({
 
   const filters = (
     <ReportFilters
-      period={period.key}
       agents={scope.self ? undefined : scope.agents}
       agentId={scope.agentId}
     />

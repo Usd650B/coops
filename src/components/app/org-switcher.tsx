@@ -24,25 +24,25 @@ export function OrgSwitcher({
 }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="border-sidebar-border bg-background hover:border-foreground/20 data-[state=open]:border-foreground/20 focus-visible:ring-ring/50 flex w-full items-center gap-2.5 rounded-xl border p-2 text-left shadow-[0_1px_2px_rgb(0_0_0/0.04)] transition-colors outline-none focus-visible:ring-2">
-        <span className="bg-brand text-brand-foreground grid size-8 shrink-0 place-items-center rounded-lg text-xs font-semibold">
+      <DropdownMenuTrigger className="hover:bg-muted data-[state=open]:bg-muted focus-visible:ring-ring/50 flex h-9 max-w-56 items-center gap-2 rounded-md px-1.5 text-left transition-colors outline-none focus-visible:ring-2">
+        <span className="bg-ink text-brand grid size-6 shrink-0 place-items-center rounded text-[10px] font-semibold dark:bg-brand dark:text-ink">
           {initials(current.name)}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm leading-tight font-semibold">
+        <span className="hidden min-w-0 md:block">
+          <span className="block truncate text-sm leading-tight font-medium">
             {current.name}
           </span>
-          <span className="text-muted-foreground block text-xs leading-tight">
+          <span className="text-muted-foreground block text-[11px] leading-tight">
             {ROLE_LABELS[current.role]}
           </span>
         </span>
         <ChevronsUpDown
-          className="text-muted-foreground size-4"
+          className="text-muted-foreground size-3.5 shrink-0"
           aria-hidden="true"
         />
         <span className="sr-only">Switch organization</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" className="w-64">
+      <DropdownMenuContent align="end" className="w-64">
         <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
           Organizations
         </DropdownMenuLabel>

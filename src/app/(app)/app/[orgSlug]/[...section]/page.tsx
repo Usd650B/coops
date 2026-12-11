@@ -4,7 +4,7 @@ import { requireOrg } from "@/lib/auth/session";
 import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
 import { ALL_NAV_ITEMS } from "@/components/app/nav";
 
-/** Placeholder for app sections that land in later build phases. */
+/** Placeholder for sidebar pages that are not built yet. */
 export default async function UpcomingSection({
   params,
 }: {
@@ -22,7 +22,7 @@ export default async function UpcomingSection({
         <EmptyState
           icon={Construction}
           title={`${item.label} is on the way`}
-          description={`This area is scheduled for build phase ${item.phase}. Everything you set up now carries over.`}
+          description="This page is still being built. Everything you set up elsewhere carries over."
         />
       </PageBody>
     </>

@@ -8,6 +8,13 @@ export const PERIODS = [
 
 export type PeriodKey = (typeof PERIODS)[number]["key"];
 
+/** Cookie holding the reporting period picked in the top bar; a page's ?p= overrides it. */
+export const PERIOD_COOKIE = "coops_period";
+
+export function isPeriodKey(v: unknown): v is PeriodKey {
+  return PERIODS.some((p) => p.key === v);
+}
+
 export type Period = {
   key: PeriodKey;
   days: number;
@@ -21,7 +28,10 @@ export type Period = {
 
 const DAY = 86_400_000;
 
-export function resolvePeriod(key: string | undefined, now = new Date()): Period {
+export function resolvePeriod(
+  key: string | undefined,
+  now = new Date(),
+): Period {
   const p = PERIODS.find((x) => x.key === key) ?? PERIODS[1];
   const to = now.getTime();
   const from = to - p.days * DAY;
@@ -42,7 +52,10 @@ export function rate(n: number, d: number): number | null {
 }
 
 /** Change between two values, null when either is missing. */
-export function delta(cur: number | null | undefined, prev: number | null | undefined) {
+export function delta(
+  cur: number | null | undefined,
+  prev: number | null | undefined,
+) {
   if (cur == null || prev == null) return null;
   return Math.round((Number(cur) - Number(prev)) * 10) / 10;
 }
@@ -55,10 +68,13 @@ export function num(v: number | string | null | undefined): number | null {
 
 /** Every bucket start (YYYY-MM-DD) in the period, so a chart shows gaps as gaps. */
 export function bucketDates(period: Period, utcOffsetHours: number): string[] {
-  const local = (iso: string) => new Date(Date.parse(iso) + utcOffsetHours * 3_600_000);
+  const local = (iso: string) =>
+    new Date(Date.parse(iso) + utcOffsetHours * 3_600_000);
   const start = local(period.from);
   const end = local(period.to);
-  const d = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()));
+  const d = new Date(
+    Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()),
+  );
   if (period.bucket === "week") {
     // ISO weeks start on Monday, like date_trunc('week').
     const dow = (d.getUTCDay() + 6) % 7;
@@ -75,5 +91,7 @@ export function bucketDates(period: Period, utcOffsetHours: number): string[] {
 
 /** UTC offset used for an organization's local day (matches public.org_utc_offset). */
 export function orgUtcOffsetHours(country: string | null | undefined): number {
-  return ["RW", "BI", "MW", "ZM", "ZW", "MZ", "CD"].includes(country ?? "") ? 2 : 3;
+  return ["RW", "BI", "MW", "ZM", "ZW", "MZ", "CD"].includes(country ?? "")
+    ? 2
+    : 3;
 }

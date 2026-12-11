@@ -1,8 +1,19 @@
 "use client";
 
 import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useTheme } from "next-themes";
-import { Building2, Moon, Plus, Sun, UserPlus } from "lucide-react";
+import {
+  BookOpen,
+  Building2,
+  Headphones,
+  Moon,
+  Plus,
+  Search,
+  Sun,
+  UserPlus,
+  UsersRound,
+} from "lucide-react";
 import {
   CommandDialog,
   CommandEmpty,
@@ -30,10 +41,13 @@ export function CommandPalette({
 }) {
   const router = useRouter();
   const { resolvedTheme, setTheme } = useTheme();
+  const [query, setQuery] = useState("");
   const go = (href: string) => {
     onOpenChange(false);
+    setQuery("");
     router.push(href);
   };
+  const q = query.trim();
 
   return (
     <CommandDialog
@@ -42,9 +56,43 @@ export function CommandPalette({
       title="Command palette"
       description="Search pages and actions"
     >
-      <CommandInput placeholder="Type a command or search…" />
+      <CommandInput
+        placeholder="Search calls and agents, or jump to a page…"
+        value={query}
+        onValueChange={setQuery}
+      />
       <CommandList>
         <CommandEmpty>No results.</CommandEmpty>
+        {q.length > 1 && (
+          <CommandGroup heading="Search">
+            <CommandItem
+              value={`search calls ${q}`}
+              onSelect={() =>
+                go(`/app/${current.slug}/calls?q=${encodeURIComponent(q)}`)
+              }
+            >
+              <Headphones aria-hidden="true" />
+              <span>
+                Calls matching <strong>{q}</strong>
+              </span>
+              <Search className="ml-auto opacity-50" aria-hidden="true" />
+            </CommandItem>
+            {can(current.role, "calls.view_all") && (
+              <CommandItem
+                value={`search agents ${q}`}
+                onSelect={() =>
+                  go(`/app/${current.slug}/agents?q=${encodeURIComponent(q)}`)
+                }
+              >
+                <UsersRound aria-hidden="true" />
+                <span>
+                  Agents matching <strong>{q}</strong>
+                </span>
+                <Search className="ml-auto opacity-50" aria-hidden="true" />
+              </CommandItem>
+            )}
+          </CommandGroup>
+        )}
         <CommandGroup heading="Go to">
           {ALL_NAV_ITEMS.filter(
             (i) => !i.permission || can(current.role, i.permission),
@@ -70,6 +118,9 @@ export function CommandPalette({
               <UserPlus aria-hidden="true" /> Invite teammates
             </CommandItem>
           )}
+          <CommandItem onSelect={() => go(`/app/${current.slug}/help`)}>
+            <BookOpen aria-hidden="true" /> How scores and rankings work
+          </CommandItem>
           <CommandItem onSelect={() => go("/onboarding?new=1")}>
             <Plus aria-hidden="true" /> Create organization
           </CommandItem>

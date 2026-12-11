@@ -4,7 +4,8 @@ import { CalendarDays, GraduationCap } from "lucide-react";
 import { requireOrg, requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/orgs/roles";
-import { num, resolvePeriod } from "@/lib/analytics/period";
+import { num } from "@/lib/analytics/period";
+import { pagePeriod } from "@/lib/analytics/period-server";
 import { criterionInfo, criterionLabel } from "@/lib/analytics/criteria";
 import { orgPeople } from "@/lib/reviews/people";
 import {
@@ -14,7 +15,6 @@ import {
   type CriterionStat,
 } from "@/lib/coaching/coaching";
 import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
-import { ReportFilters } from "@/components/app/report-filters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -60,7 +60,7 @@ export default async function CoachingPage({
     );
   }
 
-  const period = resolvePeriod(sp.p);
+  const period = await pagePeriod(sp.p);
   const range = { p_org: org.id, p_from: period.from, p_to: period.to };
   const prevRange = { p_org: org.id, p_from: period.prevFrom, p_to: period.from };
   const [
@@ -185,8 +185,6 @@ export default async function CoachingPage({
         description="Who needs help, what to work on, and what you agreed. Agents see their own page, their shared notes and their sessions."
       />
       <PageBody className="grid gap-6">
-        <ReportFilters period={period.key} />
-
         {(planned?.length ?? 0) > 0 && (
           <section className="bg-card rounded-xl border">
             <h2 className="border-b px-4 py-3 font-medium sm:px-5">Planned sessions</h2>

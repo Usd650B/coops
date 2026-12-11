@@ -8,6 +8,8 @@
    Ink #0B0F1A · Paper #F7F5F0 · Lime #D8F679 · pass / alert / review signals
    Lime is a fill colour (buttons, highlights, data). Brand-coloured text uses
    --brand-ink: deep olive on light surfaces (AA), lime itself on dark ones.
+   The product UI is enterprise-neutral: navy text and navigation, white cards
+   on a soft cool-grey page, subtle grey borders, colour reserved for meaning.
    ------------------------------------------------------------------------ */
 :root {
   --ink: #0b0f1a;
@@ -24,8 +26,8 @@
   --logo-ring-b: #f7f5f0;
   --logo-o2: currentColor;
 
-  --radius: 0.625rem;
-  --background: #f7f5f0;
+  --radius: 0.5rem;
+  --background: #f6f7f9;
   --foreground: #0b0f1a;
   --card: #ffffff;
   --card-foreground: #0b0f1a;
@@ -35,15 +37,15 @@
   --popover-foreground: #0b0f1a;
   --primary: #d8f679;
   --primary-foreground: #0b0f1a;
-  --secondary: #ecebe5;
+  --secondary: #eef0f4;
   --secondary-foreground: #0b0f1a;
-  --muted: #ecebe5;
-  --muted-foreground: #5b5f6b;
+  --muted: #f0f2f5;
+  --muted-foreground: #586174;
   --accent: #eef8d0;
   --accent-foreground: #3c4b08;
   --destructive: #d92d20;
-  --border: #e0ded6;
-  --input: #d6d3ca;
+  --border: #e4e7ec;
+  --input: #d0d5dd;
   --ring: #4b5e0b;
 
   --pass: #067647;
@@ -53,10 +55,10 @@
   --review: #b54708;
   --review-soft: #fdf3e2;
 
-  --sidebar: #f1efe9;
+  --sidebar: #f8f9fb;
   --sidebar-foreground: #0b0f1a;
-  --sidebar-border: #e0ded6;
-  --sidebar-accent: #e6e4dc;
+  --sidebar-border: #e4e7ec;
+  --sidebar-accent: #eceff4;
 
   --chart-1: #9bc52b;
   --chart-2: #12805c;
@@ -113,6 +115,10 @@
    Marketing pages (light mode): crisp white with cool, neutral greys.
    Dark sections set their own tokens with .dark, which wins on the element.
    ------------------------------------------------------------------------ */
+/* Marketing keeps its softer corners. */
+.mkt {
+  --radius: 0.625rem;
+}
 html:not(.dark) .mkt {
   --background: #ffffff;
   --card: #ffffff;

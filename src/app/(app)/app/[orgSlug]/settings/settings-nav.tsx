@@ -7,17 +7,18 @@ import { cn } from "@/lib/utils";
 import type { OrgRole } from "@/lib/supabase/database.types";
 
 const ITEMS: { label: string; path: string; permission?: Permission }[] = [
-  { label: "Account", path: "account" },
-  { label: "Organization", path: "organization", permission: "org.manage" },
-  { label: "Members", path: "members" },
+  { label: "Team members", path: "members" },
   { label: "Agents", path: "agents", permission: "agents.manage" },
   {
-    label: "Phone systems",
+    label: "Integrations",
     path: "connections",
     permission: "integrations.manage",
   },
+  { label: "Company settings", path: "organization", permission: "org.manage" },
+  { label: "Audit limits", path: "audit-limits", permission: "org.manage" },
+  { label: "Vocabulary", path: "vocabulary", permission: "vocabulary.manage" },
   { label: "Billing", path: "billing", permission: "billing.view" },
-  // Later phases: knowledge base, notifications
+  { label: "Your account", path: "account" },
 ];
 
 export function SettingsNav({ slug, role }: { slug: string; role: OrgRole }) {
