@@ -67,6 +67,11 @@ const STATUS: Record<
   },
 };
 
+/** The plain-words status, as the badge shows it. */
+export function callStatusLabel(status: CallStatus): string {
+  return STATUS[status].label;
+}
+
 export const IN_PROGRESS: CallStatus[] = [
   "uploading",
   "queued",

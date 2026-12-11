@@ -55,3 +55,40 @@ export function ReviewBadge({ review }: { review: FindingReview }) {
     </Badge>
   );
 }
+
+/** A call's compliance in one word: any breach, else a result waiting for review, else passed. */
+export type CallCompliance = "breach" | "review" | "passed" | "unchecked";
+
+export const CALL_COMPLIANCE_LABELS: Record<CallCompliance, string> = {
+  breach: "Breach",
+  review: "Needs review",
+  passed: "Passed",
+  unchecked: "Not checked",
+};
+
+const CALL_COMPLIANCE_TONE: Record<CallCompliance, string> = {
+  breach: "bg-alert-soft text-alert",
+  review: "bg-review-soft text-review",
+  passed: "bg-pass-soft text-pass",
+  unchecked: "bg-muted text-muted-foreground",
+};
+
+export function CallComplianceBadge({
+  compliance,
+}: {
+  compliance: CallCompliance;
+}) {
+  return (
+    <Badge
+      variant="secondary"
+      className={cn(CALL_COMPLIANCE_TONE[compliance])}
+      title={
+        compliance === "unchecked"
+          ? "No compliance rule applied to this call"
+          : undefined
+      }
+    >
+      {CALL_COMPLIANCE_LABELS[compliance]}
+    </Badge>
+  );
+}

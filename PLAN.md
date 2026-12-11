@@ -428,7 +428,15 @@ built into the existing product. Decisions taken with the user:
       the AI. The AI's result is kept and the verdict stored beside it (`reviewed_status`, migration
       `20261211000600`) with reviewer and time; every report counts the verdict, the call's pass/fail and
       alerts follow it, and each decision goes to the audit log.
-- [ ] Teams & departments page; calls table (filters, columns, bulk actions, search, sorting, saved filters).
+- [x] Teams & departments (`/teams`): departments with their teams, team leader, agents (picker), calls
+      audited, average score, compliance and critical failures for the period; teams without a department;
+      agents without a team. A department used by a scorecard can't be deleted. Function `team_performance`.
+- [x] All calls: the spec's table on both tabs (Call ID, agent, date, duration, department, language, QA
+      score and compliance on the Audited tab, status, actions), search (call ID, file, reference, agent),
+      filters (dates in the organization's time zone, agent, department, status, language, compliance),
+      sortable columns, 50 per page, bulk actions (audit, retry, change agent, export CSV, delete), saved
+      views per person (`saved_filters`), old `?status=waiting` links still work. Function `calls_page`
+      (migration `20261211000700`). CSV cells that start like a formula are escaped.
 - [ ] Call audit workspace: no transcript, results jump to the recording time, review actions.
 - [ ] Agent performance, agent profiles and leaderboard (ranking weights, minimum sample, previous rank,
       methodology).
@@ -439,5 +447,9 @@ built into the existing product. Decisions taken with the user:
       scored calls; scoring needs ANTHROPIC_API_KEY).
 - [ ] Not clicked through: publishing a scorecard version with a start date, saving "where it applies",
       adding rules (each writes to the shared database).
+- [ ] Not clicked through: bulk audit, retry, change agent and delete; saving a view; creating teams and
+      departments; the CSV download (each writes to the shared database or downloads a file). Checked in
+      the browser: search, every filter, sorting, the old link, selection and the bulk bar, the dialogs
+      opening fresh and closing cleanly, and the page at 558px and 1440px wide.
 
 ### Phase 8 — Hardening

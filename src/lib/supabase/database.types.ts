@@ -699,6 +699,17 @@ export type TeamRow = {
   created_at: string;
 };
 
+/** A person's own named view of a list page: its filters as a query string. */
+export type SavedFilterRow = {
+  id: string;
+  org_id: string;
+  user_id: string;
+  page: "calls";
+  name: string;
+  query: string;
+  created_at: string;
+};
+
 export type ComplianceCategory =
   | "verification"
   | "disclosure"
@@ -1004,6 +1015,11 @@ export type Database = {
         TeamRow,
         Pick<TeamRow, "org_id" | "name"> & Partial<TeamRow>
       >;
+      saved_filters: Table<
+        SavedFilterRow,
+        Pick<SavedFilterRow, "org_id" | "user_id" | "page" | "name" | "query">,
+        never
+      >;
       compliance_rules: Table<
         ComplianceRuleRow,
         Pick<ComplianceRuleRow, "org_id" | "key" | "title"> &
@@ -1231,6 +1247,65 @@ export type Database = {
           /** Results a reviewer changed. */
           overruled: number;
           open_reviews: number;
+        }[];
+      };
+      calls_page: {
+        Args: {
+          p_org: string;
+          /** audited (scored or needing review) or waiting (everything else). */
+          p_list?: string;
+          p_q?: string | null;
+          p_from?: string | null;
+          p_to?: string | null;
+          p_agent?: string | null;
+          p_department?: string | null;
+          /** Audited: passed, failed, critical, reviewed, needs_review. Waiting: preparing, ready, scoring, error, not_audited. */
+          p_status?: string | null;
+          p_language?: string | null;
+          /** breach, review, passed or unchecked. */
+          p_compliance?: string | null;
+          /** date, duration, score or agent. */
+          p_sort?: string;
+          p_desc?: boolean;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: {
+          id: string;
+          /** The first eight characters of the id, upper case: the call's short reference. */
+          short_id: string;
+          original_filename: string;
+          external_ref: string | null;
+          source: CallSource;
+          status: CallStatus;
+          call_at: string;
+          duration_ms: number | null;
+          languages: string[];
+          agent_id: string | null;
+          agent_name: string | null;
+          department_name: string | null;
+          score_pct: number | null;
+          passed: boolean | null;
+          critical: boolean | null;
+          reviewed: boolean;
+          /** breach, review, passed or unchecked; null when the call has no score. */
+          compliance: "breach" | "review" | "passed" | "unchecked" | null;
+          /** All matching calls, for paging. */
+          total: number;
+        }[];
+      };
+      team_performance: {
+        Args: Period;
+        Returns: {
+          /** Null for calls whose agent has no team, or no agent. */
+          team_id: string | null;
+          agents: number;
+          calls: number;
+          score_sum: number;
+          passed_calls: number;
+          checked_calls: number;
+          breached_calls: number;
+          critical_calls: number;
         }[];
       };
       compliance_findings_page: {

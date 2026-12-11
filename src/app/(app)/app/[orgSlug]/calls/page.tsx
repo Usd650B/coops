@@ -1,183 +1,252 @@
 import Link from "next/link";
-import { Headphones, Search, Upload } from "lucide-react";
+import { redirect } from "next/navigation";
+import { Headphones, Upload } from "lucide-react";
 import { requireOrg } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/orgs/roles";
 import { formatDuration } from "@/lib/calls/files";
-import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
+import { orgTimeZone, orgUtcOffsetHours } from "@/lib/analytics/period";
 import {
-  CallStatusBadge,
-  IN_PROGRESS,
-  languageName,
-} from "@/components/app/call-status";
+  CALL_SORTS,
+  callListQuery,
+  dayBounds,
+  hasFilters,
+  parseCallListParams,
+  sortChange,
+  type CallList,
+  type CallListParams,
+  type CallSort,
+} from "@/lib/calls/list-params";
+import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
+import { IN_PROGRESS, languageName } from "@/components/app/call-status";
 import { AutoRefresh } from "@/components/app/auto-refresh";
+import { Pager } from "@/components/app/pager";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import type { CallStatus } from "@/lib/supabase/database.types";
+import { CallFilters } from "./call-filters";
+import { CallsTable, type CallTableRow } from "./calls-table";
+import { SavedViews } from "./saved-views";
 
-export const metadata = { title: "Calls" };
+export const metadata = { title: "All calls" };
 
 const PAGE_SIZE = 50;
-/** Two plain lists: calls already audited, and every other call (waiting for its audit). */
+/** Two lists: calls already audited, and every other call (waiting for its audit). */
 const AUDITED: CallStatus[] = ["scored", "needs_review"];
-const LISTS = [
+const LISTS: { key: CallList; label: string }[] = [
   { key: "audited", label: "Audited" },
   { key: "waiting", label: "Waiting for audit" },
-] as const;
+];
 
-const dateFmt = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  hour: "2-digit",
-  minute: "2-digit",
-  timeZone: "Africa/Nairobi",
-});
+/**
+ * Date labels in the organization's time zone: "11 Dec, 14:05" (with the year when it isn't
+ * this year) for the table, and "2026-12-11 14:05" for tooltips and exports.
+ */
+function dateLabeller(timeZone: string) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  });
+  const short = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone,
+  });
+  const withYear = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone,
+  });
+  const pick = (d: Date) =>
+    Object.fromEntries(parts.formatToParts(d).map((x) => [x.type, x.value]));
+  const thisYear = pick(new Date()).year;
+  return (iso: string) => {
+    const d = new Date(iso);
+    const p = pick(d);
+    return {
+      stamp: `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`,
+      date: p.year === thisYear ? short.format(d) : withYear.format(d),
+    };
+  };
+}
 
 export default async function CallsPage({
   params,
   searchParams,
 }: {
   params: Promise<{ orgSlug: string }>;
-  searchParams: Promise<{ status?: string; q?: string; page?: string }>;
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const [{ orgSlug }, sp] = await Promise.all([params, searchParams]);
   const { organization: org, role } = await requireOrg(orgSlug);
-  const filter = LISTS.find((f) => f.key === sp.status) ?? LISTS[0];
-  const audited = filter.key === "audited";
-  const q = (sp.q ?? "").trim().slice(0, 100);
-  const page = Math.max(1, Number.parseInt(sp.page ?? "1", 10) || 1);
+  const viewAll = can(role, "calls.view_all");
+  const p: CallListParams = parseCallListParams(sp);
+  // Agents see only their own calls (row-level security); people filters don't apply.
+  if (!viewAll) Object.assign(p, { agent: null, department: null });
+
+  const basePath = `/app/${org.slug}/calls`;
+  const href = (change: Partial<CallListParams> = {}) => {
+    const query = callListQuery(p, change);
+    return query ? `${basePath}?${query}` : basePath;
+  };
+  const bounds = dayBounds(p.from, p.to, orgUtcOffsetHours(org.country));
 
   const supabase = await createClient();
-  let query = supabase
-    .from("calls")
-    .select(
-      "id, original_filename, source, status, occurred_at, created_at, duration_ms, languages, final_evaluation_id, agent:agents(display_name)",
-      {
-        count: "exact",
-      },
-    )
-    .eq("org_id", org.id)
-    .neq("status", "uploading")
-    .order("created_at", { ascending: false })
-    .range((page - 1) * PAGE_SIZE, page * PAGE_SIZE - 1);
-  query = audited
-    ? query.in("status", AUDITED)
-    : query.not("status", "in", `(${AUDITED.join(",")})`);
-  if (q)
-    query = query.ilike(
-      "original_filename",
-      `%${q.replace(/[%_\\]/g, "\\$&")}%`,
-    );
-  const { data: calls, count } = await query;
+  const [pageRes, auditedRes, allRes, agentsRes, departmentsRes, viewsRes] =
+    await Promise.all([
+      supabase.rpc("calls_page", {
+        p_org: org.id,
+        p_list: p.list,
+        p_q: p.q || null,
+        p_from: bounds.from,
+        p_to: bounds.to,
+        p_agent: p.agent,
+        p_department: p.department,
+        p_status: p.status,
+        p_language: p.language,
+        p_compliance: p.compliance,
+        p_sort: p.sort,
+        p_desc: p.dir === "desc",
+        p_limit: PAGE_SIZE,
+        p_offset: (p.page - 1) * PAGE_SIZE,
+      }),
+      // How many calls each list holds, for the tab labels.
+      supabase
+        .from("calls")
+        .select("id", { count: "exact", head: true })
+        .eq("org_id", org.id)
+        .in("status", AUDITED),
+      supabase
+        .from("calls")
+        .select("id", { count: "exact", head: true })
+        .eq("org_id", org.id)
+        .neq("status", "uploading"),
+      viewAll
+        ? supabase
+            .from("agents")
+            .select("id, display_name, archived")
+            .eq("org_id", org.id)
+            .order("display_name")
+            .limit(2000)
+        : null,
+      viewAll
+        ? supabase
+            .from("departments")
+            .select("id, name")
+            .eq("org_id", org.id)
+            .order("name")
+        : null,
+      supabase
+        .from("saved_filters")
+        .select("id, name, query")
+        .eq("org_id", org.id)
+        .eq("page", "calls")
+        .order("name"),
+    ]);
+  if (pageRes.error) throw new Error("Couldn't load the calls.");
 
-  const rows = (calls ?? []) as unknown as Array<{
-    id: string;
-    original_filename: string;
-    source: string;
-    status: CallStatus;
-    occurred_at: string | null;
-    created_at: string;
-    duration_ms: number | null;
-    languages: string[];
-    final_evaluation_id: string | null;
-    agent: { display_name: string } | null;
-  }>;
-  const finalIds = rows.flatMap((r) =>
-    r.final_evaluation_id ? [r.final_evaluation_id] : [],
-  );
-  const { data: evals } = finalIds.length
-    ? await supabase
-        .from("evaluations")
-        .select("call_id, score_pct, passed, auto_failed, kind")
-        .in("id", finalIds)
-    : { data: [] };
-  const scoreOf = new Map<
-    string,
-    { pct: number; passed: boolean; autoFailed: boolean; reviewed: boolean }
-  >();
-  for (const e of evals ?? [])
-    scoreOf.set(e.call_id, {
-      pct: Number(e.score_pct),
-      passed: e.passed,
-      autoFailed: e.auto_failed,
-      reviewed: e.kind === "human",
-    });
-  const total = count ?? 0;
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
-  const canUpload = can(role, "calls.upload");
-  const href = (over: Record<string, string | number | undefined>) => {
-    const p = new URLSearchParams();
-    const merged = {
-      status: filter.key === "audited" ? undefined : filter.key,
-      q: q || undefined,
-      ...over,
+  const found = pageRes.data ?? [];
+  // A page past the end (after deletes, or an edited link): start again at the first page.
+  if (found.length === 0 && p.page > 1) redirect(href({ page: 1 }));
+  const total = Number(found[0]?.total ?? 0);
+
+  const label = dateLabeller(orgTimeZone(org.country));
+  const rows: CallTableRow[] = found.map((r) => {
+    const when = label(r.call_at);
+    const languages = [...new Set(r.languages.map(languageName))];
+    return {
+      id: r.id,
+      shortId: r.short_id,
+      name: r.external_ref ?? r.original_filename,
+      status: r.status,
+      date: when.date,
+      stamp: when.stamp,
+      duration: r.duration_ms == null ? null : formatDuration(r.duration_ms),
+      language: languages.length ? languages.join(", ") : null,
+      agentName: r.agent_name,
+      department: r.department_name,
+      scorePct: r.score_pct == null ? null : Number(r.score_pct),
+      passed: r.passed,
+      critical: Boolean(r.critical),
+      reviewed: r.reviewed,
+      compliance: r.compliance,
     };
-    for (const [k, v] of Object.entries(merged))
-      if (v !== undefined && v !== "" && !(k === "page" && String(v) === "1"))
-        p.set(k, String(v));
-    const s = p.toString();
-    return `/app/${org.slug}/calls${s ? `?${s}` : ""}`;
+  });
+
+  const agentRows = agentsRes?.data ?? [];
+  const filterAgents = agentRows.map((a) => ({
+    id: a.id,
+    name: a.archived ? `${a.display_name} (archived)` : a.display_name,
+  }));
+  const assignAgents = agentRows
+    .filter((a) => !a.archived)
+    .map((a) => ({ id: a.id, name: a.display_name }));
+  const departments = departmentsRes?.data ?? [];
+  const views = viewsRes.data ?? [];
+  const currentQuery = callListQuery({ ...p, page: 1 });
+  const sortHrefs = Object.fromEntries(
+    CALL_SORTS.map((s) => [s, href(sortChange(p, s))]),
+  ) as Record<CallSort, string>;
+  const filtered = hasFilters(p);
+  const clearHref = href({
+    q: "",
+    from: null,
+    to: null,
+    agent: null,
+    department: null,
+    status: null,
+    language: null,
+    compliance: null,
+    page: 1,
+  });
+
+  const auditedCount = auditedRes.count ?? 0;
+  const allCount = allRes.count ?? 0;
+  const listCount: Record<CallList, number> = {
+    audited: auditedCount,
+    waiting: Math.max(0, allCount - auditedCount),
   };
-  // How many calls each list holds, for the tab labels.
-  const [{ count: auditedCount }, { count: allCount }] = await Promise.all([
-    supabase
-      .from("calls")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", org.id)
-      .in("status", AUDITED),
-    supabase
-      .from("calls")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", org.id)
-      .neq("status", "uploading"),
-  ]);
-  const listCount = {
-    audited: auditedCount ?? 0,
-    waiting: Math.max(0, (allCount ?? 0) - (auditedCount ?? 0)),
-  };
-  const isEmptyOrg = (allCount ?? 0) === 0;
+  const canUpload = can(role, "calls.upload");
+  const uploadButton = canUpload && (
+    <Button asChild>
+      <Link href={`${basePath}/upload`}>
+        <Upload /> Upload calls
+      </Link>
+    </Button>
+  );
 
   return (
     <>
       <PageHeader
-        title="Calls"
+        title="All calls"
         description={
-          role === "agent"
-            ? "Your recorded calls and their scores."
-            : "Every call uploaded or received from your phone system."
+          viewAll
+            ? "Every call uploaded or received from your phone system, with its QA score and compliance result."
+            : "Your recorded calls and their scores."
         }
-        actions={
-          canUpload && (
-            <Button asChild>
-              <Link href={`/app/${org.slug}/calls/upload`}>
-                <Upload /> Upload calls
-              </Link>
-            </Button>
-          )
-        }
+        actions={uploadButton}
       />
       <AutoRefresh active={rows.some((r) => IN_PROGRESS.includes(r.status))} />
-      <PageBody className="grid gap-5">
-        {isEmptyOrg ? (
+      <PageBody className="grid gap-4">
+        {allCount === 0 ? (
           <EmptyState
             icon={Headphones}
-            title={
-              role === "agent" ? "No calls yet" : "Upload your first calls"
-            }
+            title={viewAll ? "Upload your first calls" : "No calls yet"}
             description={
-              role === "agent"
-                ? "Calls assigned to you will appear here once your QA team uploads them."
-                : "Drop in recordings, whole folders or ZIP files. Each call is prepared (agent and caller separated, Swahili and English) and scored against your scorecard."
+              viewAll
+                ? "Drop in recordings, whole folders or ZIP files. Each call is prepared (agent and caller separated, Swahili and English) and scored against your scorecard."
+                : "Calls assigned to you will appear here once your QA team uploads them."
             }
-            action={
-              canUpload && (
-                <Button asChild>
-                  <Link href={`/app/${org.slug}/calls/upload`}>
-                    <Upload /> Upload calls
-                  </Link>
-                </Button>
-              )
-            }
+            action={uploadButton}
           />
         ) : (
           <>
@@ -186,189 +255,82 @@ export default async function CallsPage({
                 aria-label="Call lists"
                 className="bg-muted flex flex-wrap gap-1 rounded-lg p-1"
               >
-                {LISTS.map((f) => (
+                {LISTS.map((l) => (
                   <Link
-                    key={f.key}
-                    href={href({
-                      status: f.key === "audited" ? undefined : f.key,
-                      page: undefined,
-                    })}
-                    aria-current={f.key === filter.key ? "page" : undefined}
+                    key={l.key}
+                    href={href({ list: l.key, page: 1 })}
+                    aria-current={l.key === p.list ? "page" : undefined}
                     className={cn(
                       "rounded-md px-3 py-1 text-sm",
-                      f.key === filter.key
+                      l.key === p.list
                         ? "bg-card text-foreground font-medium shadow-xs"
                         : "text-muted-foreground hover:text-foreground",
                     )}
                   >
-                    {f.label}{" "}
+                    {l.label}{" "}
                     <span className="text-muted-foreground tabular-nums">
-                      {listCount[f.key]}
+                      {listCount[l.key].toLocaleString("en")}
                     </span>
                   </Link>
                 ))}
               </nav>
-              <form
-                role="search"
-                className="relative"
-                action={`/app/${org.slug}/calls`}
-              >
-                {filter.key !== "audited" && (
-                  <input type="hidden" name="status" value={filter.key} />
-                )}
-                <Search
-                  className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
-                  aria-hidden="true"
-                />
-                <label htmlFor="call-search" className="sr-only">
-                  Search by file name
-                </label>
-                <input
-                  id="call-search"
-                  name="q"
-                  defaultValue={q}
-                  placeholder="Search file names"
-                  className="border-input bg-card focus-visible:border-ring focus-visible:ring-ring/40 h-9 w-64 rounded-md border pr-3 pl-9 text-sm outline-none focus-visible:ring-[3px]"
-                />
-              </form>
+              <SavedViews
+                orgId={org.id}
+                basePath={basePath}
+                views={views}
+                currentQuery={currentQuery}
+              />
             </div>
-
-            {rows.length === 0 ? (
-              <p className="text-muted-foreground py-10 text-center text-sm">
-                {q
-                  ? "No calls match this search."
-                  : audited
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
+              <CallFilters
+                key={currentQuery}
+                basePath={basePath}
+                params={p}
+                agents={filterAgents}
+                departments={departments}
+                showPeople={viewAll}
+              />
+              {filtered && (
+                <Link
+                  href={clearHref}
+                  className="text-muted-foreground hover:text-foreground text-sm underline-offset-4 hover:underline"
+                >
+                  Clear filters
+                </Link>
+              )}
+            </div>
+            <CallsTable
+              key={`${currentQuery}|${p.page}`}
+              orgId={org.id}
+              orgSlug={org.slug}
+              list={p.list}
+              rows={rows}
+              total={total}
+              sort={p.sort}
+              dir={p.dir}
+              sortHrefs={sortHrefs}
+              can={{
+                audit: can(role, "reviews.score"),
+                upload: canUpload,
+                remove: can(role, "org.manage"),
+                export: can(role, "exports.create"),
+                viewAll,
+              }}
+              agents={assignAgents}
+              emptyMessage={
+                filtered
+                  ? "No calls match these filters."
+                  : p.list === "audited"
                     ? "No audited calls yet."
-                    : "No calls waiting for an audit."}
-              </p>
-            ) : (
-              <div className="bg-card overflow-x-auto rounded-xl border">
-                <table className="w-full text-sm">
-                  <thead className="text-muted-foreground border-b text-left text-xs">
-                    <tr>
-                      <th scope="col" className="px-4 py-2.5 font-medium">
-                        Call
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 font-medium">
-                        Agent
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 font-medium">
-                        Length
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 font-medium">
-                        Language
-                      </th>
-                      <th scope="col" className="px-4 py-2.5 font-medium">
-                        {audited ? "Score" : "Status"}
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y">
-                    {rows.map((c) => (
-                      <tr key={c.id} className="hover:bg-muted/40">
-                        <td className="max-w-[340px] px-4 py-3">
-                          <Link
-                            href={`/app/${org.slug}/calls/${c.id}`}
-                            className="block truncate font-medium hover:underline"
-                            title={c.original_filename}
-                          >
-                            {c.original_filename}
-                          </Link>
-                          <span className="text-muted-foreground text-xs">
-                            {c.occurred_at
-                              ? dateFmt.format(new Date(c.occurred_at))
-                              : `${c.source === "upload" ? "Uploaded" : "Received"} ${dateFmt.format(new Date(c.created_at))}`}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3">
-                          {c.agent?.display_name ?? (
-                            <span className="text-muted-foreground">
-                              Unassigned
-                            </span>
-                          )}
-                        </td>
-                        <td className="px-4 py-3 tabular-nums">
-                          {formatDuration(c.duration_ms)}
-                        </td>
-                        <td className="px-4 py-3">
-                          {c.languages.length
-                            ? c.languages.map(languageName).join(", ")
-                            : "—"}
-                        </td>
-                        <td className="px-4 py-3 tabular-nums">
-                          {!audited ? (
-                            <CallStatusBadge status={c.status} />
-                          ) : (
-                            (() => {
-                              const sc = scoreOf.get(c.id);
-                              if (!sc)
-                                return (
-                                  <span className="text-muted-foreground">
-                                    —
-                                  </span>
-                                );
-                              return (
-                                <span
-                                  className={
-                                    sc.passed ? "text-pass" : "text-alert"
-                                  }
-                                  title={
-                                    sc.autoFailed
-                                      ? "Critical criterion missed"
-                                      : sc.passed
-                                        ? "Pass"
-                                        : "Fail"
-                                  }
-                                >
-                                  {Math.round(sc.pct)}%
-                                  {sc.autoFailed && (
-                                    <span className="ml-1 text-xs">
-                                      critical
-                                    </span>
-                                  )}
-                                  {sc.reviewed && (
-                                    <span
-                                      className="text-muted-foreground ml-1 text-xs"
-                                      title="Checked by a reviewer"
-                                    >
-                                      reviewed
-                                    </span>
-                                  )}
-                                </span>
-                              );
-                            })()
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {pages > 1 && (
-              <nav
-                aria-label="Pagination"
-                className="text-muted-foreground flex items-center justify-between text-sm"
-              >
-                <span>
-                  {(page - 1) * PAGE_SIZE + 1}–
-                  {Math.min(page * PAGE_SIZE, total)} of {total}
-                </span>
-                <span className="flex gap-2">
-                  {page > 1 && (
-                    <Button asChild variant="outline" size="sm">
-                      <Link href={href({ page: page - 1 })}>Previous</Link>
-                    </Button>
-                  )}
-                  {page < pages && (
-                    <Button asChild variant="outline" size="sm">
-                      <Link href={href({ page: page + 1 })}>Next</Link>
-                    </Button>
-                  )}
-                </span>
-              </nav>
-            )}
+                    : "No calls waiting for an audit."
+              }
+            />
+            <Pager
+              page={p.page}
+              pageSize={PAGE_SIZE}
+              total={total}
+              hrefFor={(n) => href({ page: n })}
+            />
           </>
         )}
       </PageBody>

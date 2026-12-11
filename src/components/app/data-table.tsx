@@ -8,14 +8,24 @@ export function Table({
   children,
   className,
   label,
+  bare = false,
 }: {
   children: React.ReactNode;
   className?: string;
   /** Read out by screen readers as the table's name. */
   label?: string;
+  /** No frame of its own, for a table inside a card that already has one. */
+  bare?: boolean;
 }) {
   return (
-    <div className={cn("bg-card overflow-x-auto rounded-lg border", className)}>
+    <div
+      className={cn(
+        // Relative, so hidden labels (sr-only, absolutely positioned) stay inside the scroll area.
+        "relative overflow-x-auto",
+        !bare && "bg-card rounded-lg border",
+        className,
+      )}
+    >
       <table className="w-full text-sm" aria-label={label}>
         {children}
       </table>

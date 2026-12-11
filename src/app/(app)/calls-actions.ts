@@ -670,7 +670,7 @@ export async function deleteCall(callId: string): Promise<ActionResult> {
     entityId: callId,
   });
   revalidatePath(`/app/${ctx.org.slug}/calls`, "layout");
-  return { ok: true, message: "Call, audio and transcript deleted." };
+  return { ok: true, message: "Call, recording and results deleted." };
 }
 
 export async function setCallAgent(
@@ -707,6 +707,197 @@ export async function setCallAgent(
   if (error) return { ok: false, message: "Couldn't change the agent." };
   revalidatePath(`/app/${ctx.org.slug}/calls`, "layout");
   return { ok: true, message: "Agent updated." };
+}
+
+// ---------------------------------------------------------------------------
+// Bulk actions from the All calls table (at most one page of calls at a time)
+// ---------------------------------------------------------------------------
+const bulkSchema = z.object({
+  orgId: uuid,
+  callIds: z.array(uuid).min(1).max(200),
+});
+
+const plural = (n: number, word = "call") =>
+  `${n} ${word}${n === 1 ? "" : "s"}`;
+
+/** Puts the chosen calls under one agent, or under no agent with null. Their scores move with them. */
+export async function setCallsAgent(input: {
+  orgId: string;
+  callIds: string[];
+  agentId: string | null;
+}): Promise<ActionResult> {
+  const parsed = bulkSchema
+    .extend({ agentId: uuid.nullable() })
+    .safeParse(input);
+  if (!parsed.success)
+    return { ok: false, message: "Choose the calls and an agent." };
+  const { orgId, agentId } = parsed.data;
+  const callIds = [...new Set(parsed.data.callIds)];
+  let ctx;
+  try {
+    ctx = await requireOrgPermission(orgId, "calls.upload");
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+  const supabase = await createClient();
+  let agentName: string | null = null;
+  if (agentId) {
+    const { data: agent } = await supabase
+      .from("agents")
+      .select("id, display_name")
+      .eq("id", agentId)
+      .eq("org_id", orgId)
+      .maybeSingle();
+    if (!agent) return { ok: false, message: "Agent not found." };
+    agentName = agent.display_name;
+  }
+  const { data, error } = await supabase
+    .from("calls")
+    .update({ agent_id: agentId })
+    .eq("org_id", orgId)
+    .in("id", callIds)
+    .select("id");
+  if (error) return { ok: false, message: "Couldn't change the agent." };
+  const changed = data?.length ?? 0;
+  await audit({
+    action: "call.agent_changed",
+    actorId: ctx.user.id,
+    orgId,
+    entityType: "call",
+    metadata: { calls: changed, agent_id: agentId, call_ids: callIds },
+  });
+  revalidatePath(`/app/${ctx.org.slug}`, "layout");
+  return {
+    ok: true,
+    message: agentName
+      ? `${plural(changed)} assigned to ${agentName}.`
+      : `${plural(changed)} no longer assigned to an agent.`,
+  };
+}
+
+/** Starts failed calls again. Calls that didn't fail, or whose audio is gone, are skipped. */
+export async function retryCalls(input: {
+  orgId: string;
+  callIds: string[];
+}): Promise<ActionResult> {
+  const parsed = bulkSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Choose calls to retry." };
+  const { orgId, callIds } = parsed.data;
+  let ctx;
+  try {
+    ctx = await requireOrgPermission(orgId, "calls.upload");
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+  const supabase = await createClient();
+  const { data: rows } = await supabase
+    .from("calls")
+    .select("id, status, storage_path, source, audio_deleted_at")
+    .eq("org_id", orgId)
+    .in("id", callIds);
+  const retryable = (rows ?? []).filter(
+    (c) =>
+      c.status === "failed" &&
+      !c.audio_deleted_at &&
+      !(c.source === "upload" && !c.storage_path),
+  );
+  if (!retryable.length)
+    return {
+      ok: false,
+      message: "Only failed calls whose audio is still kept can be retried.",
+    };
+  const admin = createAdminClient();
+  const { data: queued } = await admin
+    .from("calls")
+    .update({
+      status: "queued",
+      failure_reason: null,
+      transcription_job_id: null,
+    })
+    .eq("org_id", orgId)
+    .in(
+      "id",
+      retryable.map((c) => c.id),
+    )
+    .eq("status", "failed")
+    .select("id");
+  const ids = (queued ?? []).map((c) => c.id);
+  if (!ids.length)
+    return { ok: false, message: "These calls are already being retried." };
+  try {
+    await enqueueTranscription(
+      ids.map((id) => ({ id, orgId })),
+      "retry",
+    );
+  } catch {
+    await admin
+      .from("calls")
+      .update({
+        status: "failed",
+        failure_reason: "Couldn't start transcription. Try again.",
+      })
+      .in("id", ids);
+    return { ok: false, message: "Couldn't restart the calls. Try again." };
+  }
+  await audit({
+    action: "call.retried",
+    actorId: ctx.user.id,
+    orgId,
+    entityType: "call",
+    metadata: { calls: ids.length, call_ids: ids },
+  });
+  revalidatePath(`/app/${ctx.org.slug}/calls`, "layout");
+  const skipped = callIds.length - ids.length;
+  return {
+    ok: true,
+    message:
+      `Restarted ${plural(ids.length)}.` +
+      (skipped
+        ? ` ${plural(skipped)} skipped: not failed, or the audio is gone.`
+        : ""),
+  };
+}
+
+/** Deletes calls with their recordings and results. Owners and admins only. */
+export async function deleteCalls(input: {
+  orgId: string;
+  callIds: string[];
+}): Promise<ActionResult> {
+  const parsed = bulkSchema.safeParse(input);
+  if (!parsed.success) return { ok: false, message: "Choose calls to delete." };
+  const { orgId, callIds } = parsed.data;
+  let ctx;
+  try {
+    ctx = await requireOrgPermission(orgId, "org.manage");
+  } catch (e) {
+    return { ok: false, message: (e as Error).message };
+  }
+  const supabase = await createClient();
+  const { data: gone, error } = await supabase
+    .from("calls")
+    .delete()
+    .eq("org_id", orgId)
+    .in("id", callIds)
+    .select("id, storage_path");
+  if (error) return { ok: false, message: "Couldn't delete the calls." };
+  const paths = (gone ?? []).flatMap((c) =>
+    c.storage_path?.startsWith(`${orgId}/${c.id}/`) ? [c.storage_path] : [],
+  );
+  if (paths.length)
+    await createAdminClient().storage.from(CALLS_BUCKET).remove(paths);
+  const ids = (gone ?? []).map((c) => c.id);
+  await audit({
+    action: "call.deleted",
+    actorId: ctx.user.id,
+    orgId,
+    entityType: "call",
+    metadata: { calls: ids.length, call_ids: ids },
+  });
+  revalidatePath(`/app/${ctx.org.slug}`, "layout");
+  return {
+    ok: true,
+    message: `${plural(ids.length)} deleted, with ${ids.length === 1 ? "its recording and results" : "their recordings and results"}.`,
+  };
 }
 
 /** The speaker guess was wrong: swap agent and customer on the transcript. */
