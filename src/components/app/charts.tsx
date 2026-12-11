@@ -9,6 +9,9 @@ import { cn } from "@/lib/utils";
  * and a table view, and never put two scales on one axis.
  */
 
+/** How long each point of a chart covers. */
+export type Bucket = "day" | "week" | "month";
+
 export type TrendPoint = {
   /** Bucket start, YYYY-MM-DD. */
   date: string;
@@ -35,8 +38,14 @@ function useWidth<T extends HTMLElement>() {
   return [ref, width] as const;
 }
 
-function dayLabel(date: string, bucket: "day" | "week", long = false) {
+function dayLabel(date: string, bucket: Bucket, long = false) {
   const d = new Date(`${date}T00:00:00Z`);
+  if (bucket === "month")
+    return d.toLocaleDateString("en-GB", {
+      month: long ? "long" : "short",
+      year: "numeric",
+      timeZone: "UTC",
+    });
   const s = d.toLocaleDateString("en-GB", {
     day: "numeric",
     month: "short",
@@ -46,14 +55,18 @@ function dayLabel(date: string, bucket: "day" | "week", long = false) {
   return bucket === "week" && long ? `Week of ${s}` : s;
 }
 
-/** About five evenly spaced tick indexes, always including the last. */
-function ticks(n: number, max = 5) {
+/**
+ * Evenly spaced tick indexes, always including the last: up to five, fewer on a narrow chart so
+ * date labels keep about 64px each. A regular tick too close to the last one is dropped.
+ */
+function ticks(n: number, innerWidth: number) {
+  const max = Math.max(2, Math.min(5, Math.floor(innerWidth / 64)));
   if (n <= max) return [...Array(n).keys()];
   const step = Math.ceil((n - 1) / (max - 1));
   const out: number[] = [];
   for (let i = 0; i < n; i += step) out.push(i);
   if (out[out.length - 1] !== n - 1) {
-    if (n - 1 - out[out.length - 1]! < step / 2) out.pop();
+    if (n - 1 - out[out.length - 1]! < step * 0.75) out.pop();
     out.push(n - 1);
   }
   return out;
@@ -104,12 +117,15 @@ export function ScoreTrendChart({
   bucket,
   threshold,
   label,
+  measure = "score",
 }: {
   points: TrendPoint[];
-  bucket: "day" | "week";
+  bucket: Bucket;
   /** Pass mark, drawn as a reference line. */
   threshold?: number | null;
   label: string;
+  /** What the line measures, for the tooltip: the average score or the compliance rate. */
+  measure?: "score" | "compliance";
 }) {
   const [ref, measured] = useWidth<HTMLDivElement>();
   const width = measured ?? 0;
@@ -134,6 +150,23 @@ export function ScoreTrendChart({
   const lastIdx = points.findLastIndex((p) => p.value != null);
   const last = lastIdx >= 0 ? points[lastIdx]! : null;
   const hovered = i != null ? points[i] : null;
+  // "Pass" and the latest value's label share the right edge: keep them 12px apart.
+  let passY = threshold != null ? y(threshold) : 0;
+  if (threshold != null && last && lastIdx === n - 1) {
+    const valueY = y(last.value!);
+    if (Math.abs(valueY - passY) < 12) {
+      const above = valueY - 12;
+      const below = valueY + 12;
+      passY =
+        valueY >= passY
+          ? above >= PAD.top - 4
+            ? above
+            : below
+          : below <= PAD.top + ih + 4
+            ? below
+            : above;
+    }
+  }
 
   return (
     <div ref={ref} className="relative w-full min-w-0" style={{ height: H }}>
@@ -192,7 +225,7 @@ export function ScoreTrendChart({
               />
               <text
                 x={PAD.left + iw + 6}
-                y={y(threshold)}
+                y={passY}
                 dy="0.32em"
                 className="fill-muted-foreground text-[11px]"
               >
@@ -200,7 +233,7 @@ export function ScoreTrendChart({
               </text>
             </g>
           )}
-          {ticks(n).map((k) => (
+          {ticks(n, iw).map((k) => (
             <text
               key={k}
               x={x(k)}
@@ -301,13 +334,18 @@ export function ScoreTrendChart({
             {dayLabel(hovered.date, bucket, true)}
           </p>
           <p className="font-medium">
-            {hovered.value != null
-              ? `Average ${Math.round(hovered.value)}%`
-              : "No scored calls"}
+            {hovered.value == null
+              ? measure === "score"
+                ? "No scored calls"
+                : "No calls checked"
+              : measure === "score"
+                ? `Average ${Math.round(hovered.value)}%`
+                : `${Math.round(hovered.value)}% compliant`}
           </p>
           {hovered.calls > 0 && (
             <p className="text-muted-foreground">
               {hovered.calls} call{hovered.calls === 1 ? "" : "s"}
+              {measure === "compliance" ? " checked" : ""}
             </p>
           )}
         </Tooltip>
@@ -322,7 +360,7 @@ export function VolumeChart({
   label,
 }: {
   points: TrendPoint[];
-  bucket: "day" | "week";
+  bucket: Bucket;
   label: string;
 }) {
   const [ref, measured] = useWidth<HTMLDivElement>();
@@ -409,7 +447,7 @@ export function VolumeChart({
               {points[peak]!.calls}
             </text>
           ) : null}
-          {ticks(n).map((k) => (
+          {ticks(n, iw).map((k) => (
             <text
               key={k}
               x={cx(k)}
@@ -444,7 +482,8 @@ export function ShareBar({
 }: {
   value: number | null;
   className?: string;
-  tone?: "series" | "alert";
+  /** series for neutral shares, review for shortfalls worth a look, alert for failures. */
+  tone?: "series" | "review" | "alert";
 }) {
   return (
     <div className={cn("flex items-center gap-2", className)}>
@@ -453,7 +492,11 @@ export function ShareBar({
           <div
             className={cn(
               "h-full rounded-full",
-              tone === "alert" ? "bg-alert" : "bg-series",
+              tone === "alert"
+                ? "bg-alert"
+                : tone === "review"
+                  ? "bg-review"
+                  : "bg-series",
             )}
             style={{ width: `${Math.min(100, value)}%` }}
           />

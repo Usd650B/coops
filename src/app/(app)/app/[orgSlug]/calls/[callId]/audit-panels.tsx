@@ -33,6 +33,7 @@ import {
 import { FindingReview } from "../../compliance/finding-review";
 import { TimeLink } from "./recording";
 import { ApproveButton } from "./review-controls";
+import { Panel } from "@/components/app/panel";
 
 type DateFormat = (iso: string) => string;
 
@@ -48,56 +49,6 @@ export const RESOLUTION_LABEL: Record<Resolution, string> = {
   unresolved: "Not resolved",
   unclear: "Unclear",
 };
-
-/** One titled block of the audit. */
-export function Panel({
-  id,
-  title,
-  description,
-  actions,
-  tone,
-  children,
-}: {
-  id?: string;
-  title: string;
-  description?: React.ReactNode;
-  actions?: React.ReactNode;
-  tone?: "alert";
-  children: React.ReactNode;
-}) {
-  const headingId = `${id ?? title.toLowerCase().replace(/\W+/g, "-")}-heading`;
-  return (
-    <section
-      id={id}
-      aria-labelledby={headingId}
-      className={cn(
-        "bg-card grid min-w-0 scroll-mt-20 gap-3 rounded-lg border p-4",
-        tone === "alert" && "border-alert/40",
-      )}
-    >
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="grid gap-0.5">
-          <h2
-            id={headingId}
-            className={cn(
-              "text-sm font-medium",
-              tone === "alert" && "text-alert",
-            )}
-          >
-            {title}
-          </h2>
-          {description && (
-            <p className="text-muted-foreground text-xs">{description}</p>
-          )}
-        </div>
-        {actions && (
-          <div className="flex flex-wrap items-center gap-2">{actions}</div>
-        )}
-      </div>
-      {children}
-    </section>
-  );
-}
 
 function pct(n: number) {
   return `${fmt(n)}%`;

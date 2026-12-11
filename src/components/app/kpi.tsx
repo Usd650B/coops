@@ -121,10 +121,10 @@ function ChangeLine({
     maximumFractionDigits: 1,
   });
   return (
-    <span className="flex items-center gap-1 text-xs">
+    <span className="flex flex-wrap items-center gap-x-1 text-xs">
       <span
         className={cn(
-          "inline-flex items-center gap-0.5 font-medium tabular-nums",
+          "inline-flex shrink-0 items-center gap-0.5 font-medium whitespace-nowrap tabular-nums",
           good ? "text-pass" : "text-alert",
         )}
       >

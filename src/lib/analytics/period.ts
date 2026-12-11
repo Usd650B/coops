@@ -66,8 +66,15 @@ export function num(v: number | string | null | undefined): number | null {
   return Number.isFinite(n) ? n : null;
 }
 
-/** Every bucket start (YYYY-MM-DD) in the period, so a chart shows gaps as gaps. */
-export function bucketDates(period: Period, utcOffsetHours: number): string[] {
+/**
+ * Every bucket start (YYYY-MM-DD) in the period, so a chart shows gaps as gaps. Buckets are the
+ * period's own size unless another is asked for: days, ISO weeks or calendar months.
+ */
+export function bucketDates(
+  period: Period,
+  utcOffsetHours: number,
+  bucket: "day" | "week" | "month" = period.bucket,
+): string[] {
   const local = (iso: string) =>
     new Date(Date.parse(iso) + utcOffsetHours * 3_600_000);
   const start = local(period.from);
@@ -75,16 +82,17 @@ export function bucketDates(period: Period, utcOffsetHours: number): string[] {
   const d = new Date(
     Date.UTC(start.getUTCFullYear(), start.getUTCMonth(), start.getUTCDate()),
   );
-  if (period.bucket === "week") {
+  if (bucket === "week") {
     // ISO weeks start on Monday, like date_trunc('week').
     const dow = (d.getUTCDay() + 6) % 7;
     d.setUTCDate(d.getUTCDate() - dow);
   }
-  const step = period.bucket === "week" ? 7 : 1;
+  if (bucket === "month") d.setUTCDate(1);
   const out: string[] = [];
   while (d <= end) {
     out.push(d.toISOString().slice(0, 10));
-    d.setUTCDate(d.getUTCDate() + step);
+    if (bucket === "month") d.setUTCMonth(d.getUTCMonth() + 1);
+    else d.setUTCDate(d.getUTCDate() + (bucket === "week" ? 7 : 1));
   }
   return out;
 }

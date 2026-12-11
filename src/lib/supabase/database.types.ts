@@ -1178,27 +1178,34 @@ export type Database = {
           met: number;
         }[];
       };
-      agent_performance: {
+      /** Per-agent sums for a period (calls without an agent left out). */
+      agent_results: {
         Args: Period & {
           p_department?: string | null;
           p_team?: string | null;
+          p_leader?: string | null;
+          p_scorecard?: string | null;
+          p_agent?: string | null;
         };
         Returns: {
-          agent_id: string | null;
+          agent_id: string;
           calls: number;
-          avg_pct: number | null;
-          pass_rate: number | null;
+          score_sum: number;
+          passed_calls: number;
+          checked_calls: number;
+          breached_calls: number;
           critical_calls: number;
-          compliance_rate: number | null;
-          communication_pct: number | null;
-          resolution_pct: number | null;
-          resolved_rate: number | null;
-          sentiment_rate: number | null;
+          communication_points: number;
+          communication_max: number;
+          resolution_points: number;
+          resolution_max: number;
+          sentiment_points: number;
           sentiment_calls: number;
-          reviewed: number;
+          reviewed_calls: number;
         }[];
       };
-      quality_trend: {
+      /** Score and compliance sums per day, week or month of the organization's local time. */
+      score_trend: {
         Args: Period & {
           p_bucket: "day" | "week" | "month";
           p_department?: string | null;
@@ -1208,11 +1215,14 @@ export type Database = {
         Returns: {
           bucket: string;
           calls: number;
-          avg_pct: number | null;
-          compliance_rate: number | null;
+          score_sum: number;
+          checked_calls: number;
+          breached_calls: number;
+          critical_calls: number;
         }[];
       };
-      criteria_breakdown: {
+      /** Each criterion's verdicts and points for a period. */
+      criterion_results: {
         Args: Period & {
           p_department?: string | null;
           p_team?: string | null;
@@ -1225,7 +1235,19 @@ export type Database = {
           met: number;
           partial: number;
           not_met: number;
-          points_pct: number | null;
+          points: number;
+          max_points: number;
+        }[];
+      };
+      agent_open_disputes: {
+        Args: { p_org: string; p_agent: string; p_limit?: number };
+        Returns: {
+          id: string;
+          call_id: string;
+          criterion_key: string;
+          created_at: string;
+          /** Every open dispute on the agent's calls, past the limit too. */
+          total: number;
         }[];
       };
       compliance_summary: {

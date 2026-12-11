@@ -465,8 +465,43 @@ built into the existing product. Decisions taken with the user:
       "no report yet".
 - [ ] Agents' own acknowledge and dispute controls on the call page are still not wired (they weren't
       before either; the server actions exist). Belongs with the coaching / agent profile work.
-- [ ] Agent performance, agent profiles and leaderboard (ranking weights, minimum sample, previous rank,
-      methodology).
+- [x] Ranking (`src/lib/performance/ranking.ts` and `board.ts`, pure and unit-tested): weights per
+      organization (defaults QA 50, compliance 20, resolution 15, communication 10, customer experience 5;
+      QA at least 30, customer experience at most 20, total 100) and a minimum of audited calls in the
+      period before an agent is ranked (default 5, "Insufficient data" below it). A part nothing measured
+      shares its weight among the others, so sentiment never ranks an agent alone; equal scores share a
+      rank; the previous rank comes from the period before. Trend: average QA up or down 3 points or more.
+      Needs coaching: a critical failure (any number of calls), or with enough calls failing over half of
+      them, 10 points below the team (everyone in scope when the agent has no team), down 5 points, or
+      compliance under 90%; a planned session or open action shows as "In coaching". Owners and admins
+      change the settings (`saveRankingSettings`, logged as `org.ranking_changed`).
+- [x] Agent Performance (`/agents`): agents evaluated, average QA score, compliance, agents improving and
+      agents requiring coaching (each opens the filtered list), filters (department, team, manager,
+      agent), a sortable table (rank, agent, team, calls evaluated, average QA, compliance, trend, coaching
+      status with its reasons) and the agents with no audited call listed under it. An agent opens their
+      profile.
+- [x] Agent Leaderboard (`/leaderboard`): weekly, monthly or quarterly; filters (department, team,
+      manager, scorecard, so ranks compare calls on one scorecard); a restrained top-three podium; the
+      ranking table (rank or "Insufficient data", score and each part, calls, previous rank and move,
+      trend); "How the ranking works" with the weights, what each part measures and the rules, where
+      owners and admins adjust the weights.
+- [x] Agent profile (`/agents/[id]`): name, agent ID, team, department, team leader, rank among the ranked
+      agents (or the calls still needed), reporting period, coaching status and reasons, calls checked by a
+      reviewer; open disputes on the agent's calls; QA score, compliance, calls, critical failures and
+      trend against the previous period; the performance score part by part; QA score and compliance over
+      time (daily, weekly, monthly); performance by evaluation category next to the organization; recent
+      audited calls; repeated gaps and strong areas; coaching recommendations (from the gaps and the calls'
+      tips, each linking to its call); coaching history (sessions and actions).
+- [x] Database: `agent_results`, `score_trend` and `criterion_results` (migration `20261211000800`),
+      `agent_open_disputes` (`20261211000900`); security invoker, not callable without signing in. The
+      earlier `agent_performance`, `quality_trend` and `criteria_breakdown` functions are unused but still
+      in the database: dropping them needs a go-ahead.
+- [x] Shared pieces: `FilterBar`, `Panel`, a monthly chart bucket; chart dates spaced for narrow screens,
+      the "Pass" label kept clear of the latest value, KPI change badges kept on one line.
+- [ ] Not clicked through: saving ranking weights (writes to the shared database). With no scored calls
+      in the test organization, the filled-in agents table, podium, ranking table, methodology with custom
+      weights and the profile were checked with made-up figures on a temporary local page (removed), at
+      1440px and 390px; the real pages were checked empty.
 - [ ] Quality overview dashboard.
 - [ ] AI evaluations page, coaching workspace, reports and exports.
 - [ ] Final checks and build report.

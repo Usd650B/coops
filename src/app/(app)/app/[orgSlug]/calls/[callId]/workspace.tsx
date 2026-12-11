@@ -56,12 +56,12 @@ import {
   DetailsPanel,
   HistoryPanel,
   ObservationsPanel,
-  Panel,
   RESOLUTION_LABEL,
   ResultSummary,
   ReviewPanel,
   SENTIMENT_LABEL,
 } from "./audit-panels";
+import { Panel } from "@/components/app/panel";
 import type { CallAudit } from "@/lib/calls/call-audit";
 import type {
   CallStatus,
