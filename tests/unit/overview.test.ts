@@ -1,7 +1,10 @@
 import { describe, expect, it } from "vitest";
 import {
   areaBreakdown,
+  bucketDays,
   commonFailures,
+  figureChanges,
+  localDayRange,
   readFigures,
   recurringProblems,
   teamFigures,
@@ -27,6 +30,51 @@ const criterion = (
   notMet: applicable - met - partial,
   points: met * 2 + partial,
   maxPoints: applicable * 2,
+});
+
+describe("localDayRange", () => {
+  it("covers today and the days before it, as the calls list reads from and to", () => {
+    // 15:00 in Nairobi (UTC+3) on 12 December.
+    const r = localDayRange({ to: "2026-12-12T12:00:00.000Z", days: 30 }, 3);
+    expect(r).toEqual({
+      fromDay: "2026-11-13",
+      toDay: "2026-12-12",
+      from: "2026-11-12T21:00:00.000Z",
+      to: "2026-12-12T21:00:00.000Z",
+      prevFrom: "2026-10-13T21:00:00.000Z",
+    });
+  });
+
+  it("moves to the next local day after local midnight", () => {
+    // 01:00 on 13 December in Nairobi, still 12 December in UTC.
+    const r = localDayRange({ to: "2026-12-12T22:00:00.000Z", days: 7 }, 3);
+    expect([r.fromDay, r.toDay]).toEqual(["2026-12-07", "2026-12-13"]);
+  });
+});
+
+describe("bucketDays", () => {
+  const range = { fromDay: "2026-11-13", toDay: "2026-12-12" };
+
+  it("opens a day, a week or a month, kept inside the period", () => {
+    expect(bucketDays("2026-12-01", "day", range)).toEqual({
+      from: "2026-12-01",
+      to: "2026-12-01",
+    });
+    expect(bucketDays("2026-11-30", "week", range)).toEqual({
+      from: "2026-11-30",
+      to: "2026-12-06",
+    });
+    // The week the period starts in, and the one it ends in.
+    expect(bucketDays("2026-11-09", "week", range)).toEqual({
+      from: "2026-11-13",
+      to: "2026-11-15",
+    });
+    expect(bucketDays("2026-12-07", "week", range).to).toBe("2026-12-12");
+    expect(bucketDays("2026-11-01", "month", range)).toEqual({
+      from: "2026-11-13",
+      to: "2026-11-30",
+    });
+  });
 });
 
 describe("trendPoints", () => {
@@ -98,6 +146,44 @@ describe("readFigures", () => {
       partial: 2,
       unresolved: 1,
       unclear: 1,
+    });
+  });
+});
+
+describe("figureChanges", () => {
+  const figures = (audited: number, scoreSum: number, checked: number) =>
+    readFigures({
+      received: audited,
+      audited,
+      scored: audited,
+      score_sum: scoreSum,
+      critical: 1,
+      checked,
+      breached: 1,
+      compliance_review: 0,
+      compliance_passed: 0,
+      compliance_unchecked: 0,
+      resolved: 0,
+      partly_resolved: 0,
+      unresolved: 0,
+      resolution_unclear: 0,
+    });
+
+  it("compares with the previous period", () => {
+    expect(figureChanges(figures(10, 850, 4), figures(8, 640, 5))).toEqual({
+      audited: 2,
+      avgQa: 5,
+      passRate: -5,
+      critical: 0,
+    });
+  });
+
+  it("shows no change against a period without audited calls", () => {
+    expect(figureChanges(figures(10, 850, 4), readFigures(null))).toEqual({
+      audited: null,
+      avgQa: null,
+      passRate: null,
+      critical: null,
     });
   });
 });

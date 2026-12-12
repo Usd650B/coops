@@ -1,4 +1,4 @@
-import { num } from "./period";
+import { delta, num } from "./period";
 import {
   areaScores,
   isPerformanceArea,
@@ -14,6 +14,58 @@ import {
  */
 
 type Count = number | string | null | undefined;
+
+const DAY = 86_400_000;
+
+export type DayRange = {
+  /** Local calendar days, YYYY-MM-DD: the first day and today. */
+  fromDay: string;
+  toDay: string;
+  /** UTC bounds of those days: [from, to), and the same number of days before, [prevFrom, from). */
+  from: string;
+  to: string;
+  prevFrom: string;
+};
+
+/**
+ * A reporting period as whole local days, today included: "Last 30 days" is today and the 29 days
+ * before it. These are the bounds the All calls list uses for the same from and to days, so every
+ * figure counts the same calls as the list it opens.
+ */
+export function localDayRange(
+  period: { to: string; days: number },
+  utcOffsetHours: number,
+): DayRange {
+  const shift = utcOffsetHours * 3_600_000;
+  const now = new Date(Date.parse(period.to) + shift);
+  const today =
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()) - shift;
+  const from = today - (period.days - 1) * DAY;
+  const day = (t: number) => new Date(t + shift).toISOString().slice(0, 10);
+  return {
+    fromDay: day(from),
+    toDay: day(today),
+    from: new Date(from).toISOString(),
+    to: new Date(today + DAY).toISOString(),
+    prevFrom: new Date(from - period.days * DAY).toISOString(),
+  };
+}
+
+/** The local days a chart bucket covers, kept inside the period, for the link to its calls. */
+export function bucketDays(
+  date: string,
+  bucket: "day" | "week" | "month",
+  range: Pick<DayRange, "fromDay" | "toDay">,
+): { from: string; to: string } {
+  const end = new Date(`${date}T00:00:00Z`);
+  if (bucket === "week") end.setUTCDate(end.getUTCDate() + 6);
+  if (bucket === "month") end.setUTCMonth(end.getUTCMonth() + 1, 0);
+  const last = end.toISOString().slice(0, 10);
+  return {
+    from: date < range.fromDay ? range.fromDay : date,
+    to: last > range.toDay ? range.toDay : last,
+  };
+}
 
 /** A chart point: a bucket's first day, its value, and the calls behind it. */
 export type SeriesPoint = { date: string; calls: number; value: number | null };
@@ -135,6 +187,20 @@ export function readFigures(
       unresolved: n(row?.unresolved),
       unclear: n(row?.resolution_unclear),
     },
+  };
+}
+
+/**
+ * Changes from the previous period of the same length. Null where that period had no audited
+ * calls, or nothing to compare with, so a change is never shown against an empty period.
+ */
+export function figureChanges(cur: QualityFigures, prev: QualityFigures) {
+  const had = prev.audited > 0;
+  return {
+    audited: had ? cur.audited - prev.audited : null,
+    avgQa: had ? delta(cur.avgQa, prev.avgQa) : null,
+    passRate: had ? delta(cur.passRate, prev.passRate) : null,
+    critical: had ? cur.critical - prev.critical : null,
   };
 }
 

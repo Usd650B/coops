@@ -104,13 +104,13 @@ function ChangeLine({
 }) {
   if (change.value == null)
     return (
-      <span className="text-muted-foreground text-xs">
+      <span className="text-muted-foreground block text-xs">
         No data for the {previousLabel}
       </span>
     );
   if (change.value === 0)
     return (
-      <span className="text-muted-foreground text-xs">
+      <span className="text-muted-foreground block text-xs">
         No change from the {previousLabel}
       </span>
     );

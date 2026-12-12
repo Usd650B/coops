@@ -502,7 +502,29 @@ built into the existing product. Decisions taken with the user:
       in the test organization, the filled-in agents table, podium, ranking table, methodology with custom
       weights and the profile were checked with made-up figures on a temporary local page (removed), at
       1440px and 390px; the real pages were checked empty.
-- [ ] Quality overview dashboard.
+- [x] Quality Overview (the dashboard, `/app/[org]`): the reporting period as whole local days (today
+      and the days before it) against the same number of days before, with department and team filters.
+      KPIs: calls evaluated (of calls received), average QA score, compliance pass rate, critical
+      failures, agents evaluated, each with its change where the previous period had audited calls and
+      each opening its records. QA performance trend (a point opens that day's or week's calls);
+      compliance overview (pass and failure rates, audited calls by result, each result opening its
+      calls); evaluation breakdown by area, opening onto its criteria; agent performance (top five ranked,
+      agents requiring attention with their reasons); common QA failures; recurring problems (rules failed
+      on two or more calls, customer issues not fully resolved); team performance. Every link opens the
+      All calls list for the same days and filters, so a figure and its list count the same calls. With no
+      audited calls: what is waiting, upload, and the audit setup checklist. Agents (who see only their
+      own calls) get their own figures, without agents and teams. Figures worked out in
+      `src/lib/analytics/overview.ts` (pure, unit-tested).
+- [x] All calls drill-downs: a team filter, and from the dashboard a missed criterion, a failed rule and
+      how the customer's issue ended, each shown as a chip that removes it.
+- [x] Database: `call_list` (the calls list with team, missed criterion, failed rule and resolution
+      filters) and `quality_overview` (one row of period counts), migration `20261212000100`, security
+      invoker, not callable without signing in. `calls_page` is now unused too and can go with
+      `agent_performance`, `quality_trend` and `criteria_breakdown` once dropping them is agreed.
+- [ ] Not verified with real audited calls (the test organization has none): the filled-in dashboard
+      was checked with made-up figures on a temporary local page (removed) at 1440px and 390px, including
+      a chart point's click; the real dashboard was checked empty (2 calls waiting, which its link opens),
+      and the calls list's chips and team filter in the browser.
 - [ ] AI evaluations page, coaching workspace, reports and exports.
 - [ ] Final checks and build report.
 - [ ] Not verified: compliance results and reviews with real findings (the test organization has no

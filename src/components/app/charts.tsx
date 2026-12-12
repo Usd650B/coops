@@ -156,9 +156,10 @@ export function ScoreTrendChart({
   const lastIdx = points.findLastIndex((p) => p.value != null);
   const last = lastIdx >= 0 ? points[lastIdx]! : null;
   const hovered = i != null ? points[i] : null;
-  // "Pass" and the latest value's label share the right edge: keep them 12px apart.
+  // "Pass" sits at the right edge and the latest value's label beside its point: when that point
+  // is near enough the edge for the two to meet (a label is up to ~30px wide), keep them 12px apart.
   let passY = threshold != null ? y(threshold) : 0;
-  if (threshold != null && last && lastIdx === n - 1) {
+  if (threshold != null && last && PAD.left + iw - x(lastIdx) < 34) {
     const valueY = y(last.value!);
     if (Math.abs(valueY - passY) < 12) {
       const above = valueY - 12;

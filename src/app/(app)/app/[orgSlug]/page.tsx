@@ -1,172 +1,543 @@
 import Link from "next/link";
 import {
-  ArrowRight,
   BarChart3,
-  Check,
   ClipboardList,
   FileText,
   Headphones,
   PhoneCall,
-  Sparkles,
-  Trophy,
-  Upload,
   UserPlus,
 } from "lucide-react";
-import { requireOrg, getProfile } from "@/lib/auth/session";
+import { requireOrg } from "@/lib/auth/session";
 import { can } from "@/lib/orgs/roles";
 import { createClient } from "@/lib/supabase/server";
-import { num } from "@/lib/analytics/period";
 import { pagePeriod } from "@/lib/analytics/period-server";
-import { cn } from "@/lib/utils";
-import type { CallStatus } from "@/lib/supabase/database.types";
-import { PageBody, PageHeader } from "@/components/app/page-header";
+import {
+  bucketDates,
+  isPeriodKey,
+  orgTimeZone,
+  orgUtcOffsetHours,
+} from "@/lib/analytics/period";
+import { criterionInfo, criterionLabel } from "@/lib/analytics/criteria";
+import { defaultPassMark } from "@/lib/analytics/scope";
+import {
+  COMPLIANCE_STATES,
+  areaBreakdown,
+  bucketDays,
+  commonFailures,
+  figureChanges,
+  localDayRange,
+  readFigures,
+  recurringProblems,
+  teamFigures,
+  toCriterionStats,
+  trendPoints,
+  type ComplianceState,
+} from "@/lib/analytics/overview";
+import {
+  callListQuery,
+  parseCallListParams,
+  type CallListParams,
+} from "@/lib/calls/list-params";
+import {
+  NO_FILTERS,
+  loadPerformanceBoard,
+  loadPerformanceDirectory,
+  parsePerformanceFilters,
+} from "@/lib/performance/load";
+import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
+import { Kpi, KpiGrid } from "@/components/app/kpi";
+import { FilterBar } from "@/components/app/filter-bar";
+import { Panel } from "@/components/app/panel";
+import { ScoreTrendChart } from "@/components/app/charts";
 import { Button } from "@/components/ui/button";
+import { pctText } from "./agents/performance-ui";
+import {
+  AgentPreview,
+  CommonFailures,
+  ComplianceOverview,
+  EvaluationBreakdown,
+  RecurringProblems,
+  SetupChecklist,
+  TeamTable,
+  type SetupItem,
+} from "./dashboard-view";
+
+export const metadata = { title: "Quality Overview" };
+
+type Search = Record<string, string | string[] | undefined>;
+const first = (v: string | string[] | undefined) =>
+  Array.isArray(v) ? v[0] : v;
+const fmt = (n: number) => n.toLocaleString("en");
+const plural = (n: number, one: string, many = `${one}s`) =>
+  `${fmt(n)} ${n === 1 ? one : many}`;
 
 /**
- * The dashboard follows the product's three steps: bring calls in, let Coops prepare them
- * (speaker separation and transcription), and score them against the scorecard and the
- * company's reference documents. Results go to Reports.
+ * Quality Overview: the organization's audited calls in the reporting period, as whole local days,
+ * against the same number of days before. Every figure comes from the database and opens the
+ * records behind it: the All calls list with the same days and filters, or the agent pages.
+ * People who see only their own calls (agents) get their own figures, without agents and teams.
  */
-export default async function DashboardPage({
+export default async function QualityOverviewPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<Search>;
 }) {
-  const { orgSlug } = await params;
-  const [{ organization: org, role }, profile] = await Promise.all([
-    requireOrg(orgSlug),
-    getProfile(),
-  ]);
-  const firstName = profile?.full_name?.split(" ")[0];
+  const [{ orgSlug }, sp] = await Promise.all([params, searchParams]);
+  const { organization: org, role } = await requireOrg(orgSlug);
+  const viewAll = can(role, "calls.view_all");
   const supabase = await createClient();
-  const period = await pagePeriod();
-  const count = (statuses: CallStatus[]) =>
-    supabase
-      .from("calls")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", org.id)
-      .in("status", statuses);
+  const period = await pagePeriod(sp.p);
+  const offset = orgUtcOffsetHours(org.country);
+  const range = localDayRange(period, offset);
+  const directory = viewAll ? await loadPerformanceDirectory(org.id) : null;
+  const filters = directory
+    ? {
+        ...parsePerformanceFilters(sp, directory),
+        leader: null,
+        scorecard: null,
+      }
+    : NO_FILTERS;
+  const scope = { p_department: filters.department, p_team: filters.team };
+  const span = { p_org: org.id, p_from: range.from, p_to: range.to };
 
   const [
-    { count: received },
-    { count: preparing },
-    { count: scoring },
-    { count: scored },
-    { count: unscored },
-    { count: connections },
-    { count: documents },
-    { data: scorecard },
-    { count: members },
-    { data: summary },
-    { data: agentStats },
+    nowRes,
+    beforeRes,
+    trendRes,
+    criteriaRes,
+    rulesRes,
+    teamsRes,
+    names,
+    passMark,
+    board,
   ] = await Promise.all([
-    supabase
-      .from("calls")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", org.id)
-      .neq("status", "uploading"),
-    count(["queued", "transcribing"]),
-    count(["grading"]),
-    count(["scored", "needs_review"]),
-    count(["transcribed"]),
-    supabase
-      .from("phone_connections")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", org.id),
-    supabase
-      .from("reference_documents")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", org.id)
-      .eq("active", true),
+    supabase.rpc("quality_overview", { ...span, ...scope }),
+    supabase.rpc("quality_overview", {
+      p_org: org.id,
+      p_from: range.prevFrom,
+      p_to: range.from,
+      ...scope,
+    }),
+    supabase.rpc("score_trend", {
+      ...span,
+      ...scope,
+      p_bucket: period.bucket,
+    }),
+    supabase.rpc("criterion_results", { ...span, ...scope }),
+    supabase.rpc("compliance_summary", { ...span, ...scope }),
+    viewAll ? supabase.rpc("team_performance", span) : null,
+    criterionInfo(org.id),
+    defaultPassMark(org.id),
+    directory
+      ? loadPerformanceBoard({
+          orgId: org.id,
+          rankingSettings: org.ranking_settings,
+          range: { from: range.from, to: range.to, prevFrom: range.prevFrom },
+          filters,
+          directory,
+        })
+      : null,
+  ]);
+  for (const res of [nowRes, beforeRes, trendRes, criteriaRes, rulesRes])
+    if (res.error) throw new Error(res.error.message);
+  if (teamsRes?.error) throw new Error(teamsRes.error.message);
+
+  const figures = readFigures(nowRes.data?.[0]);
+  const changes = figureChanges(figures, readFigures(beforeRes.data?.[0]));
+  const waiting = figures.received - figures.audited;
+  const filtered = Boolean(filters.department || filters.team);
+
+  // Links: the All calls list over the same local days and filters, and the agent pages.
+  const base = `/app/${org.slug}`;
+  const pParam = isPeriodKey(first(sp.p)) ? first(sp.p)! : null;
+  const list: CallListParams = {
+    ...parseCallListParams({}),
+    from: range.fromDay,
+    to: range.toDay,
+    department: filters.department,
+    team: filters.team,
+  };
+  const callsHref = (change: Partial<CallListParams> = {}) =>
+    `${base}/calls?${callListQuery(list, change)}`;
+  const agentsHref = (extra: Record<string, string> = {}) => {
+    const q = new URLSearchParams();
+    if (pParam) q.set("p", pParam);
+    if (filters.department) q.set("department", filters.department);
+    if (filters.team) q.set("team", filters.team);
+    for (const [k, v] of Object.entries(extra)) q.set(k, v);
+    const s = q.toString();
+    return `${base}/agents${s ? `?${s}` : ""}`;
+  };
+  const profileHref = (id: string) =>
+    `${base}/agents/${id}${pParam ? `?p=${pParam}` : ""}`;
+  const overviewHref = pParam ? `${base}?p=${pParam}` : base;
+
+  const tz = orgTimeZone(org.country);
+  const day = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    timeZone: tz,
+  });
+  const dayYear = new Intl.DateTimeFormat("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    timeZone: tz,
+  });
+  // [from, to): the last day shown is the one before `to`.
+  const spanText = (from: string, to: string) =>
+    `${day.format(new Date(from))} – ${dayYear.format(new Date(Date.parse(to) - 1))}`;
+  const previousLabel = `previous ${period.days} days`;
+
+  const header = (
+    <PageHeader
+      title="Quality Overview"
+      description={
+        viewAll
+          ? "Monitor call quality, compliance and agent performance across your organization."
+          : "Your audited calls: quality scores, compliance and what to work on."
+      }
+    />
+  );
+  const toolbar = (
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+      {directory && (
+        <FilterBar
+          basePath={base}
+          label="Filter the overview"
+          keep={{ p: pParam }}
+          selects={[
+            {
+              name: "department",
+              label: "Department",
+              allLabel: "All departments",
+              value: filters.department,
+              options: directory.departments.map((d) => ({
+                value: d.id,
+                label: d.name,
+              })),
+            },
+            {
+              name: "team",
+              label: "Team",
+              allLabel: "All teams",
+              value: filters.team,
+              options: directory.teams
+                .filter(
+                  (t) =>
+                    !filters.department ||
+                    t.departmentId === filters.department,
+                )
+                .map((t) => ({ value: t.id, label: t.name })),
+            },
+          ]}
+        />
+      )}
+      <p className="text-muted-foreground text-sm">
+        <span className="text-foreground font-medium">
+          {spanText(range.from, range.to)}
+        </span>{" "}
+        · compared with {spanText(range.prevFrom, range.from)}
+        {waiting > 0 && (
+          <>
+            {" · "}
+            <Link
+              href={callsHref({ list: "waiting" })}
+              className="text-brand-ink underline-offset-2 hover:underline"
+            >
+              {plural(waiting, "call")} waiting for audit
+            </Link>
+          </>
+        )}
+      </p>
+    </div>
+  );
+
+  if (figures.audited === 0) {
+    const setup = filtered ? [] : await setupItems(org.id, base, role);
+    return (
+      <>
+        {header}
+        <PageBody className="grid gap-5">
+          {toolbar}
+          <EmptyState
+            icon={BarChart3}
+            title={
+              filtered
+                ? "No audited calls for this selection"
+                : `No audited calls in the ${period.label.toLowerCase()}`
+            }
+            description={
+              waiting > 0
+                ? `${plural(waiting, "call")} ${waiting === 1 ? "is" : "are"} waiting for audit. Quality scores, compliance and agent results appear here once calls are audited.`
+                : filtered
+                  ? "Nobody in this selection had a call audited in the period. Clear the filters or pick a longer period in the top bar."
+                  : "Quality scores, compliance and agent results appear here once calls are audited. Upload recordings or connect your phone system to bring calls in."
+            }
+            action={
+              <div className="flex flex-wrap justify-center gap-2">
+                {filtered && (
+                  <Button size="sm" variant="outline" asChild>
+                    <Link href={overviewHref}>Clear filters</Link>
+                  </Button>
+                )}
+                {waiting > 0 && (
+                  <Button size="sm" asChild>
+                    <Link href={callsHref({ list: "waiting" })}>
+                      Open waiting calls
+                    </Link>
+                  </Button>
+                )}
+                {!filtered && can(role, "calls.upload") && (
+                  <Button
+                    size="sm"
+                    variant={waiting > 0 ? "outline" : "default"}
+                    asChild
+                  >
+                    <Link href={`${base}/calls/upload`}>Upload calls</Link>
+                  </Button>
+                )}
+              </div>
+            }
+          />
+          {setup.some((s) => !s.done) && <SetupChecklist items={setup} />}
+          <p className="text-muted-foreground flex items-center gap-2 text-xs">
+            <Headphones className="size-3.5 shrink-0" aria-hidden="true" />
+            Transcripts are kept on Coops&rsquo; servers for scoring only and
+            are not shown in the app.
+          </p>
+        </PageBody>
+      </>
+    );
+  }
+
+  // Figures behind the panels.
+  const stats = toCriterionStats(criteriaRes.data, (key) => ({
+    label: criterionLabel(names, key),
+    section: names.get(key)?.section ?? null,
+  }));
+  const { qa } = trendPoints(
+    trendRes.data,
+    bucketDates({ ...period, from: range.from }, offset),
+  );
+  const failures = commonFailures(stats).map((f) => ({
+    ...f,
+    critical: names.get(f.key)?.critical ?? false,
+    href: callsHref({ missed: f.key }),
+  }));
+  const areas = areaBreakdown(stats).map((a) => ({
+    ...a,
+    criteria: a.criteria.map((c) => ({
+      ...c,
+      href: c.misses > 0 ? callsHref({ missed: c.key }) : null,
+    })),
+  }));
+  const problems = recurringProblems({
+    rules: rulesRes.data ?? [],
+    figures,
+  }).map((p) => ({
+    ...p,
+    href:
+      p.kind === "rule"
+        ? callsHref({ rule: p.key })
+        : callsHref({ resolution: "not_resolved" }),
+  }));
+  const complianceHrefs = Object.fromEntries(
+    COMPLIANCE_STATES.map((s) => [s, callsHref({ compliance: s })]),
+  ) as Record<ComplianceState, string>;
+
+  const teamInfo = new Map((directory?.teams ?? []).map((t) => [t.id, t]));
+  const teams = teamFigures(teamsRes?.data)
+    .filter((t) => {
+      // Calls without a team only belong to the whole organization's view.
+      if (t.id == null) return !filtered;
+      const info = teamInfo.get(t.id);
+      return (
+        !!info &&
+        (!filters.department || info.departmentId === filters.department) &&
+        (!filters.team || t.id === filters.team)
+      );
+    })
+    .map((t) => ({
+      ...t,
+      name: t.id ? (teamInfo.get(t.id)?.name ?? "Team") : "No team",
+      agentsHref: t.id ? agentsHref({ team: t.id }) : null,
+      callsHref: t.id ? callsHref({ team: t.id }) : null,
+      criticalHref:
+        t.id && t.critical
+          ? callsHref({ team: t.id, status: "critical" })
+          : null,
+    }));
+
+  const ranked = (board?.rows ?? []).filter((r) => r.rank != null);
+  const flagged = (board?.rows ?? [])
+    .filter((r) => r.coaching.reasons.length > 0)
+    .sort(
+      (a, b) =>
+        Number(b.coaching.state === "needs_coaching") -
+          Number(a.coaching.state === "needs_coaching") ||
+        (a.metrics.qa ?? 101) - (b.metrics.qa ?? 101),
+    );
+  const inScope = board ? board.rows.length + board.idle.length : 0;
+
+  return (
+    <>
+      {header}
+      <PageBody className="grid gap-5">
+        {toolbar}
+
+        <KpiGrid className={viewAll ? undefined : "xl:grid-cols-4"}>
+          <Kpi
+            label="Calls evaluated"
+            value={fmt(figures.audited)}
+            caption={`of ${fmt(figures.received)} received`}
+            change={{ value: changes.audited, unit: "", good: "up" }}
+            previousLabel={previousLabel}
+            href={callsHref()}
+          />
+          <Kpi
+            label="Average QA score"
+            value={pctText(figures.avgQa)}
+            caption={passMark != null ? `Pass mark ${passMark}%` : undefined}
+            change={{ value: changes.avgQa, unit: "pts", good: "up" }}
+            previousLabel={previousLabel}
+            href={callsHref({ sort: "score", dir: "asc" })}
+          />
+          <Kpi
+            label="Compliance pass rate"
+            value={pctText(figures.passRate)}
+            caption={
+              figures.checked
+                ? `${plural(figures.breached, "call")} failed, of ${fmt(figures.checked)} checked`
+                : "No rule checked yet"
+            }
+            change={{ value: changes.passRate, unit: "pts", good: "up" }}
+            previousLabel={previousLabel}
+            href={callsHref({ compliance: "breach" })}
+          />
+          <Kpi
+            label="Critical failures"
+            value={fmt(figures.critical)}
+            tone={figures.critical > 0 ? "alert" : undefined}
+            caption="Calls failed on a critical criterion or rule"
+            change={{ value: changes.critical, unit: "", good: "down" }}
+            previousLabel={previousLabel}
+            href={callsHref({ status: "critical" })}
+          />
+          {board && (
+            <Kpi
+              label="Agents evaluated"
+              value={fmt(board.rows.length)}
+              caption={`of ${plural(inScope, "agent")}`}
+              change={{
+                value:
+                  board.previousAgents > 0
+                    ? board.rows.length - board.previousAgents
+                    : null,
+                unit: "",
+                good: "up",
+              }}
+              previousLabel={previousLabel}
+              href={agentsHref()}
+            />
+          )}
+        </KpiGrid>
+
+        <div className="grid items-start gap-5 lg:grid-cols-3">
+          <div className="grid lg:col-span-2">
+            <Panel
+              title="QA performance trend"
+              description={`Average QA score of audited calls by ${period.bucket}. Select a point to open its calls.`}
+            >
+              <ScoreTrendChart
+                points={qa}
+                bucket={period.bucket}
+                threshold={passMark}
+                label={`Average QA score by ${period.bucket}`}
+                measure="score"
+                hrefs={qa.map((p) =>
+                  p.calls > 0
+                    ? callsHref(bucketDays(p.date, period.bucket, range))
+                    : null,
+                )}
+              />
+            </Panel>
+          </div>
+          <ComplianceOverview
+            figures={figures}
+            hrefs={complianceHrefs}
+            pageHref={`${base}/compliance${pParam ? `?p=${pParam}` : ""}`}
+          />
+        </div>
+
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          <EvaluationBreakdown areas={areas} passMark={passMark} />
+          {board ? (
+            <AgentPreview
+              top={ranked
+                .slice(0, 5)
+                .map((row) => ({ row, href: profileHref(row.id) }))}
+              attention={flagged
+                .slice(0, 5)
+                .map((row) => ({ row, href: profileHref(row.id) }))}
+              attentionTotal={flagged.length}
+              agentsHref={agentsHref()}
+              attentionHref={agentsHref({ show: "coaching" })}
+              minCalls={board.settings.minCalls}
+            />
+          ) : (
+            <CommonFailures items={failures} />
+          )}
+        </div>
+
+        <div className="grid items-start gap-5 lg:grid-cols-2">
+          {board && <CommonFailures items={failures} />}
+          <RecurringProblems items={problems} />
+        </div>
+
+        {teams.length > 0 && <TeamTable rows={teams} />}
+      </PageBody>
+    </>
+  );
+}
+
+/** The setup steps an organization without audited calls still has, for people who can act. */
+async function setupItems(
+  orgId: string,
+  base: string,
+  role: Parameters<typeof can>[0],
+): Promise<SetupItem[]> {
+  const supabase = await createClient();
+  const [
+    { data: scorecard },
+    { count: documents },
+    { count: connections },
+    { count: members },
+  ] = await Promise.all([
     supabase
       .from("scorecards")
       .select("id")
-      .eq("org_id", org.id)
+      .eq("org_id", orgId)
       .eq("is_default", true)
       .eq("archived", false)
       .maybeSingle(),
     supabase
+      .from("reference_documents")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", orgId)
+      .eq("active", true),
+    supabase
+      .from("phone_connections")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", orgId),
+    supabase
       .from("org_members")
       .select("user_id", { count: "exact", head: true })
-      .eq("org_id", org.id),
-    supabase.rpc("analytics_summary", {
-      p_org: org.id,
-      p_from: period.from,
-      p_to: period.to,
-      p_agent: null,
-    }),
-    supabase.rpc("analytics_agents", {
-      p_org: org.id,
-      p_from: period.from,
-      p_to: period.to,
-    }),
+      .eq("org_id", orgId),
   ]);
-
-  const s = summary?.[0] as
-    | { calls: number; avg_pct: number | null; pass_rate: number | null }
-    | undefined;
-  const best = (agentStats ?? [])
-    .filter((a) => a.agent_id)
-    .sort((a, b) => (num(b.avg_pct) ?? -1) - (num(a.avg_pct) ?? -1))[0];
-  const { data: bestAgent } = best?.agent_id
-    ? await supabase
-        .from("agents")
-        .select("display_name")
-        .eq("id", best.agent_id)
-        .maybeSingle()
-    : { data: null };
-
-  const base = `/app/${org.slug}`;
-  const steps = [
-    {
-      n: 1,
-      icon: Upload,
-      title: "Bring calls in",
-      body: connections
-        ? `${connections} phone system${connections === 1 ? "" : "s"} connected. Calls also arrive by upload.`
-        : "Upload recordings or connect your phone system so calls arrive on their own.",
-      stat: `${(received ?? 0).toLocaleString("en")} received`,
-      done: (received ?? 0) > 0,
-      actions: [
-        can(role, "calls.upload") && {
-          href: `${base}/calls/upload`,
-          label: "Upload calls",
-        },
-        can(role, "integrations.manage") && {
-          href: `${base}/settings/connections`,
-          label: connections ? "Phone systems" : "Connect phone system",
-        },
-      ].filter(Boolean) as { href: string; label: string }[],
-    },
-    {
-      n: 2,
-      icon: Sparkles,
-      title: "Prepared by Coops",
-      body: "Each call is split into agent and customer (speaker separation) and transcribed, ready for scoring. This happens on its own.",
-      stat: preparing
-        ? `${preparing.toLocaleString("en")} in progress`
-        : "Nothing waiting",
-      done: (received ?? 0) > 0 && !preparing,
-      actions: [{ href: `${base}/calls`, label: "See calls" }],
-    },
-    {
-      n: 3,
-      icon: ClipboardList,
-      title: "Scored and audited",
-      body: "The AI audits every call against your scorecard and your reference documents, then sends the results to Reports.",
-      stat: [
-        `${(scored ?? 0).toLocaleString("en")} scored`,
-        scoring ? `${scoring} being scored` : null,
-        unscored ? `${unscored} not scored yet` : null,
-      ]
-        .filter(Boolean)
-        .join(" · "),
-      done: (scored ?? 0) > 0,
-      actions: [{ href: `${base}/reports`, label: "Open reports" }],
-    },
-  ];
-
-  const setup = [
+  const items: (SetupItem & { show: boolean })[] = [
     {
       icon: ClipboardList,
       title: "Scorecard",
@@ -182,7 +553,7 @@ export default async function DashboardPage({
       icon: FileText,
       title: "Reference documents",
       body: documents
-        ? `${documents} document${documents === 1 ? "" : "s"} used for scoring.`
+        ? `${plural(documents, "document")} used for scoring.`
         : "Upload policies and scripts the AI should audit against.",
       done: (documents ?? 0) > 0,
       href: `${base}/documents`,
@@ -205,176 +576,13 @@ export default async function DashboardPage({
       title: "Team",
       body:
         (members ?? 0) > 1
-          ? `${members} people. Admins and QA analysts.`
+          ? `${plural(members ?? 0, "person", "people")} in the workspace.`
           : "Invite your admins and QA analysts.",
       done: (members ?? 0) > 1,
       href: `${base}/settings/members`,
       cta: "Invite",
       show: can(role, "members.manage"),
     },
-  ].filter((x) => x.show);
-
-  const avg = num(s?.avg_pct);
-  const pass = num(s?.pass_rate);
-
-  return (
-    <>
-      <PageHeader
-        title={firstName ? `Habari, ${firstName}` : "Dashboard"}
-        description={org.name}
-      />
-      <PageBody className="grid gap-8">
-        <section aria-labelledby="flow" className="grid gap-3">
-          <h2 id="flow" className="text-muted-foreground text-sm font-medium">
-            How your calls move
-          </h2>
-          <ol className="grid gap-3 lg:grid-cols-3">
-            {steps.map((st) => (
-              <li
-                key={st.n}
-                className="bg-card relative grid content-between gap-4 rounded-xl border p-5"
-              >
-                <div className="grid gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={cn(
-                        "grid size-7 place-items-center rounded-full text-xs font-medium",
-                        st.done
-                          ? "bg-pass-soft text-pass"
-                          : "bg-muted text-muted-foreground",
-                      )}
-                      aria-hidden
-                    >
-                      {st.done ? <Check className="size-3.5" /> : st.n}
-                    </span>
-                    <h3 className="flex items-center gap-1.5 font-medium">
-                      <st.icon
-                        className="text-muted-foreground size-4"
-                        aria-hidden
-                      />
-                      {st.title}
-                    </h3>
-                  </div>
-                  <p className="text-muted-foreground text-sm leading-relaxed">
-                    {st.body}
-                  </p>
-                  <p className="text-sm font-medium tabular-nums">{st.stat}</p>
-                </div>
-                <div className="flex flex-wrap gap-2">
-                  {st.actions.map((a, i) => (
-                    <Button
-                      key={a.href}
-                      asChild
-                      size="sm"
-                      variant={i === 0 ? "default" : "outline"}
-                    >
-                      <Link href={a.href}>{a.label}</Link>
-                    </Button>
-                  ))}
-                </div>
-              </li>
-            ))}
-          </ol>
-        </section>
-
-        <section aria-labelledby="month" className="grid gap-3">
-          <div className="flex items-center justify-between gap-2">
-            <h2
-              id="month"
-              className="text-muted-foreground text-sm font-medium"
-            >
-              Last 30 days
-            </h2>
-            <Link
-              href={`${base}/reports`}
-              className="text-brand-ink inline-flex items-center gap-1 text-sm underline-offset-2 hover:underline"
-            >
-              All reports <ArrowRight className="size-3.5" aria-hidden />
-            </Link>
-          </div>
-          {Number(s?.calls ?? 0) > 0 ? (
-            <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-              <Stat
-                label="Calls scored"
-                value={Number(s?.calls).toLocaleString("en")}
-              />
-              <Stat
-                label="Average score"
-                value={avg == null ? "—" : `${avg}%`}
-              />
-              <Stat label="Pass rate" value={pass == null ? "—" : `${pass}%`} />
-              <div className="bg-card rounded-xl border p-4">
-                <dt className="text-muted-foreground flex items-center gap-1.5 text-sm">
-                  <Trophy className="size-3.5" aria-hidden /> Top score
-                </dt>
-                <dd className="mt-1 text-2xl font-semibold tabular-nums">
-                  {best ? `${num(best.avg_pct) ?? "—"}%` : "—"}
-                </dd>
-                <dd className="text-muted-foreground mt-1 truncate text-xs">
-                  {bestAgent?.display_name ?? "No agent matched yet"}
-                </dd>
-              </div>
-            </dl>
-          ) : (
-            <div className="bg-card text-muted-foreground flex items-center gap-3 rounded-xl border border-dashed p-5 text-sm">
-              <BarChart3 className="size-4 shrink-0" aria-hidden />
-              Scores, the pass rate and your top-scoring agent appear here once
-              calls are scored.
-            </div>
-          )}
-        </section>
-
-        <section aria-labelledby="setup" className="grid gap-3">
-          <h2 id="setup" className="text-muted-foreground text-sm font-medium">
-            Audit setup
-          </h2>
-          <ul className="bg-card divide-y rounded-xl border">
-            {setup.map((x) => (
-              <li key={x.title} className="flex items-center gap-3 px-4 py-3">
-                <span
-                  className={cn(
-                    "grid size-8 shrink-0 place-items-center rounded-full",
-                    x.done
-                      ? "bg-pass-soft text-pass"
-                      : "bg-muted text-muted-foreground",
-                  )}
-                  aria-hidden
-                >
-                  {x.done ? (
-                    <Check className="size-4" />
-                  ) : (
-                    <x.icon className="size-4" />
-                  )}
-                </span>
-                <span className="grid min-w-0 flex-1 gap-0.5">
-                  <span className="text-sm font-medium">{x.title}</span>
-                  <span className="text-muted-foreground truncate text-xs">
-                    {x.body}
-                  </span>
-                </span>
-                <Button asChild size="sm" variant="outline">
-                  <Link href={x.href}>{x.cta}</Link>
-                </Button>
-              </li>
-            ))}
-          </ul>
-        </section>
-
-        <p className="text-muted-foreground flex items-center gap-2 text-xs">
-          <Headphones className="size-3.5" aria-hidden />
-          Transcripts are kept on Coops&rsquo; servers for scoring only and are
-          not shown in the app.
-        </p>
-      </PageBody>
-    </>
-  );
-}
-
-function Stat({ label, value }: { label: string; value: string }) {
-  return (
-    <div className="bg-card rounded-xl border p-4">
-      <dt className="text-muted-foreground text-sm">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
-    </div>
-  );
+  ];
+  return items.filter((x) => x.show);
 }
