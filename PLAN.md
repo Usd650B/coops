@@ -609,6 +609,10 @@ Overview. The "on the way" placeholder page is removed, as every sidebar page no
 - [x] Links into parked pages removed: the agents search in the command palette, "View all alerts",
       the Teams and Compliance links on a scorecard, the compliance link in Help; the Vocabulary
       and Audit limits settings tabs (already parked, but still shown) are hidden.
+- [x] Removed at the user's request: the Audit setup checklist on the Overview, "How the ranking
+      works" and the weight settings on the Leaderboard (stored weights still apply; the defaults
+      otherwise), and the explanations on Scorecard & SOPs (the page description, "Scored on your
+      documents only" and "Which scorecard scores a call"). The old dashboard panels file is deleted.
 - [ ] Not verified with real activity: the test organization has no audited calls, so the Overview
       was checked with zeros and one received call. Nothing was uploaded or audited to test it.
 

@@ -1,11 +1,5 @@
 import Link from "next/link";
-import {
-  ArrowRight,
-  ClipboardList,
-  FileText,
-  PhoneCall,
-  UserPlus,
-} from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { requireOrg } from "@/lib/auth/session";
 import { can } from "@/lib/orgs/roles";
 import { createClient } from "@/lib/supabase/server";
@@ -26,7 +20,6 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/app/data-table";
 import { CallStatusBadge } from "@/components/app/call-status";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { SetupChecklist, type SetupItem } from "./dashboard-view";
 
 export const metadata = { title: "Overview" };
 
@@ -88,7 +81,7 @@ export default async function OverviewPage({
   const base = `/app/${org.slug}`;
   const canRun = can(role, "calls.upload") || can(role, "reviews.score");
 
-  const [activityRes, stageCounts, auditedRes, setup] = await Promise.all([
+  const [activityRes, stageCounts, auditedRes] = await Promise.all([
     supabase.rpc("daily_activity", {
       p_org: org.id,
       p_from: range.from,
@@ -114,9 +107,6 @@ export default async function OverviewPage({
       .gte("graded_at", todayStart)
       .order("graded_at", { ascending: false })
       .limit(10),
-    can(role, "calls.upload") || can(role, "org.manage")
-      ? setupItems(org.id, base, role)
-      : Promise.resolve([] as SetupItem[]),
   ]);
   if (activityRes.error) throw new Error(activityRes.error.message);
   if (auditedRes.error) throw new Error(auditedRes.error.message);
@@ -169,7 +159,6 @@ export default async function OverviewPage({
   const vsYesterday = "day before";
   const diff = (a: number | null, b: number | null) =>
     a == null || b == null ? null : Math.round((a - b) * 10) / 10;
-  const setupLeft = setup.some((s) => !s.done);
 
   return (
     <>
@@ -187,8 +176,6 @@ export default async function OverviewPage({
         }
       />
       <PageBody className="grid gap-5">
-        {setupLeft && <SetupChecklist items={setup} />}
-
         <KpiGrid>
           <Kpi
             label="Calls received today"
@@ -424,88 +411,4 @@ export default async function OverviewPage({
       </PageBody>
     </>
   );
-}
-
-/** The setup steps an organization without audited calls still has, for people who can act. */
-async function setupItems(
-  orgId: string,
-  base: string,
-  role: Parameters<typeof can>[0],
-): Promise<SetupItem[]> {
-  const supabase = await createClient();
-  const [
-    { data: scorecard },
-    { count: documents },
-    { count: connections },
-    { count: members },
-  ] = await Promise.all([
-    supabase
-      .from("scorecards")
-      .select("id")
-      .eq("org_id", orgId)
-      .eq("is_default", true)
-      .eq("archived", false)
-      .maybeSingle(),
-    supabase
-      .from("reference_documents")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", orgId)
-      .eq("active", true),
-    supabase
-      .from("phone_connections")
-      .select("id", { count: "exact", head: true })
-      .eq("org_id", orgId),
-    supabase
-      .from("org_members")
-      .select("user_id", { count: "exact", head: true })
-      .eq("org_id", orgId),
-  ]);
-  const items: (SetupItem & { show: boolean })[] = [
-    {
-      icon: ClipboardList,
-      title: "Scorecard",
-      body: scorecard
-        ? "Default scorecard set."
-        : "Upload your scorecard, or start from a template.",
-      done: !!scorecard,
-      href: `${base}/scorecards`,
-      cta: scorecard ? "View" : "Add",
-      show: true,
-    },
-    {
-      icon: FileText,
-      title: "Reference documents",
-      body: documents
-        ? `${plural(documents, "document")} used for scoring.`
-        : "Upload policies and scripts the AI should audit against.",
-      done: (documents ?? 0) > 0,
-      href: `${base}/scorecards#documents`,
-      cta: documents ? "Manage" : "Upload",
-      show: true,
-    },
-    {
-      icon: PhoneCall,
-      title: "Phone system",
-      body: connections
-        ? "Connected."
-        : "Optional: pull calls in automatically.",
-      done: (connections ?? 0) > 0,
-      href: `${base}/settings/connections`,
-      cta: connections ? "Manage" : "Connect",
-      show: can(role, "integrations.manage"),
-    },
-    {
-      icon: UserPlus,
-      title: "Team",
-      body:
-        (members ?? 0) > 1
-          ? `${plural(members ?? 0, "person", "people")} in the workspace.`
-          : "Invite your admins and QA analysts.",
-      done: (members ?? 0) > 1,
-      href: `${base}/settings/members`,
-      cta: "Invite",
-      show: can(role, "members.manage"),
-    },
-  ];
-  return items.filter((x) => x.show);
 }

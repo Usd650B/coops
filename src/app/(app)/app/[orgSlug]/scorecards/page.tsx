@@ -119,7 +119,6 @@ export default async function ScorecardsPage({
     <>
       <PageHeader
         title="Scorecard & SOPs"
-        description="Everything the AI scores calls against: your scorecards, and your knowledge base, SOPs, scripts and policies. The AI uses only what is here."
         actions={
           canEdit && (
             <>
@@ -138,21 +137,6 @@ export default async function ScorecardsPage({
         }
       />
       <PageBody className="grid gap-6">
-        <section
-          aria-labelledby="standard-heading"
-          className="bg-accent text-accent-foreground grid gap-1 rounded-lg px-4 py-3 text-sm"
-        >
-          <h2 id="standard-heading" className="font-medium">
-            Scored on your documents only
-          </h2>
-          <p>
-            The AI judges each call against the scorecard and the documents
-            below, and nothing else: it adds no requirements and no facts of its
-            own. Each criterion shows the document it relied on. When they
-            don&apos;t settle a point, the call is marked for a person to check.
-          </p>
-        </section>
-
         <h2 className="-mb-3 text-base font-semibold">Scorecards</h2>
         {active.length === 0 ? (
           <EmptyState
@@ -295,26 +279,6 @@ export default async function ScorecardsPage({
             </ul>
           </details>
         )}
-
-        <div className="grid gap-4">
-          <section className="grid content-start gap-1.5 rounded-lg border px-4 py-3">
-            <h2 className="text-sm font-medium">
-              Which scorecard scores a call
-            </h2>
-            <p className="text-muted-foreground text-sm">
-              The most specific one: a scorecard limited to the agent&apos;s
-              department and the call type comes first, then one limited to
-              either, then the default. Each scorecard&apos;s compliance checks
-              run on the calls it scores.{" "}
-              <Link
-                href={`/app/${org.slug}/help`}
-                className="text-foreground underline-offset-4 hover:underline"
-              >
-                How scoring works
-              </Link>
-            </p>
-          </section>
-        </div>
 
         <section
           id="documents"

@@ -1,15 +1,6 @@
 import Link from "next/link";
 import type { PerformanceRow } from "@/lib/performance/load";
-import {
-  COMPONENT_HELP,
-  COMPONENT_LABELS,
-  MAX_CUSTOMER_WEIGHT,
-  MIN_QA_WEIGHT,
-  RANKING_COMPONENTS,
-  TREND_POINTS,
-  isDefaultRanking,
-  type RankingSettings,
-} from "@/lib/performance/ranking";
+import type { RankingSettings } from "@/lib/performance/ranking";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/data-table";
 import { cn } from "@/lib/utils";
 import {
@@ -20,7 +11,7 @@ import {
   scoreText,
 } from "../agents/performance-ui";
 
-/** The leaderboard's podium, ranking table and methodology. The page loads the rows. */
+/** The leaderboard's podium and ranking table. The page loads the rows. */
 
 /** The three best-ranked agents, plainly: no medals, only the order and the numbers. */
 export function Podium({
@@ -205,96 +196,6 @@ export function RankingTable({
           ))}
         </TBody>
       </Table>
-    </section>
-  );
-}
-
-export function Methodology({
-  settings,
-  span,
-  edit,
-}: {
-  settings: RankingSettings;
-  span: string;
-  edit: React.ReactNode;
-}) {
-  return (
-    <section
-      id="methodology"
-      aria-labelledby="methodology-title"
-      className="bg-card scroll-mt-20 rounded-lg border"
-    >
-      <div className="flex flex-wrap items-start justify-between gap-3 border-b px-4 py-3">
-        <div className="grid gap-0.5">
-          <h2 id="methodology-title" className="font-medium">
-            How the ranking works
-          </h2>
-          <p className="text-muted-foreground text-sm">
-            {isDefaultRanking(settings)
-              ? "These are the default weights. Owners and admins can change them."
-              : "Your organization has set its own weights."}
-          </p>
-        </div>
-        {edit}
-      </div>
-      <div className="grid gap-6 p-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
-        <Table bare label="Ranking weights" className="rounded-md border">
-          <THead>
-            <tr>
-              <TH>Part of the score</TH>
-              <TH align="right">Weight</TH>
-              <TH>What it measures</TH>
-            </tr>
-          </THead>
-          <TBody>
-            {RANKING_COMPONENTS.map((c) => (
-              <tr key={c}>
-                <TD className="font-medium whitespace-nowrap">
-                  {COMPONENT_LABELS[c]}
-                </TD>
-                <TD align="right" className="font-semibold">
-                  {settings.weights[c]}%
-                </TD>
-                <TD className="text-muted-foreground text-xs leading-relaxed">
-                  {COMPONENT_HELP[c]}
-                </TD>
-              </tr>
-            ))}
-          </TBody>
-        </Table>
-        <ul className="text-muted-foreground grid list-disc gap-2 pl-4 text-sm leading-relaxed">
-          <li>
-            Only audited calls count, each with its final score: a
-            reviewer&apos;s when the call was reviewed, the AI&apos;s otherwise.
-          </li>
-          <li>
-            An agent needs {settings.minCalls} audited call
-            {settings.minCalls === 1 ? "" : "s"} in the period to be ranked.
-            With fewer, they are listed as Insufficient data rather than given a
-            rank.
-          </li>
-          <li>
-            When an agent&apos;s calls never measured a part (no compliance rule
-            checked, no scorecard section tagged for it, no customer mood), its
-            weight is shared among the other parts for that agent.
-          </li>
-          <li>
-            Scores are percentages of each call&apos;s own scorecard. To compare
-            agents on the same kind of calls, filter by department or scorecard.
-          </li>
-          <li>
-            Equal scores share a rank. Previous rank is the rank in the {span}{" "}
-            before, with the same weights. Trend is the change in average QA
-            score from then: {TREND_POINTS} points or more counts as improving
-            or declining.
-          </li>
-          <li>
-            The QA score always weighs at least {MIN_QA_WEIGHT}% and customer
-            experience at most {MAX_CUSTOMER_WEIGHT}%, so customer mood alone
-            never decides a rank. Archived agents are not ranked.
-          </li>
-        </ul>
-      </div>
     </section>
   );
 }

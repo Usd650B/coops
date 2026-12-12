@@ -13,8 +13,7 @@ import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
 import { FilterBar } from "@/components/app/filter-bar";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { Methodology, Podium, RankingTable } from "./leaderboard-view";
-import { RankingSettingsButton } from "./ranking-settings";
+import { Podium, RankingTable } from "./leaderboard-view";
 
 export const metadata = { title: "Leaderboard" };
 
@@ -241,16 +240,6 @@ export default async function LeaderboardPage({
             />
           </>
         )}
-
-        <Methodology
-          settings={settings}
-          span={RANGES[range].span}
-          edit={
-            can(role, "org.manage") ? (
-              <RankingSettingsButton orgId={org.id} settings={settings} />
-            ) : null
-          }
-        />
       </PageBody>
     </>
   );
