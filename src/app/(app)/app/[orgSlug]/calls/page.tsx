@@ -7,6 +7,7 @@ import { can } from "@/lib/orgs/roles";
 import { formatDuration } from "@/lib/calls/files";
 import { criterionInfo, criterionLabel } from "@/lib/analytics/criteria";
 import { orgTimeZone, orgUtcOffsetHours } from "@/lib/analytics/period";
+import { dateLabeller } from "@/lib/dates";
 import {
   CALL_SORTS,
   callListQuery,
@@ -39,47 +40,6 @@ const LISTS: { key: CallList; label: string }[] = [
   { key: "audited", label: "Audited" },
   { key: "waiting", label: "Waiting for audit" },
 ];
-
-/**
- * Date labels in the organization's time zone: "11 Dec, 14:05" (with the year when it isn't
- * this year) for the table, and "2026-12-11 14:05" for tooltips and exports.
- */
-function dateLabeller(timeZone: string) {
-  const parts = new Intl.DateTimeFormat("en-GB", {
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone,
-  });
-  const short = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-    hourCycle: "h23",
-    timeZone,
-  });
-  const withYear = new Intl.DateTimeFormat("en-GB", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-    timeZone,
-  });
-  const pick = (d: Date) =>
-    Object.fromEntries(parts.formatToParts(d).map((x) => [x.type, x.value]));
-  const thisYear = pick(new Date()).year;
-  return (iso: string) => {
-    const d = new Date(iso);
-    const p = pick(d);
-    return {
-      stamp: `${p.year}-${p.month}-${p.day} ${p.hour}:${p.minute}`,
-      date: p.year === thisYear ? short.format(d) : withYear.format(d),
-    };
-  };
-}
 
 export default async function CallsPage({
   params,

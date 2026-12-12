@@ -2,6 +2,7 @@
 
 import { useRef } from "react";
 import { useRouter } from "next/navigation";
+import { Search } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 export type FilterSelect = {
@@ -13,6 +14,14 @@ export type FilterSelect = {
   allLabel: string;
   value: string | null;
   options: { value: string; label: string }[];
+};
+
+/** A search box before the lists; it applies on Enter. */
+export type FilterSearch = {
+  name: string;
+  label: string;
+  placeholder: string;
+  value: string;
 };
 
 const control =
@@ -28,9 +37,11 @@ export function FilterBar({
   selects,
   keep = {},
   label = "Filters",
+  search,
 }: {
   basePath: string;
   selects: FilterSelect[];
+  search?: FilterSearch;
   /** Other parameters the page keeps, such as the period. */
   keep?: Record<string, string | null | undefined>;
   label?: string;
@@ -38,13 +49,13 @@ export function FilterBar({
   const router = useRouter();
   const form = useRef<HTMLFormElement>(null);
   const shown = selects.filter((s) => s.options.length > 0);
-  if (!shown.length) return null;
+  if (!shown.length && !search) return null;
 
   function apply() {
     if (!form.current) return;
     const out = new URLSearchParams();
     for (const [key, value] of new FormData(form.current))
-      if (typeof value === "string" && value) out.set(key, value);
+      if (typeof value === "string" && value.trim()) out.set(key, value.trim());
     const query = out.toString();
     router.push(query ? `${basePath}?${query}` : basePath, { scroll: false });
   }
@@ -52,7 +63,10 @@ export function FilterBar({
   return (
     <form
       // Fresh choices when the URL changes some other way, such as "Clear filters".
-      key={shown.map((s) => `${s.name}=${s.value ?? ""}`).join("&")}
+      key={[
+        search ? `${search.name}=${search.value}` : "",
+        ...shown.map((s) => `${s.name}=${s.value ?? ""}`),
+      ].join("&")}
       ref={form}
       role="search"
       aria-label={label}
@@ -68,6 +82,23 @@ export function FilterBar({
         value ? (
           <input key={name} type="hidden" name={name} value={value} />
         ) : null,
+      )}
+      {search && (
+        <div className="relative">
+          <Search
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2"
+            aria-hidden="true"
+          />
+          <input
+            type="search"
+            name={search.name}
+            defaultValue={search.value}
+            maxLength={100}
+            aria-label={search.label}
+            placeholder={search.placeholder}
+            className={cn(control, "w-64 max-w-full pr-3 pl-9")}
+          />
+        </div>
       )}
       {shown.map((s) => (
         <select

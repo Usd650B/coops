@@ -236,7 +236,11 @@ function PeriodSelect({ saved }: { saved: PeriodKey }) {
           <CalendarRange className="text-muted-foreground" aria-hidden="true" />
           <span className="sr-only">Reporting period: </span>
           <span className="hidden sm:inline">{label}</span>
-          <ChevronDown className="text-muted-foreground" aria-hidden="true" />
+          {/* Phones show the calendar alone, like the bar's other menus, so the bar fits 375px. */}
+          <ChevronDown
+            className="text-muted-foreground hidden sm:block"
+            aria-hidden="true"
+          />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">

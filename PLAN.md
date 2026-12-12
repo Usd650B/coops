@@ -525,7 +525,28 @@ built into the existing product. Decisions taken with the user:
       was checked with made-up figures on a temporary local page (removed) at 1440px and 390px, including
       a chart point's click; the real dashboard was checked empty (2 calls waiting, which its link opens),
       and the calls list's chips and team filter in the browser.
-- [ ] AI evaluations page, coaching workspace, reports and exports.
+- [x] AI evaluations (`/app/[org]/evaluations`): every AI evaluation made in the reporting period
+      (whole local days) with what happened to it since: the AI's result standing, AI unsure, disputed,
+      approved without changes, adjusted by a reviewer (how many criteria, by whom and when), superseded
+      by a later audit, or not applied (a reviewed call audited again keeps the review). Tabs All, AI
+      unsure, Disputed, Reviewed and Earlier versions with counts; figures for evaluations, AI unsure,
+      disputed, reviewed and AI agreement (reviews that kept the AI's result), each opening its list;
+      search, agent, scorecard and result filters; sorting by date, score and agent; the AI's own score
+      next to a reviewed one; scorecard version and model. Each row opens its call's audit workspace.
+      Managers only (agents go to the dashboard); a link to the review queue for reviewers.
+- [x] Database: `ai_evaluation_rows`, `evaluation_list`, `evaluation_summary` (migrations
+      `20261212000200` and `20261212000300`), security invoker, not callable without signing in. A
+      review is matched to the AI evaluation it started from by following `based_on_id` back, and
+      changes are counted against the AI's own result. The states were checked with made-up rows held
+      in the query itself (nothing written): plain, unsure, approved, adjusted, a review of a review,
+      superseded, audited again after a review, disputed, and calls with no final evaluation.
+- [x] Shared: a sortable column header (`SortTH`), a search box in the filter bar, date labels in
+      `src/lib/dates.ts` (moved from the calls page). The top bar's period button shows just its
+      calendar on phones, so pages with a period fit 375px.
+- [ ] Not verified with real evaluations (none exist yet): the filled-in table was checked with made-up
+      rows on a temporary local page (removed) at 1440px and 375px; the real page was checked empty and
+      filtered (links, tabs, chip, search, sorting).
+- [ ] Coaching workspace, reports and exports.
 - [ ] Final checks and build report.
 - [ ] Not verified: compliance results and reviews with real findings (the test organization has no
       scored calls; scoring needs ANTHROPIC_API_KEY).

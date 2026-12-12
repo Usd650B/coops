@@ -359,6 +359,19 @@ export type JobRunRow = {
 };
 
 export type EvaluationKind = "ai" | "human" | "calibration";
+/**
+ * What happened to an AI evaluation (see evaluation_list): the one that counts for its call is
+ * ai, needs_review, disputed, approved or adjusted; an earlier one is superseded, and one made
+ * while a reviewer's result stood is not_applied.
+ */
+export type EvaluationState =
+  | "ai"
+  | "needs_review"
+  | "disputed"
+  | "approved"
+  | "adjusted"
+  | "superseded"
+  | "not_applied";
 export type CriterionVerdict = "met" | "partial" | "not_met" | "not_applicable";
 export type AlertStatus = "open" | "acknowledged" | "resolved";
 
@@ -1342,6 +1355,68 @@ export type Database = {
           partly_resolved: number;
           unresolved: number;
           resolution_unclear: number;
+        }[];
+      };
+      /** One page of the AI evaluations made in a period, newest first unless sorted otherwise. */
+      evaluation_list: {
+        Args: Period & {
+          /** A state, or reviewed (approved or adjusted), current (those that count) or earlier. */
+          p_state?: string | null;
+          /** passed, failed or critical, on the result that counts (the review's, if any). */
+          p_result?: string | null;
+          p_agent?: string | null;
+          p_scorecard?: string | null;
+          p_q?: string | null;
+          /** date (when evaluated), score or agent. */
+          p_sort?: string;
+          p_desc?: boolean;
+          p_limit?: number;
+          p_offset?: number;
+        };
+        Returns: {
+          evaluation_id: string;
+          call_id: string;
+          short_id: string;
+          call_label: string;
+          call_at: string;
+          agent_id: string | null;
+          agent_name: string | null;
+          scorecard_name: string | null;
+          scorecard_version: number | null;
+          model: string | null;
+          evaluated_at: string;
+          /** The AI's own score. */
+          ai_pct: number;
+          /** The score that counts: the review's when there is one. */
+          final_pct: number;
+          passed: boolean;
+          critical: boolean;
+          state: EvaluationState;
+          /** Criteria the review changed from the AI's result. */
+          changes: number;
+          /** Criteria the AI marked as unsure. */
+          unsure: number;
+          open_disputes: number;
+          reviewer_id: string | null;
+          reviewed_at: string | null;
+          total: number;
+        }[];
+      };
+      /** Counts for evaluation_list's period, agent and scorecard. */
+      evaluation_summary: {
+        Args: Period & { p_agent?: string | null; p_scorecard?: string | null };
+        Returns: {
+          evaluations: number;
+          /** Earlier versions: superseded or not applied. */
+          superseded: number;
+          needs_review: number;
+          disputed: number;
+          approved: number;
+          adjusted: number;
+          ai_only: number;
+          /** Evaluations that count with at least one criterion marked unsure. */
+          unsure: number;
+          critical: number;
         }[];
       };
       calls_page: {

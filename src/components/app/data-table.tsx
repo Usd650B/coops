@@ -1,3 +1,5 @@
+import Link from "next/link";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
@@ -60,6 +62,48 @@ export function TH({
     >
       {children}
     </th>
+  );
+}
+
+/** A column header that sorts the table: a link to the same view sorted by this column. */
+export function SortTH({
+  label,
+  active,
+  dir,
+  href,
+  align,
+}: {
+  label: string;
+  /** The table is sorted by this column now. */
+  active: boolean;
+  dir: "asc" | "desc";
+  /** The view sorted by this column (flipping the direction when it is already active). */
+  href: string;
+  align?: "right";
+}) {
+  const Icon = !active ? ArrowUpDown : dir === "asc" ? ArrowUp : ArrowDown;
+  return (
+    <TH
+      align={align}
+      aria-sort={
+        active ? (dir === "asc" ? "ascending" : "descending") : undefined
+      }
+    >
+      <Link
+        href={href}
+        scroll={false}
+        className={cn(
+          "hover:text-foreground inline-flex items-center gap-1",
+          active && "text-foreground",
+        )}
+      >
+        {label}
+        <Icon
+          className={cn("size-3", !active && "opacity-40")}
+          aria-hidden="true"
+        />
+      </Link>
+    </TH>
   );
 }
 
