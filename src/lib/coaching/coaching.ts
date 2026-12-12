@@ -4,13 +4,13 @@ export type CriterionStat = { key: string; applicable: number; met: number };
 
 /** Fewer applicable calls than this and a criterion's rate is too noisy to coach on. */
 export const MIN_SAMPLE = 3;
-/** An agent needs this many scored calls before we compare them with the team. */
-export const MIN_CALLS_TO_FLAG = 5;
 export const MAX_FOCUS_AREAS = 5;
 export const MAX_SESSION_CALLS = 10;
 
 export function metRate(s: CriterionStat): number | null {
-  return s.applicable > 0 ? Math.round((s.met / s.applicable) * 1000) / 10 : null;
+  return s.applicable > 0
+    ? Math.round((s.met / s.applicable) * 1000) / 10
+    : null;
 }
 
 /** The criteria an agent most often misses, worst first; only ones with enough calls. */
@@ -22,11 +22,17 @@ export function weakestCriteria(
   return stats
     .filter((s) => s.applicable >= min && s.met < s.applicable)
     .map((s) => ({ ...s, rate: metRate(s)! }))
-    .sort((a, b) => a.rate - b.rate || b.applicable - a.applicable || a.key.localeCompare(b.key))
+    .sort(
+      (a, b) =>
+        a.rate - b.rate ||
+        b.applicable - a.applicable ||
+        a.key.localeCompare(b.key),
+    )
     .slice(0, n);
 }
 
-export type FocusState = "achieved" | "improving" | "flat" | "slipping" | "no_data";
+export type FocusState =
+  "achieved" | "improving" | "flat" | "slipping" | "no_data";
 
 export const FOCUS_STATE_LABEL: Record<FocusState, string> = {
   achieved: "Target reached",
@@ -46,7 +52,8 @@ export function focusProgress(input: {
   target: number;
 }): { state: FocusState; rate: number | null } {
   const { current, baseline, target } = input;
-  if (!current || current.applicable < MIN_SAMPLE) return { state: "no_data", rate: null };
+  if (!current || current.applicable < MIN_SAMPLE)
+    return { state: "no_data", rate: null };
   const r = metRate(current)!;
   if (r >= target) return { state: "achieved", rate: r };
   if (baseline == null) return { state: "flat", rate: r };
@@ -54,33 +61,6 @@ export function focusProgress(input: {
   if (change >= 5) return { state: "improving", rate: r };
   if (change <= -5) return { state: "slipping", rate: r };
   return { state: "flat", rate: r };
-}
-
-export type AgentFlag = { kind: "below_team" | "critical" | "falling"; text: string };
-
-/** Why an agent may need coaching, from their period numbers against the team's. */
-export function coachingFlags(input: {
-  calls: number;
-  avg: number | null;
-  prevAvg: number | null;
-  criticalMisses: number;
-  teamAvg: number | null;
-}): AgentFlag[] {
-  const { calls, avg, prevAvg, criticalMisses, teamAvg } = input;
-  const flags: AgentFlag[] = [];
-  if (criticalMisses > 0)
-    flags.push({
-      kind: "critical",
-      text: `${criticalMisses} critical miss${criticalMisses === 1 ? "" : "es"}`,
-    });
-  if (calls >= MIN_CALLS_TO_FLAG && avg != null && teamAvg != null && teamAvg - avg >= 10)
-    flags.push({
-      kind: "below_team",
-      text: `${Math.round(teamAvg - avg)} points below the team`,
-    });
-  if (calls >= MIN_CALLS_TO_FLAG && avg != null && prevAvg != null && prevAvg - avg >= 5)
-    flags.push({ kind: "falling", text: `Down ${Math.round(prevAvg - avg)} points` });
-  return flags;
 }
 
 /** A session date (YYYY-MM-DD) as "Mon 14 Dec". */

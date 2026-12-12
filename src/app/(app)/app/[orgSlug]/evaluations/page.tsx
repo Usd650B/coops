@@ -162,20 +162,10 @@ export default async function EvaluationsPage({
     };
   });
 
-  const canReview = can(role, "reviews.score");
   const header = (
     <PageHeader
       title="AI evaluations"
       description="Each AI evaluation of a call: its score, what reviewers did with it, and earlier versions."
-      actions={
-        canReview && (
-          <Button variant="outline" asChild>
-            <Link href={`/app/${org.slug}/review`}>
-              <ClipboardCheck /> Review queue
-            </Link>
-          </Button>
-        )
-      }
     />
   );
   const periodLine = (

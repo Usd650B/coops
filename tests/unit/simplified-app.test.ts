@@ -23,7 +23,6 @@ describe("hidden areas", () => {
     for (const p of [
       "review",
       "alerts",
-      "coaching/x",
       "calibration",
       "analytics",
       "insights",
@@ -41,15 +40,14 @@ describe("hidden areas", () => {
       "settings/members",
       "settings/billing",
       "reviewer",
+      "coaching",
+      "coaching/sessions/x",
     ])
       expect(isHiddenAppPath(`/app/acme/${p}`)).toBe(false);
     expect(isHiddenAppPath("/app")).toBe(false);
   });
 
   it("shows the placeholder for hidden pages the sidebar links to", () => {
-    expect(onTheWayPath("/app/acme/coaching")).toBe(
-      "/app/acme/on-the-way/coaching",
-    );
     expect(onTheWayPath("/app/acme/insights/")).toBe(
       "/app/acme/on-the-way/insights",
     );
@@ -57,7 +55,9 @@ describe("hidden areas", () => {
       "/app/acme/on-the-way/analytics",
     );
     // Pages under them, and hidden areas the sidebar doesn't show, still go to the dashboard.
-    expect(onTheWayPath("/app/acme/coaching/sessions/x")).toBeNull();
+    expect(onTheWayPath("/app/acme/insights/x")).toBeNull();
+    // Coaching is back: its pages are served, not the placeholder.
+    expect(onTheWayPath("/app/acme/coaching")).toBeNull();
     expect(onTheWayPath("/app/acme/review")).toBeNull();
     expect(onTheWayPath("/app/acme/calls")).toBeNull();
   });

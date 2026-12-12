@@ -1,11 +1,23 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, CalendarDays, Lock, MessageSquare, Target } from "lucide-react";
+import {
+  ArrowLeft,
+  CalendarDays,
+  Lock,
+  MessageSquare,
+  Target,
+} from "lucide-react";
 import { z } from "zod";
 import { requireOrg, requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/orgs/roles";
-import { bucketDates, delta, num, orgUtcOffsetHours, rate } from "@/lib/analytics/period";
+import {
+  bucketDates,
+  delta,
+  num,
+  orgUtcOffsetHours,
+  rate,
+} from "@/lib/analytics/period";
 import { pagePeriod } from "@/lib/analytics/period-server";
 import { criterionInfo, criterionLabel } from "@/lib/analytics/criteria";
 import { defaultPassMark } from "@/lib/analytics/scope";
@@ -18,6 +30,9 @@ import {
   type CriterionStat,
 } from "@/lib/coaching/coaching";
 import { PageBody, PageHeader } from "@/components/app/page-header";
+import { orgTimeZone } from "@/lib/analytics/period";
+import { addDays, localDay } from "@/lib/dates";
+import { ActionList } from "../../coaching-ui";
 import { ScoreTrendChart, ShareBar } from "@/components/app/charts";
 import { Badge } from "@/components/ui/badge";
 import { cn } from "@/lib/utils";
@@ -25,6 +40,7 @@ import type { CoachingStatus } from "@/lib/supabase/database.types";
 import {
   CloseFocusButtons,
   DeleteNoteButton,
+  ActionForm,
   FocusForm,
   NoteForm,
   PlanSessionForm,
@@ -35,7 +51,10 @@ export const metadata = { title: "Coaching" };
 const STATUS: Record<CoachingStatus, { label: string; className: string }> = {
   planned: { label: "Planned", className: "bg-review-soft text-review" },
   completed: { label: "Completed", className: "bg-pass-soft text-pass" },
-  cancelled: { label: "Cancelled", className: "bg-muted text-muted-foreground" },
+  cancelled: {
+    label: "Cancelled",
+    className: "bg-muted text-muted-foreground",
+  },
 };
 
 const FOCUS_CLASS = {
@@ -47,7 +66,11 @@ const FOCUS_CLASS = {
 } as const;
 
 function when(iso: string) {
-  return new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+  return new Date(iso).toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export default async function AgentCoachingPage({
@@ -89,6 +112,7 @@ export default async function AgentCoachingPage({
     info,
     people,
     passMark,
+    { data: actions },
   ] = await Promise.all([
     supabase.rpc("analytics_summary", { ...range, p_agent: agentId }),
     supabase.rpc("analytics_summary", {
@@ -97,31 +121,47 @@ export default async function AgentCoachingPage({
       p_to: period.from,
       p_agent: agentId,
     }),
-    coach ? supabase.rpc("analytics_summary", range) : Promise.resolve({ data: null }),
-    supabase.rpc("analytics_trend", { ...range, p_bucket: period.bucket, p_agent: agentId }),
+    coach
+      ? supabase.rpc("analytics_summary", range)
+      : Promise.resolve({ data: null }),
+    supabase.rpc("analytics_trend", {
+      ...range,
+      p_bucket: period.bucket,
+      p_agent: agentId,
+    }),
     supabase.rpc("analytics_criteria", { ...range, p_agent: agentId }),
-    coach ? supabase.rpc("analytics_criteria", range) : Promise.resolve({ data: null }),
+    coach
+      ? supabase.rpc("analytics_criteria", range)
+      : Promise.resolve({ data: null }),
     supabase
       .from("coaching_focus_areas")
-      .select("id, criterion_key, label, status, target_pct, baseline_pct, created_at, closed_at")
+      .select(
+        "id, criterion_key, label, status, target_pct, baseline_pct, created_at, closed_at",
+      )
       .eq("agent_id", agentId)
       .order("created_at", { ascending: false })
       .limit(30),
     supabase
       .from("coaching_sessions")
-      .select("id, status, scheduled_for, coach_id, agenda, completed_at, acknowledged_at, created_at")
+      .select(
+        "id, status, scheduled_for, coach_id, agenda, completed_at, acknowledged_at, created_at",
+      )
       .eq("agent_id", agentId)
       .order("created_at", { ascending: false })
       .limit(20),
     supabase
       .from("coaching_notes")
-      .select("id, body, author_id, call_id, session_id, shared_with_agent, created_at")
+      .select(
+        "id, body, author_id, call_id, session_id, shared_with_agent, created_at",
+      )
       .eq("agent_id", agentId)
       .order("created_at", { ascending: false })
       .limit(50),
     supabase
       .from("calls")
-      .select("id, original_filename, call_at, final_evaluation_id, contact_reason")
+      .select(
+        "id, original_filename, call_at, final_evaluation_id, contact_reason",
+      )
       .eq("agent_id", agentId)
       .not("final_evaluation_id", "is", null)
       .order("call_at", { ascending: false })
@@ -129,11 +169,23 @@ export default async function AgentCoachingPage({
     criterionInfo(org.id),
     orgPeople(org.id),
     defaultPassMark(org.id),
+    supabase
+      .from("coaching_actions")
+      .select(
+        "id, title, status, due_on, criterion_key, feedback, assigned_by, completed_at",
+      )
+      .eq("org_id", org.id)
+      .eq("agent_id", agentId)
+      .order("created_at", { ascending: false })
+      .limit(50),
   ]);
 
   const evalIds = (recentCalls ?? []).map((c) => c.final_evaluation_id!);
   const { data: evals } = evalIds.length
-    ? await supabase.from("evaluations").select("id, score_pct, passed").in("id", evalIds)
+    ? await supabase
+        .from("evaluations")
+        .select("id, score_pct, passed")
+        .in("id", evalIds)
     : { data: [] };
   const evalById = new Map((evals ?? []).map((e) => [e.id, e]));
   const scored = (recentCalls ?? [])
@@ -149,7 +201,11 @@ export default async function AgentCoachingPage({
   const teamAvg = num(team?.[0]?.avg_pct);
   const personName = new Map(people.map((p) => [p.id, p.name]));
   const nameOf = (id: string | null) =>
-    !id ? "Someone" : id === user.id ? "You" : (personName.get(id) ?? "A former member");
+    !id
+      ? "Someone"
+      : id === user.id
+        ? "You"
+        : (personName.get(id) ?? "A former member");
 
   const stats: CriterionStat[] = (crit ?? []).map((c) => ({
     key: c.criterion_key,
@@ -158,14 +214,19 @@ export default async function AgentCoachingPage({
   }));
   const statByKey = new Map(stats.map((c) => [c.key, c]));
   const teamRate = new Map(
-    (teamCrit ?? []).map((c) => [c.criterion_key, rate(Number(c.met), Number(c.applicable))]),
+    (teamCrit ?? []).map((c) => [
+      c.criterion_key,
+      rate(Number(c.met), Number(c.applicable)),
+    ]),
   );
   const weakest = weakestCriteria(stats, 3);
   const active = (focus ?? []).filter((f) => f.status === "active");
   const closed = (focus ?? []).filter((f) => f.status !== "active");
   const activeKeys = new Set(active.map((f) => f.criterion_key));
   const suggested = new Set(weakest.map((w) => w.key));
-  const focusOptions = [...new Set([...stats.map((c) => c.key), ...info.keys()])]
+  const focusOptions = [
+    ...new Set([...stats.map((c) => c.key), ...info.keys()]),
+  ]
     .filter((k) => !activeKeys.has(k))
     .map((k) => {
       const st = statByKey.get(k);
@@ -183,11 +244,19 @@ export default async function AgentCoachingPage({
         a.label.localeCompare(b.label),
     );
 
-  const byBucket = new Map((trend ?? []).map((t) => [String(t.bucket).slice(0, 10), t]));
-  const points = bucketDates(period, orgUtcOffsetHours(org.country)).map((date) => {
-    const t = byBucket.get(date);
-    return { date, value: t ? num(t.avg_pct) : null, calls: t ? Number(t.calls) : 0 };
-  });
+  const byBucket = new Map(
+    (trend ?? []).map((t) => [String(t.bucket).slice(0, 10), t]),
+  );
+  const points = bucketDates(period, orgUtcOffsetHours(org.country)).map(
+    (date) => {
+      const t = byBucket.get(date);
+      return {
+        date,
+        value: t ? num(t.avg_pct) : null,
+        calls: t ? Number(t.calls) : 0,
+      };
+    },
+  );
   const critRows = stats
     .filter((c) => c.applicable > 0)
     .map((c) => ({
@@ -199,6 +268,25 @@ export default async function AgentCoachingPage({
     .sort((a, b) => (a.rate ?? 101) - (b.rate ?? 101));
   const callName = new Map(scored.map((c) => [c.id, c.original_filename]));
   const avgChange = delta(avg, num(prev?.[0]?.avg_pct));
+  const today = localDay(orgTimeZone(org.country));
+  const actionItems = (actions ?? []).map((a) => ({
+    id: a.id,
+    title: a.title,
+    status: a.status,
+    dueOn: a.due_on,
+    area: a.criterion_key ? criterionLabel(info, a.criterion_key) : null,
+    feedback: a.feedback,
+    assignedBy: a.assigned_by ? nameOf(a.assigned_by) : null,
+    completedAt: a.completed_at,
+  }));
+  const openActions = actionItems.filter((a) => a.status === "open").length;
+  // The action form offers the agent's focus areas first, then their weakest criteria.
+  const actionAreas = [
+    ...active.map((f) => ({ key: f.criterion_key, label: f.label })),
+    ...weakest
+      .filter((w) => !activeKeys.has(w.key))
+      .map((w) => ({ key: w.key, label: criterionLabel(info, w.key) })),
+  ];
 
   return (
     <>
@@ -242,7 +330,9 @@ export default async function AgentCoachingPage({
           <div className="bg-card rounded-xl border p-4">
             <dt className="text-muted-foreground text-sm">Pass rate</dt>
             <dd className="mt-1 text-2xl font-semibold">
-              {num(s?.pass_rate) == null ? "—" : `${Math.round(num(s?.pass_rate)!)}%`}
+              {num(s?.pass_rate) == null
+                ? "—"
+                : `${Math.round(num(s?.pass_rate)!)}%`}
             </dd>
           </div>
           <div className="bg-card rounded-xl border p-4">
@@ -299,7 +389,8 @@ export default async function AgentCoachingPage({
                     <div className="min-w-0">
                       <p className="text-sm font-medium">{f.label}</p>
                       <p className="text-muted-foreground text-xs">
-                        {criterionLabel(info, f.criterion_key)} · target {f.target_pct}%
+                        {criterionLabel(info, f.criterion_key)} · target{" "}
+                        {f.target_pct}%
                         {f.baseline_pct != null &&
                           ` · started at ${Math.round(Number(f.baseline_pct))}%`}
                       </p>
@@ -331,7 +422,8 @@ export default async function AgentCoachingPage({
           {closed.length > 0 && (
             <details className="border-t px-4 py-3 text-sm sm:px-5">
               <summary className="text-muted-foreground hover:text-foreground cursor-pointer text-xs">
-                {closed.length} closed focus area{closed.length === 1 ? "" : "s"}
+                {closed.length} closed focus area
+                {closed.length === 1 ? "" : "s"}
               </summary>
               <ul className="mt-2 grid gap-1">
                 {closed.map((f) => (
@@ -347,12 +439,46 @@ export default async function AgentCoachingPage({
                       {f.status === "achieved" ? "Achieved" : "Dropped"}
                     </Badge>
                     {f.closed_at && (
-                      <span className="text-muted-foreground text-xs">{when(f.closed_at)}</span>
+                      <span className="text-muted-foreground text-xs">
+                        {when(f.closed_at)}
+                      </span>
                     )}
                   </li>
                 ))}
               </ul>
             </details>
+          )}
+        </section>
+
+        <section
+          className="bg-card rounded-xl border"
+          aria-labelledby="actions-heading"
+        >
+          <div className="border-b px-4 py-3 sm:px-5">
+            <h2 id="actions-heading" className="font-medium">
+              Improvement actions
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              {openActions ? `${openActions} open. ` : ""}
+              What {self && !coach ? "you" : agent.display_name} agreed to do,
+              with due dates
+              {coach ? "; mark each one done with your feedback" : ""}.
+            </p>
+          </div>
+          <ActionList
+            actions={actionItems}
+            today={today}
+            coach={coach}
+            empty="No improvement actions yet."
+          />
+          {coach && !agent.archived && (
+            <div className="border-t px-4 py-3 sm:px-5">
+              <ActionForm
+                agentId={agent.id}
+                areas={actionAreas}
+                defaultDue={addDays(today, 14)}
+              />
+            </div>
           )}
         </section>
 
@@ -381,29 +507,40 @@ export default async function AgentCoachingPage({
                       </Badge>
                       {x.status === "completed" && !x.acknowledged_at && (
                         <span className="text-muted-foreground text-xs">
-                          {self ? "Waiting for you to read it" : "Not read by the agent yet"}
+                          {self
+                            ? "Waiting for you to read it"
+                            : "Not read by the agent yet"}
                         </span>
                       )}
                     </div>
                     <p className="text-muted-foreground mt-0.5 text-xs">
                       with {nameOf(x.coach_id)}
-                      {x.agenda ? ` · ${x.agenda.slice(0, 90)}${x.agenda.length > 90 ? "…" : ""}` : ""}
+                      {x.agenda
+                        ? ` · ${x.agenda.slice(0, 90)}${x.agenda.length > 90 ? "…" : ""}`
+                        : ""}
                     </p>
                   </li>
                 ))}
               </ul>
             ) : (
-              <p className="text-muted-foreground px-4 py-3 text-sm sm:px-5">No sessions yet.</p>
+              <p className="text-muted-foreground px-4 py-3 text-sm sm:px-5">
+                No sessions yet.
+              </p>
             )}
             {coach && (
               <details className="border-t px-4 py-3 sm:px-5">
-                <summary className="cursor-pointer text-sm font-medium">Plan a session</summary>
+                <summary className="cursor-pointer text-sm font-medium">
+                  Plan a session
+                </summary>
                 <div className="mt-3">
                   <PlanSessionForm
                     // Remount when focus areas change, so new ones start ticked.
                     key={active.map((f) => f.id).join()}
                     agentId={agentId}
-                    focus={active.map((f) => ({ key: f.criterion_key, label: f.label }))}
+                    focus={active.map((f) => ({
+                      key: f.criterion_key,
+                      label: f.label,
+                    }))}
                     calls={toDiscuss.map((c) => ({
                       id: c.id,
                       label: c.original_filename,
@@ -437,10 +574,14 @@ export default async function AgentCoachingPage({
                 {notes.map((n) => (
                   <li key={n.id} className="px-4 py-3 sm:px-5">
                     <div className="flex items-start gap-2">
-                      <p className="min-w-0 flex-1 text-sm whitespace-pre-wrap">{n.body}</p>
-                      {coach && (n.author_id === user.id || can(role, "org.manage")) && (
-                        <DeleteNoteButton noteId={n.id} />
-                      )}
+                      <p className="min-w-0 flex-1 text-sm whitespace-pre-wrap">
+                        {n.body}
+                      </p>
+                      {coach &&
+                        (n.author_id === user.id ||
+                          can(role, "org.manage")) && (
+                          <DeleteNoteButton noteId={n.id} />
+                        )}
                     </div>
                     <p className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-2 text-xs">
                       <span>
@@ -472,7 +613,9 @@ export default async function AgentCoachingPage({
                 ))}
               </ul>
             ) : (
-              <p className="text-muted-foreground px-4 py-3 text-sm sm:px-5">No notes yet.</p>
+              <p className="text-muted-foreground px-4 py-3 text-sm sm:px-5">
+                No notes yet.
+              </p>
             )}
           </section>
         </div>
@@ -500,7 +643,9 @@ export default async function AgentCoachingPage({
                   </div>
                   <ShareBar value={c.rate} />
                   <p className="text-muted-foreground text-xs sm:text-right">
-                    {coach && c.team != null ? `Team ${Math.round(c.team)}%` : ""}
+                    {coach && c.team != null
+                      ? `Team ${Math.round(c.team)}%`
+                      : ""}
                   </p>
                 </li>
               ))}
@@ -518,7 +663,10 @@ export default async function AgentCoachingPage({
             </div>
             <ul className="divide-y">
               {toDiscuss.map((c) => (
-                <li key={c.id} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
+                <li
+                  key={c.id}
+                  className="flex items-center gap-3 px-4 py-2.5 sm:px-5"
+                >
                   <Link
                     href={`/app/${org.slug}/calls/${c.id}`}
                     className="min-w-0 flex-1 truncate text-sm font-medium underline-offset-2 hover:underline"

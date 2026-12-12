@@ -1419,6 +1419,22 @@ export type Database = {
           critical: number;
         }[];
       };
+      /** Completed sessions only: the agent's audited calls in the days before and after. */
+      coaching_effect: {
+        Args: { p_org: string; p_sessions: string[]; p_days?: number | null };
+        Returns: {
+          session_id: string;
+          before_calls: number;
+          before_score_sum: number;
+          /** The session's focus criteria: scored (not "not applicable") and met. */
+          before_applicable: number;
+          before_met: number;
+          after_calls: number;
+          after_score_sum: number;
+          after_applicable: number;
+          after_met: number;
+        }[];
+      };
       calls_page: {
         Args: {
           p_org: string;

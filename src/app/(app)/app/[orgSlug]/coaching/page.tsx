@@ -1,32 +1,55 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { CalendarDays, GraduationCap } from "lucide-react";
+import { GraduationCap } from "lucide-react";
 import { requireOrg, requireUser } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/orgs/roles";
-import { num } from "@/lib/analytics/period";
+import { isPeriodKey, orgTimeZone } from "@/lib/analytics/period";
 import { pagePeriod } from "@/lib/analytics/period-server";
 import { criterionInfo, criterionLabel } from "@/lib/analytics/criteria";
 import { orgPeople } from "@/lib/reviews/people";
+import { weakestCriteria, type CriterionStat } from "@/lib/coaching/coaching";
 import {
-  coachingFlags,
-  sessionDate,
-  weakestCriteria,
-  type CriterionStat,
-} from "@/lib/coaching/coaching";
+  EFFECT_DAYS,
+  RECORD_VIEWS,
+  RECORD_VIEW_LABEL,
+  coachingEffect,
+  inRecordView,
+  parseRecordView,
+  recordState,
+  type RecordView,
+} from "@/lib/coaching/records";
+import { COACHING_STATE_LABELS } from "@/lib/performance/ranking";
+import {
+  NO_FILTERS,
+  loadPerformanceBoard,
+  loadPerformanceDirectory,
+} from "@/lib/performance/load";
+import { localDay } from "@/lib/dates";
 import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Kpi, KpiGrid } from "@/components/app/kpi";
+import { Panel } from "@/components/app/panel";
 import { cn } from "@/lib/utils";
+import { dayText } from "./coaching-ui";
+import {
+  AgentsToCoachTable,
+  CoachingRecordsTable,
+  type CoachAgentRow,
+  type CoachingRecordRow,
+} from "./coaching-tables";
 
 export const metadata = { title: "Coaching" };
+
+type Search = Record<string, string | string[] | undefined>;
+const first = (v: string | string[] | undefined) =>
+  Array.isArray(v) ? v[0] : v;
 
 export default async function CoachingPage({
   params,
   searchParams,
 }: {
   params: Promise<{ orgSlug: string }>;
-  searchParams: Promise<{ p?: string }>;
+  searchParams: Promise<Search>;
 }) {
   const [{ orgSlug }, sp] = await Promise.all([params, searchParams]);
   const { organization: org, role } = await requireOrg(orgSlug);
@@ -48,7 +71,11 @@ export default async function CoachingPage({
         <PageBody>
           <EmptyState
             icon={GraduationCap}
-            title={role === "agent" ? "Your account isn't linked to an agent yet" : "Coaching is for supervisors and QA leads"}
+            title={
+              role === "agent"
+                ? "Your account isn't linked to an agent yet"
+                : "Coaching is for supervisors and QA leads"
+            }
             description={
               role === "agent"
                 ? "Ask an admin to link your login to your agent profile in Settings → Agents. Your coaching will show here."
@@ -60,56 +87,58 @@ export default async function CoachingPage({
     );
   }
 
-  const period = await pagePeriod(sp.p);
-  const range = { p_org: org.id, p_from: period.from, p_to: period.to };
-  const prevRange = { p_org: org.id, p_from: period.prevFrom, p_to: period.from };
+  const period = await pagePeriod(first(sp.p));
+  const view = parseRecordView(first(sp.records));
+  const pParam = isPeriodKey(first(sp.p)) ? first(sp.p)! : null;
+  const base = `/app/${org.slug}/coaching`;
+  const hrefFor = (records: RecordView) => {
+    const q = new URLSearchParams();
+    if (pParam) q.set("p", pParam);
+    if (records !== "open") q.set("records", records);
+    const s = q.toString();
+    return `${base}${s ? `?${s}` : ""}#records`;
+  };
+
+  const directory = await loadPerformanceDirectory(org.id);
   const [
-    { data: agents },
-    { data: stats },
-    { data: prevStats },
+    board,
     { data: crit },
-    { data: team },
-    { data: focus },
-    { data: planned },
-    { data: recent },
+    { data: sessions },
+    { data: actions },
     info,
     people,
   ] = await Promise.all([
-    supabase
-      .from("agents")
-      .select("id, display_name")
-      .eq("org_id", org.id)
-      .eq("archived", false)
-      .order("display_name")
-      .limit(1000),
-    supabase.rpc("analytics_agents", range),
-    supabase.rpc("analytics_agents", prevRange),
-    supabase.rpc("analytics_agent_criteria", range),
-    supabase.rpc("analytics_summary", range),
-    supabase
-      .from("coaching_focus_areas")
-      .select("agent_id")
-      .eq("org_id", org.id)
-      .eq("status", "active"),
+    loadPerformanceBoard({
+      orgId: org.id,
+      rankingSettings: org.ranking_settings,
+      range: period,
+      filters: NO_FILTERS,
+      directory,
+    }),
+    supabase.rpc("analytics_agent_criteria", {
+      p_org: org.id,
+      p_from: period.from,
+      p_to: period.to,
+    }),
     supabase
       .from("coaching_sessions")
-      .select("id, agent_id, coach_id, scheduled_for")
+      .select(
+        "id, agent_id, coach_id, status, scheduled_for, focus_keys, call_ids, agenda, completed_at, created_at",
+      )
       .eq("org_id", org.id)
-      .eq("status", "planned")
-      .order("scheduled_for", { ascending: true, nullsFirst: false })
-      .limit(50),
+      .order("created_at", { ascending: false })
+      .limit(200),
     supabase
-      .from("coaching_sessions")
-      .select("agent_id, completed_at")
+      .from("coaching_actions")
+      .select("id, agent_id, session_id, title, status, due_on, created_at")
       .eq("org_id", org.id)
-      .eq("status", "completed")
-      .order("completed_at", { ascending: false })
-      .limit(1000),
+      .order("created_at", { ascending: true })
+      .limit(2000),
     criterionInfo(org.id),
     orgPeople(org.id),
   ]);
 
-  if (!agents?.length)
+  if (!directory.agents.length)
     return (
       <>
         <PageHeader title="Coaching" />
@@ -117,185 +146,311 @@ export default async function CoachingPage({
           <EmptyState
             icon={GraduationCap}
             title="No agents yet"
-            description="Add your agents in Settings → Agents. Each one gets a coaching page with their scores, focus areas, notes and sessions."
+            description="Add your agents in Settings → Agents. Each one gets a coaching page with their scores, focus areas, actions, notes and sessions."
           />
         </PageBody>
       </>
     );
 
-  const teamAvg = num(team?.[0]?.avg_pct);
-  const statBy = new Map((stats ?? []).map((s) => [s.agent_id, s]));
-  const prevBy = new Map((prevStats ?? []).map((s) => [s.agent_id, num(s.avg_pct)]));
+  const completedIds = (sessions ?? [])
+    .filter((s) => s.status === "completed")
+    .map((s) => s.id);
+  const { data: effects } = completedIds.length
+    ? await supabase.rpc("coaching_effect", {
+        p_org: org.id,
+        p_sessions: completedIds,
+        p_days: EFFECT_DAYS,
+      })
+    : { data: [] };
+
+  const today = localDay(orgTimeZone(org.country));
+  const agentName = new Map(directory.agents.map((a) => [a.id, a.name]));
+  const personName = new Map(people.map((p) => [p.id, p.name]));
+  const nameOf = (id: string | null) =>
+    !id
+      ? "—"
+      : id === user.id
+        ? "You"
+        : (personName.get(id) ?? "A former member");
+  const effectBy = new Map((effects ?? []).map((e) => [e.session_id, e]));
+
+  // Criteria responsible: each agent's most-missed criteria in the period.
   const critBy = new Map<string, CriterionStat[]>();
   for (const c of crit ?? []) {
     const list = critBy.get(c.agent_id) ?? [];
-    list.push({ key: c.criterion_key, applicable: Number(c.applicable), met: Number(c.met) });
+    list.push({
+      key: c.criterion_key,
+      applicable: Number(c.applicable),
+      met: Number(c.met),
+    });
     critBy.set(c.agent_id, list);
   }
-  const focusCount = new Map<string, number>();
-  for (const f of focus ?? []) focusCount.set(f.agent_id, (focusCount.get(f.agent_id) ?? 0) + 1);
-  const lastSession = new Map<string, string>();
-  for (const r of recent ?? [])
-    if (r.completed_at && !lastSession.has(r.agent_id)) lastSession.set(r.agent_id, r.completed_at);
-  const nextSession = new Map<string, { id: string; scheduled_for: string | null }>();
-  for (const s of planned ?? []) if (!nextSession.has(s.agent_id)) nextSession.set(s.agent_id, s);
-  const nameById = new Map(agents.map((a) => [a.id, a.display_name]));
-  const personName = new Map(people.map((p) => [p.id, p.name]));
 
-  const rows = agents
-    .map((a) => {
-      const s = statBy.get(a.id);
-      const calls = Number(s?.calls ?? 0);
-      const avg = num(s?.avg_pct);
-      const flags = coachingFlags({
-        calls,
-        avg,
-        prevAvg: prevBy.get(a.id) ?? null,
-        criticalMisses: Number(s?.critical_misses ?? 0),
-        teamAvg,
-      });
-      const weakest = weakestCriteria(critBy.get(a.id) ?? [], 1)[0];
-      return {
-        id: a.id,
-        name: a.display_name,
-        calls,
-        avg,
-        flags,
-        weakest: weakest
-          ? { label: criterionLabel(info, weakest.key), rate: weakest.rate }
-          : null,
-        focus: focusCount.get(a.id) ?? 0,
-        last: lastSession.get(a.id) ?? null,
-        next: nextSession.get(a.id) ?? null,
-      };
-    })
+  // Open coaching for each agent: the next planned session and open actions.
+  const openActionsBy = new Map<string, number>();
+  const actionsBySession = new Map<string, NonNullable<typeof actions>>();
+  for (const a of actions ?? []) {
+    if (a.status === "open")
+      openActionsBy.set(a.agent_id, (openActionsBy.get(a.agent_id) ?? 0) + 1);
+    if (a.session_id) {
+      const list = actionsBySession.get(a.session_id) ?? [];
+      list.push(a);
+      actionsBySession.set(a.session_id, list);
+    }
+  }
+  const nextSession = new Map<string, string | null>();
+  for (const s of [...(sessions ?? [])].reverse())
+    if (s.status === "planned" && !nextSession.has(s.agent_id))
+      nextSession.set(s.agent_id, s.scheduled_for);
+
+  const toCoach = board.rows
+    .filter(
+      (r) =>
+        r.coaching.state === "needs_coaching" ||
+        r.coaching.state === "in_coaching",
+    )
     .sort(
       (a, b) =>
-        b.flags.length - a.flags.length ||
-        (a.calls ? 0 : 1) - (b.calls ? 0 : 1) ||
-        (a.avg ?? 101) - (b.avg ?? 101) ||
+        Number(b.coaching.state === "needs_coaching") -
+          Number(a.coaching.state === "needs_coaching") ||
+        b.coaching.reasons.length - a.coaching.reasons.length ||
+        (a.metrics.qa ?? 101) - (b.metrics.qa ?? 101) ||
         a.name.localeCompare(b.name),
     );
-  const needing = rows.filter((r) => r.flags.length).length;
+  const needing = toCoach.filter((r) => r.coaching.state === "needs_coaching");
+  const shown = new Set(toCoach.map((r) => r.id));
+  const others = directory.agents.filter((a) => !shown.has(a.id));
+
+  const records = (sessions ?? []).map((s) => {
+    const acts = actionsBySession.get(s.id) ?? [];
+    const state = recordState({
+      status: s.status,
+      scheduledFor: s.scheduled_for,
+      actions: acts.map((a) => ({ status: a.status, dueOn: a.due_on })),
+      today,
+    });
+    const openActs = acts.filter((a) => a.status === "open");
+    return {
+      id: s.id,
+      agentId: s.agent_id,
+      agent: agentName.get(s.agent_id) ?? "Archived agent",
+      areas: s.focus_keys.map((k) => criterionLabel(info, k)),
+      calls: s.call_ids.length,
+      action: openActs[0]?.title ?? acts[0]?.title ?? null,
+      moreActions: Math.max(0, (openActs.length || acts.length) - 1),
+      agenda: s.agenda,
+      coach: nameOf(s.coach_id),
+      state,
+      effect: coachingEffect(effectBy.get(s.id), {
+        completed: s.status === "completed",
+        hasFocus: s.focus_keys.length > 0,
+      }),
+      completedAt: s.completed_at,
+      createdAt: s.created_at,
+    };
+  });
+  const counts = Object.fromEntries(
+    RECORD_VIEWS.map((v) => [
+      v,
+      records.filter((r) => inRecordView(r.state, v)).length,
+    ]),
+  ) as Record<RecordView, number>;
+  const listed = records
+    .filter((r) => inRecordView(r.state, view))
+    .sort((a, b) =>
+      view === "open"
+        ? (a.state.due ?? "9999").localeCompare(b.state.due ?? "9999") ||
+          b.createdAt.localeCompare(a.createdAt)
+        : (b.completedAt ?? b.createdAt).localeCompare(
+            a.completedAt ?? a.createdAt,
+          ),
+    );
+
+  const openActions = (actions ?? []).filter((a) => a.status === "open");
+  const overdueActions = openActions.filter(
+    (a) => a.due_on != null && a.due_on < today,
+  ).length;
+  const heldInPeriod = (sessions ?? []).filter(
+    (s) =>
+      s.status === "completed" &&
+      s.completed_at &&
+      s.completed_at >= period.from &&
+      s.completed_at < period.to,
+  ).length;
+  const measured = records.filter((r) => r.effect.kind === "measured");
+  const improved = measured.filter((r) => {
+    const e = r.effect;
+    if (e.kind !== "measured") return false;
+    return (e.basis === "focus" ? e.focus! : e.score).change > 0;
+  }).length;
+
+  const agentRows: CoachAgentRow[] = toCoach.map((r) => {
+    const open = openActionsBy.get(r.id) ?? 0;
+    const next = nextSession.get(r.id);
+    return {
+      id: r.id,
+      href: `${base}/agents/${r.id}`,
+      name: r.name,
+      team: r.team,
+      reasons: r.coaching.reasons,
+      weak: weakestCriteria(critBy.get(r.id) ?? [], 2).map((w) => ({
+        key: w.key,
+        label: criterionLabel(info, w.key),
+        rate: w.rate,
+        applicable: w.applicable,
+      })),
+      qa: r.metrics.qa,
+      calls: r.metrics.calls,
+      inCoaching: r.coaching.state === "in_coaching",
+      stateLabel: COACHING_STATE_LABELS[r.coaching.state],
+      coachingLine:
+        [
+          next !== undefined
+            ? next
+              ? `Session ${dayText(next)}`
+              : "Session planned"
+            : null,
+          open ? `${open} action${open === 1 ? "" : "s"} open` : null,
+        ]
+          .filter(Boolean)
+          .join(" · ") || "Not in coaching",
+    };
+  });
+  const recordRows: CoachingRecordRow[] = listed.map((r) => ({
+    id: r.id,
+    href: `${base}/sessions/${r.id}`,
+    agent: r.agent,
+    when: r.completedAt
+      ? `held ${dayText(r.completedAt.slice(0, 10))}`
+      : `set up ${dayText(r.createdAt.slice(0, 10))}`,
+    areas: r.areas,
+    calls: r.calls,
+    action: r.action,
+    moreActions: r.moreActions,
+    agenda: r.agenda,
+    coach: r.coach,
+    state: r.state,
+    effect: r.effect,
+  }));
 
   return (
     <>
       <PageHeader
         title="Coaching"
-        description="Who needs help, what to work on, and what you agreed. Agents see their own page, their shared notes and their sessions."
+        description="Who needs coaching and why, what was agreed with each agent, and whether it worked. Agents see their own page, their actions and their sessions."
       />
       <PageBody className="grid gap-6">
-        {(planned?.length ?? 0) > 0 && (
-          <section className="bg-card rounded-xl border">
-            <h2 className="border-b px-4 py-3 font-medium sm:px-5">Planned sessions</h2>
-            <ul className="divide-y">
-              {planned!.slice(0, 8).map((s) => (
-                <li key={s.id} className="flex items-center gap-3 px-4 py-2.5 sm:px-5">
-                  <CalendarDays className="text-muted-foreground size-4 shrink-0" aria-hidden />
-                  <Link
-                    href={`/app/${org.slug}/coaching/sessions/${s.id}`}
-                    className="min-w-0 flex-1 truncate text-sm font-medium underline-offset-2 hover:underline"
-                  >
-                    {nameById.get(s.agent_id) ?? "Agent"}
-                  </Link>
-                  <span className="text-muted-foreground text-xs">
-                    {s.coach_id === user.id ? "You" : (personName.get(s.coach_id ?? "") ?? "")}
-                  </span>
-                  <span className="text-xs tabular-nums">{sessionDate(s.scheduled_for)}</span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        )}
+        <KpiGrid className="xl:grid-cols-4">
+          <Kpi
+            label="Agents needing coaching"
+            value={String(needing.length)}
+            caption={`of ${board.rows.length} agent${board.rows.length === 1 ? "" : "s"} with audited calls`}
+            tone={needing.length ? "review" : undefined}
+            href="#agents"
+          />
+          <Kpi
+            label="Open actions"
+            value={String(openActions.length)}
+            caption={
+              overdueActions ? `${overdueActions} overdue` : "None overdue"
+            }
+            tone={overdueActions ? "alert" : undefined}
+            href={hrefFor("open")}
+          />
+          <Kpi
+            label="Sessions held"
+            value={String(heldInPeriod)}
+            caption="completed in this period"
+            href={hrefFor("completed")}
+          />
+          <Kpi
+            label="Improved after coaching"
+            value={measured.length ? `${improved} of ${measured.length}` : "—"}
+            caption={
+              measured.length
+                ? `sessions with enough calls to compare, ${EFFECT_DAYS} days before and after`
+                : "Shows once completed sessions have audited calls on both sides"
+            }
+          />
+        </KpiGrid>
 
-        <section className="bg-card overflow-x-auto rounded-xl border">
-          <div className="border-b px-4 py-3 sm:px-5">
-            <h2 className="font-medium">Agents</h2>
+        <Panel
+          id="agents"
+          title="Agents who need coaching"
+          description="Flagged by the same rules as Agent performance, with the criteria they miss most in this period."
+        >
+          {toCoach.length === 0 ? (
             <p className="text-muted-foreground text-sm">
-              {needing
-                ? `${needing} agent${needing === 1 ? "" : "s"} may need coaching, shown first.`
-                : "Nobody stands out in this period."}{" "}
-              Team average {teamAvg == null ? "—" : `${Math.round(teamAvg)}%`}.
+              {board.rows.length
+                ? "No agent needs coaching in this period."
+                : "No audited calls in this period, so nobody is flagged yet."}
             </p>
-          </div>
-          <table className="w-full text-sm">
-            <thead className="text-muted-foreground border-b text-left text-xs">
-              <tr>
-                <th className="px-4 py-2.5 font-medium sm:px-5">Agent</th>
-                <th className="px-4 py-2.5 text-right font-medium">Calls</th>
-                <th className="px-4 py-2.5 text-right font-medium">Average</th>
-                <th className="px-4 py-2.5 font-medium">Most missed</th>
-                <th className="px-4 py-2.5 font-medium">Coaching</th>
-                <th className="px-4 py-2.5" />
-              </tr>
-            </thead>
-            <tbody className="divide-y">
-              {rows.map((r) => (
-                <tr key={r.id} className="align-top">
-                  <td className="px-4 py-3 sm:px-5">
+          ) : (
+            <AgentsToCoachTable rows={agentRows} />
+          )}
+          {others.length > 0 && (
+            <details className="text-sm">
+              <summary className="text-muted-foreground hover:text-foreground cursor-pointer">
+                Coach another agent ({others.length})
+              </summary>
+              <ul className="mt-2 flex flex-wrap gap-x-4 gap-y-1.5">
+                {others.map((a) => (
+                  <li key={a.id}>
                     <Link
-                      href={`/app/${org.slug}/coaching/agents/${r.id}`}
-                      className="font-medium underline-offset-2 hover:underline"
+                      href={`${base}/agents/${a.id}`}
+                      className="underline-offset-2 hover:underline"
                     >
-                      {r.name}
+                      {a.name}
                     </Link>
-                    {r.flags.length > 0 && (
-                      <div className="mt-1 flex flex-wrap gap-1">
-                        {r.flags.map((f) => (
-                          <Badge
-                            key={f.kind}
-                            className={cn(
-                              f.kind === "critical"
-                                ? "bg-alert-soft text-alert"
-                                : "bg-review-soft text-review",
-                            )}
-                          >
-                            {f.text}
-                          </Badge>
-                        ))}
-                      </div>
-                    )}
-                  </td>
-                  <td className="px-4 py-3 text-right tabular-nums">{r.calls || "—"}</td>
-                  <td className="px-4 py-3 text-right tabular-nums">
-                    {r.avg == null ? "—" : `${Math.round(r.avg)}%`}
-                  </td>
-                  <td className="px-4 py-3">
-                    {r.weakest ? (
-                      <>
-                        <span className="block max-w-56 truncate">{r.weakest.label}</span>
-                        <span className="text-muted-foreground text-xs">
-                          met on {Math.round(r.weakest.rate)}% of calls
-                        </span>
-                      </>
-                    ) : (
-                      <span className="text-muted-foreground">—</span>
-                    )}
-                  </td>
-                  <td className="text-muted-foreground px-4 py-3 text-xs">
-                    <span className="block">
-                      {r.focus
-                        ? `${r.focus} focus area${r.focus === 1 ? "" : "s"}`
-                        : "No focus areas"}
-                    </span>
-                    <span className="block">
-                      {r.next
-                        ? `Next: ${sessionDate(r.next.scheduled_for)}`
-                        : r.last
-                          ? `Last coached ${new Date(r.last).toLocaleDateString("en-GB", { day: "numeric", month: "short" })}`
-                          : "Not coached yet"}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-right">
-                    <Button size="sm" variant="outline" asChild>
-                      <Link href={`/app/${org.slug}/coaching/agents/${r.id}`}>Coach</Link>
-                    </Button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          )}
+        </Panel>
+
+        <Panel
+          id="records"
+          title="Coaching records"
+          description={`Each session: the area worked on, example calls, the action agreed, who coaches, when it's due, and the change in the ${EFFECT_DAYS} days after against the ${EFFECT_DAYS} days before.`}
+        >
+          <nav
+            aria-label="Coaching record lists"
+            className="-mt-1 flex flex-wrap gap-1 border-b"
+          >
+            {RECORD_VIEWS.map((v) => (
+              <Link
+                key={v}
+                href={hrefFor(v)}
+                scroll={false}
+                aria-current={v === view ? "page" : undefined}
+                className={cn(
+                  "-mb-px border-b-2 px-3 py-2 text-sm",
+                  v === view
+                    ? "border-foreground text-foreground font-medium"
+                    : "text-muted-foreground hover:text-foreground border-transparent",
+                )}
+              >
+                {RECORD_VIEW_LABEL[v]}
+                <span className="text-muted-foreground tabular-nums">
+                  {" "}
+                  {counts[v]}
+                </span>
+              </Link>
+            ))}
+          </nav>
+          {listed.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              {records.length === 0
+                ? "No coaching sessions yet. Open an agent above and plan one: pick the criteria to work on and the calls to listen to together."
+                : view === "open"
+                  ? "Nothing in progress: no planned sessions and no open actions."
+                  : "No completed sessions yet."}
+            </p>
+          ) : (
+            <CoachingRecordsTable rows={recordRows} />
+          )}
+        </Panel>
       </PageBody>
     </>
   );

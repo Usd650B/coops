@@ -5,7 +5,6 @@
 export const HIDDEN_SECTIONS = [
   "review",
   "alerts",
-  "coaching",
   "calibration",
   "analytics",
   "insights",
@@ -18,14 +17,14 @@ export const HIDDEN_SECTIONS = [
  * own path shows the sidebar's "on the way" placeholder instead of sending people to the
  * dashboard; anything under them still goes to the dashboard.
  */
-const SIDEBAR_PAGES_ON_THE_WAY = ["coaching", "insights", "analytics"] as const;
+const SIDEBAR_PAGES_ON_THE_WAY = ["insights", "analytics"] as const;
 
 /** Where the placeholder for an on-the-way sidebar page is served (the URL doesn't change). */
 export const ON_THE_WAY_SEGMENT = "on-the-way";
 
 /**
- * The placeholder path to show for a hidden sidebar page, such as /app/acme/on-the-way/coaching
- * for /app/acme/coaching, or null when the path isn't one.
+ * The placeholder path to show for a hidden sidebar page, such as /app/acme/on-the-way/insights
+ * for /app/acme/insights, or null when the path isn't one.
  */
 export function onTheWayPath(path: string): string | null {
   const m = /^\/app\/([^/]+)\/([^/]+)\/?$/.exec(path);

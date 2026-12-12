@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  coachingFlags,
   focusProgress,
   metRate,
   sessionDate,
@@ -28,7 +27,9 @@ describe("weakest criteria", () => {
   });
 
   it("caps the list", () => {
-    expect(weakestCriteria([{ key: "a", applicable: 5, met: 1 }], 0)).toEqual([]);
+    expect(weakestCriteria([{ key: "a", applicable: 5, met: 1 }], 0)).toEqual(
+      [],
+    );
     expect(metRate({ key: "x", applicable: 0, met: 0 })).toBeNull();
   });
 });
@@ -36,30 +37,29 @@ describe("weakest criteria", () => {
 describe("focus progress", () => {
   const cur = (met: number, applicable = 10) => ({ key: "k", met, applicable });
   it("needs enough calls", () => {
-    expect(focusProgress({ baseline: 40, current: null, target: 80 }).state).toBe("no_data");
-    expect(focusProgress({ baseline: 40, current: cur(2, 2), target: 80 }).state).toBe("no_data");
+    expect(
+      focusProgress({ baseline: 40, current: null, target: 80 }).state,
+    ).toBe("no_data");
+    expect(
+      focusProgress({ baseline: 40, current: cur(2, 2), target: 80 }).state,
+    ).toBe("no_data");
   });
   it("compares against target, then the starting point", () => {
-    expect(focusProgress({ baseline: 40, current: cur(8), target: 80 })).toEqual({ state: "achieved", rate: 80 });
-    expect(focusProgress({ baseline: 40, current: cur(5), target: 80 }).state).toBe("improving");
-    expect(focusProgress({ baseline: 40, current: cur(4), target: 80 }).state).toBe("flat");
-    expect(focusProgress({ baseline: 60, current: cur(4), target: 80 }).state).toBe("slipping");
-    expect(focusProgress({ baseline: null, current: cur(4), target: 80 }).state).toBe("flat");
-  });
-});
-
-describe("coaching flags", () => {
-  it("flags critical misses, a gap to the team and a fall", () => {
-    const flags = coachingFlags({ calls: 8, avg: 60, prevAvg: 70, criticalMisses: 2, teamAvg: 75 });
-    expect(flags.map((f) => f.kind)).toEqual(["critical", "below_team", "falling"]);
-    expect(flags[0]!.text).toBe("2 critical misses");
-    expect(flags[1]!.text).toBe("15 points below the team");
-  });
-  it("doesn't compare agents with too few calls", () => {
-    expect(coachingFlags({ calls: 3, avg: 40, prevAvg: 90, criticalMisses: 0, teamAvg: 80 })).toEqual([]);
-    expect(coachingFlags({ calls: 3, avg: 40, prevAvg: 90, criticalMisses: 1, teamAvg: 80 })[0]!.text).toBe(
-      "1 critical miss",
-    );
+    expect(
+      focusProgress({ baseline: 40, current: cur(8), target: 80 }),
+    ).toEqual({ state: "achieved", rate: 80 });
+    expect(
+      focusProgress({ baseline: 40, current: cur(5), target: 80 }).state,
+    ).toBe("improving");
+    expect(
+      focusProgress({ baseline: 40, current: cur(4), target: 80 }).state,
+    ).toBe("flat");
+    expect(
+      focusProgress({ baseline: 60, current: cur(4), target: 80 }).state,
+    ).toBe("slipping");
+    expect(
+      focusProgress({ baseline: null, current: cur(4), target: 80 }).state,
+    ).toBe("flat");
   });
 });
 
@@ -79,7 +79,8 @@ describe("periods", () => {
     expect(days.at(-1)).toBe("2026-12-10");
     expect(days).toHaveLength(8);
     const weeks = bucketDates(resolvePeriod("90d", now), 3);
-    for (const w of weeks) expect(new Date(`${w}T00:00:00Z`).getUTCDay()).toBe(1);
+    for (const w of weeks)
+      expect(new Date(`${w}T00:00:00Z`).getUTCDay()).toBe(1);
     expect(weeks.at(-1)).toBe("2026-12-07");
   });
   it("small helpers", () => {

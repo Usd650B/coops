@@ -533,7 +533,8 @@ built into the existing product. Decisions taken with the user:
       disputed, reviewed and AI agreement (reviews that kept the AI's result), each opening its list;
       search, agent, scorecard and result filters; sorting by date, score and agent; the AI's own score
       next to a reviewed one; scorecard version and model. Each row opens its call's audit workspace.
-      Managers only (agents go to the dashboard); a link to the review queue for reviewers.
+      Managers only (agents go to the dashboard). (The review queue is still parked, so the page
+      doesn't link to it; its AI unsure and Disputed tabs are the lists to work from.)
 - [x] Database: `ai_evaluation_rows`, `evaluation_list`, `evaluation_summary` (migrations
       `20261212000200` and `20261212000300`), security invoker, not callable without signing in. A
       review is matched to the AI evaluation it started from by following `based_on_id` back, and
@@ -546,7 +547,29 @@ built into the existing product. Decisions taken with the user:
 - [ ] Not verified with real evaluations (none exist yet): the filled-in table was checked with made-up
       rows on a temporary local page (removed) at 1440px and 375px; the real page was checked empty and
       filtered (links, tabs, chip, search, sorting).
-- [ ] Coaching workspace, reports and exports.
+- [x] Coaching workspace (`/app/[org]/coaching`, no longer parked): agents who need coaching, flagged
+      by the same rules as Agent performance, with the criteria they miss most; figures for agents
+      needing coaching, open and overdue actions, sessions held and how many sessions were followed by
+      an improvement. Coaching records, one per session, In progress / Completed / All: agent,
+      improvement area (focus criteria), example calls, coaching action, coach, due date, status
+      (planned, overdue, actions open, action overdue, completed, cancelled) and the change after
+      coaching. The old separate "may need coaching" rule on this page is gone.
+- [x] Improvement actions: coaches assign them (what to do, the area, a due date, two weeks ahead by
+      default) on the agent's coaching page or in a session, mark them done with feedback, cancel or
+      reopen them; agents read theirs. Every change is in the audit log.
+- [x] Session page: the record's status, its actions, and before and after: the agent's audited calls
+      in the 30 days after the session against the 30 days before, on the focus criteria (when scored
+      on 3 or more calls each side) and the average QA score; nothing is shown with fewer than 3 calls
+      on a side. Worked out in `src/lib/coaching/records.ts` (pure, unit-tested).
+- [x] Database: `coaching_effect` (migration `20261212000400`), security invoker, not callable without
+      signing in; checked on made-up rows held in the query (calls outside the window, without an
+      evaluation, planned sessions and other organizations are left out).
+- [ ] Not verified with real coaching (the test organization has no sessions, actions or audited
+      calls): the filled-in tables, action list and before-and-after were checked with made-up rows on
+      a temporary local page (removed) at 1440px and 375px; the real pages were checked empty.
+      Not clicked through: assigning, completing or cancelling an action (each writes to the shared
+      database).
+- [ ] Reports and exports.
 - [ ] Final checks and build report.
 - [ ] Not verified: compliance results and reviews with real findings (the test organization has no
       scored calls; scoring needs ANTHROPIC_API_KEY).

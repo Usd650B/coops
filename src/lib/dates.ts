@@ -55,3 +55,25 @@ export function daySpanText(timeZone: string) {
   return (from: string, to: string) =>
     `${day.format(new Date(from))} – ${dayYear.format(new Date(Date.parse(to) - 1))}`;
 }
+
+/** The calendar day ("2026-12-12") at a moment in a time zone. */
+export function localDay(timeZone: string, at = new Date()): string {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-GB", {
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      timeZone,
+    })
+      .formatToParts(at)
+      .map((x) => [x.type, x.value]),
+  );
+  return `${p.year}-${p.month}-${p.day}`;
+}
+
+/** A calendar day ("2026-12-12") moved by a number of days. */
+export function addDays(day: string, days: number): string {
+  const d = new Date(`${day}T12:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}

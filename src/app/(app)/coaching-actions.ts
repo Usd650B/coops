@@ -8,7 +8,11 @@ import { getMemberships, requireUser } from "@/lib/auth/session";
 import { can } from "@/lib/orgs/roles";
 import { audit } from "@/lib/audit";
 import { logger } from "@/lib/logger";
-import { MAX_FOCUS_AREAS, MAX_SESSION_CALLS, metRate } from "@/lib/coaching/coaching";
+import {
+  MAX_FOCUS_AREAS,
+  MAX_SESSION_CALLS,
+  metRate,
+} from "@/lib/coaching/coaching";
 
 /**
  * Coaching: notes, focus areas and one-to-one sessions. Coaches (coaching.manage) write;
@@ -68,7 +72,11 @@ async function agentCalls(agentId: string, callIds: string[]) {
 // Notes
 // ---------------------------------------------------------------------------
 const noteSchema = z.object({
-  body: z.string().trim().min(1, "Write the note first").max(2000, "Keep notes under 2,000 characters"),
+  body: z
+    .string()
+    .trim()
+    .min(1, "Write the note first")
+    .max(2000, "Keep notes under 2,000 characters"),
   shared: z.boolean(),
   callId: uuid.nullish(),
   sessionId: uuid.nullish(),
@@ -79,7 +87,8 @@ export async function addCoachingNote(
   input: z.input<typeof noteSchema>,
 ): Promise<Result> {
   const parsed = noteSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]!.message };
+  if (!parsed.success)
+    return { ok: false, message: parsed.error.issues[0]!.message };
   const ctx = await coachFor(agentId);
   if (!ctx) return { ok: false, message: "You can't coach this agent." };
   const { body, shared, callId, sessionId } = parsed.data;
@@ -122,11 +131,17 @@ export async function addCoachingNote(
   });
   refresh(ctx.org.slug, agentId);
   if (callId) revalidatePath(`/app/${ctx.org.slug}/calls/${callId}`);
-  return { ok: true, message: shared ? "Note saved and shared with the agent." : "Private note saved." };
+  return {
+    ok: true,
+    message: shared
+      ? "Note saved and shared with the agent."
+      : "Private note saved.",
+  };
 }
 
 export async function deleteCoachingNote(noteId: string): Promise<Result> {
-  if (!uuid.safeParse(noteId).success) return { ok: false, message: "Note not found." };
+  if (!uuid.safeParse(noteId).success)
+    return { ok: false, message: "Note not found." };
   const supabase = await createClient();
   const { data: note } = await supabase
     .from("coaching_notes")
@@ -135,10 +150,17 @@ export async function deleteCoachingNote(noteId: string): Promise<Result> {
     .maybeSingle();
   if (!note) return { ok: false, message: "Note not found." };
   const ctx = await membershipFor(note.org_id);
-  if (!ctx || !can(ctx.role, "coaching.manage")) return { ok: false, message: "Note not found." };
+  if (!ctx || !can(ctx.role, "coaching.manage"))
+    return { ok: false, message: "Note not found." };
   if (note.author_id !== ctx.user.id && !can(ctx.role, "org.manage"))
-    return { ok: false, message: "Only the person who wrote a note, or an admin, can delete it." };
-  const { error: writeError } = await createAdminClient().from("coaching_notes").delete().eq("id", noteId);
+    return {
+      ok: false,
+      message: "Only the person who wrote a note, or an admin, can delete it.",
+    };
+  const { error: writeError } = await createAdminClient()
+    .from("coaching_notes")
+    .delete()
+    .eq("id", noteId);
   if (writeError) return { ok: false, message: "Could not save. Try again." };
   await audit({
     action: "coaching.note_deleted",
@@ -148,7 +170,8 @@ export async function deleteCoachingNote(noteId: string): Promise<Result> {
     entityId: noteId,
   });
   refresh(ctx.org.slug, note.agent_id);
-  if (note.call_id) revalidatePath(`/app/${ctx.org.slug}/calls/${note.call_id}`);
+  if (note.call_id)
+    revalidatePath(`/app/${ctx.org.slug}/calls/${note.call_id}`);
   return { ok: true, message: "Note deleted." };
 }
 
@@ -182,7 +205,8 @@ export async function addFocusArea(
   input: z.input<typeof focusSchema>,
 ): Promise<Result> {
   const parsed = focusSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]!.message };
+  if (!parsed.success)
+    return { ok: false, message: parsed.error.issues[0]!.message };
   const ctx = await coachFor(agentId);
   if (!ctx) return { ok: false, message: "You can't coach this agent." };
   const admin = createAdminClient();
@@ -223,7 +247,11 @@ export async function addFocusArea(
     orgId: ctx.agent.org_id,
     entityType: "coaching_focus_area",
     entityId: data.id,
-    metadata: { agent_id: agentId, criterion_key: criterionKey, baseline_pct: baseline },
+    metadata: {
+      agent_id: agentId,
+      criterion_key: criterionKey,
+      baseline_pct: baseline,
+    },
   });
   refresh(ctx.org.slug, agentId);
   return { ok: true, message: `Added "${label}" as a focus area.` };
@@ -233,7 +261,10 @@ export async function closeFocusArea(
   focusId: string,
   status: "achieved" | "dropped",
 ): Promise<Result> {
-  if (!uuid.safeParse(focusId).success || !["achieved", "dropped"].includes(status))
+  if (
+    !uuid.safeParse(focusId).success ||
+    !["achieved", "dropped"].includes(status)
+  )
     return { ok: false, message: "Focus area not found." };
   const supabase = await createClient();
   const { data: focus } = await supabase
@@ -244,7 +275,8 @@ export async function closeFocusArea(
   if (!focus) return { ok: false, message: "Focus area not found." };
   const ctx = await coachFor(focus.agent_id);
   if (!ctx) return { ok: false, message: "You can't coach this agent." };
-  if (focus.status !== "active") return { ok: false, message: "That focus area is already closed." };
+  if (focus.status !== "active")
+    return { ok: false, message: "That focus area is already closed." };
   const { error: writeError } = await createAdminClient()
     .from("coaching_focus_areas")
     .update({ status, closed_at: new Date().toISOString() })
@@ -258,7 +290,11 @@ export async function closeFocusArea(
     entityId: focusId,
   });
   refresh(ctx.org.slug, focus.agent_id);
-  return { ok: true, message: status === "achieved" ? "Marked as achieved." : "Focus area dropped." };
+  return {
+    ok: true,
+    message:
+      status === "achieved" ? "Marked as achieved." : "Focus area dropped.",
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -269,9 +305,16 @@ const sessionSchema = z.object({
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date")
     .nullish(),
-  agenda: z.string().trim().max(2000, "Keep the agenda under 2,000 characters").nullish(),
+  agenda: z
+    .string()
+    .trim()
+    .max(2000, "Keep the agenda under 2,000 characters")
+    .nullish(),
   focusKeys: z.array(z.string().trim().min(1).max(64)).max(10).default([]),
-  callIds: z.array(uuid).max(MAX_SESSION_CALLS, `Pick up to ${MAX_SESSION_CALLS} calls`).default([]),
+  callIds: z
+    .array(uuid)
+    .max(MAX_SESSION_CALLS, `Pick up to ${MAX_SESSION_CALLS} calls`)
+    .default([]),
 });
 
 export async function createCoachingSession(
@@ -279,7 +322,8 @@ export async function createCoachingSession(
   input: z.input<typeof sessionSchema>,
 ): Promise<Result<{ sessionId: string }>> {
   const parsed = sessionSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]!.message };
+  if (!parsed.success)
+    return { ok: false, message: parsed.error.issues[0]!.message };
   const ctx = await coachFor(agentId);
   if (!ctx) return { ok: false, message: "You can't coach this agent." };
   const { scheduledFor, agenda, focusKeys } = parsed.data;
@@ -328,7 +372,11 @@ async function sessionFor(sessionId: string) {
 }
 
 const finishSchema = z.object({
-  outcome: z.string().trim().min(1, "Write down what you agreed").max(2000, "Keep it under 2,000 characters"),
+  outcome: z
+    .string()
+    .trim()
+    .min(1, "Write down what you agreed")
+    .max(2000, "Keep it under 2,000 characters"),
 });
 
 export async function completeCoachingSession(
@@ -336,9 +384,11 @@ export async function completeCoachingSession(
   input: z.input<typeof finishSchema>,
 ): Promise<Result> {
   const parsed = finishSchema.safeParse(input);
-  if (!parsed.success) return { ok: false, message: parsed.error.issues[0]!.message };
+  if (!parsed.success)
+    return { ok: false, message: parsed.error.issues[0]!.message };
   const ctx = await sessionFor(sessionId);
-  if (!ctx || !can(ctx.role, "coaching.manage")) return { ok: false, message: "Session not found." };
+  if (!ctx || !can(ctx.role, "coaching.manage"))
+    return { ok: false, message: "Session not found." };
   if (ctx.session.status !== "planned")
     return { ok: false, message: "This session is already closed." };
   const { error: writeError } = await createAdminClient()
@@ -359,12 +409,18 @@ export async function completeCoachingSession(
   });
   refresh(ctx.org.slug, ctx.session.agent_id);
   revalidatePath(`/app/${ctx.org.slug}/coaching/sessions/${sessionId}`);
-  return { ok: true, message: "Session completed. The agent can now read the outcome." };
+  return {
+    ok: true,
+    message: "Session completed. The agent can now read the outcome.",
+  };
 }
 
-export async function cancelCoachingSession(sessionId: string): Promise<Result> {
+export async function cancelCoachingSession(
+  sessionId: string,
+): Promise<Result> {
   const ctx = await sessionFor(sessionId);
-  if (!ctx || !can(ctx.role, "coaching.manage")) return { ok: false, message: "Session not found." };
+  if (!ctx || !can(ctx.role, "coaching.manage"))
+    return { ok: false, message: "Session not found." };
   if (ctx.session.status !== "planned")
     return { ok: false, message: "Only a planned session can be cancelled." };
   const { error: writeError } = await createAdminClient()
@@ -385,13 +441,19 @@ export async function cancelCoachingSession(sessionId: string): Promise<Result> 
 }
 
 /** The agent confirms they have read a completed session's outcome. */
-export async function acknowledgeCoachingSession(sessionId: string): Promise<Result> {
+export async function acknowledgeCoachingSession(
+  sessionId: string,
+): Promise<Result> {
   const ctx = await sessionFor(sessionId);
   if (!ctx || ctx.agent.user_id !== ctx.user.id)
     return { ok: false, message: "Only the coached agent can confirm this." };
   if (ctx.session.status !== "completed")
-    return { ok: false, message: "You can confirm a session once it is completed." };
-  if (ctx.session.acknowledged_at) return { ok: true, message: "Already confirmed." };
+    return {
+      ok: false,
+      message: "You can confirm a session once it is completed.",
+    };
+  if (ctx.session.acknowledged_at)
+    return { ok: true, message: "Already confirmed." };
   const { error: writeError } = await createAdminClient()
     .from("coaching_sessions")
     .update({ acknowledged_at: new Date().toISOString() })
@@ -407,4 +469,152 @@ export async function acknowledgeCoachingSession(sessionId: string): Promise<Res
   refresh(ctx.org.slug, ctx.session.agent_id);
   revalidatePath(`/app/${ctx.org.slug}/coaching/sessions/${sessionId}`);
   return { ok: true, message: "Thanks, your coach will see you've read it." };
+}
+
+// ---------------------------------------------------------------------------
+// Improvement actions: what the agent agreed to do, with a due date, tracked to done
+// ---------------------------------------------------------------------------
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/, "Pick a date")
+  .refine(
+    (d) =>
+      !Number.isNaN(Date.parse(`${d}T00:00:00Z`)) &&
+      new Date(`${d}T00:00:00Z`).toISOString().startsWith(d),
+    "Pick a real date",
+  );
+
+const actionSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(2, "Describe the action in a few words")
+    .max(200, "Keep the action under 200 characters"),
+  dueOn: day.nullish(),
+  criterionKey: z.string().trim().min(1).max(64).nullish(),
+  sessionId: uuid.nullish(),
+});
+
+export async function addCoachingAction(
+  agentId: string,
+  input: z.input<typeof actionSchema>,
+): Promise<Result<{ actionId: string }>> {
+  const parsed = actionSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, message: parsed.error.issues[0]!.message };
+  const ctx = await coachFor(agentId);
+  if (!ctx) return { ok: false, message: "You can't coach this agent." };
+  const { title, dueOn, criterionKey, sessionId } = parsed.data;
+  if (sessionId) {
+    const { data: session } = await (
+      await createClient()
+    )
+      .from("coaching_sessions")
+      .select("id, agent_id, status")
+      .eq("id", sessionId)
+      .maybeSingle();
+    if (!session || session.agent_id !== agentId)
+      return { ok: false, message: "Session not found." };
+    if (session.status === "cancelled")
+      return { ok: false, message: "This session was cancelled." };
+  }
+  const { data, error } = await createAdminClient()
+    .from("coaching_actions")
+    .insert({
+      org_id: ctx.agent.org_id,
+      agent_id: agentId,
+      session_id: sessionId ?? null,
+      criterion_key: criterionKey || null,
+      title,
+      due_on: dueOn ?? null,
+      assigned_by: ctx.user.id,
+    })
+    .select("id")
+    .single();
+  if (error) {
+    logger.error("coaching.action_failed", { err: error.message });
+    return { ok: false, message: "Couldn't assign the action. Try again." };
+  }
+  await audit({
+    action: "coaching.action_assigned",
+    actorId: ctx.user.id,
+    orgId: ctx.agent.org_id,
+    entityType: "coaching_action",
+    entityId: data.id,
+    metadata: {
+      agent_id: agentId,
+      session_id: sessionId ?? null,
+      due_on: dueOn ?? null,
+    },
+  });
+  refresh(ctx.org.slug, agentId);
+  if (sessionId)
+    revalidatePath(`/app/${ctx.org.slug}/coaching/sessions/${sessionId}`);
+  return { ok: true, actionId: data.id, message: "Action assigned." };
+}
+
+const actionUpdateSchema = z.object({
+  status: z.enum(["open", "done", "cancelled"]),
+  feedback: z
+    .string()
+    .trim()
+    .max(2000, "Keep feedback under 2,000 characters")
+    .nullish(),
+});
+
+/** Mark an action done (with optional feedback), cancel it, or reopen it. Coaches only. */
+export async function updateCoachingAction(
+  actionId: string,
+  input: z.input<typeof actionUpdateSchema>,
+): Promise<Result> {
+  const parsed = actionUpdateSchema.safeParse(input);
+  if (!parsed.success)
+    return { ok: false, message: parsed.error.issues[0]!.message };
+  if (!uuid.safeParse(actionId).success)
+    return { ok: false, message: "Action not found." };
+  const { data: action } = await (
+    await createClient()
+  )
+    .from("coaching_actions")
+    .select("id, org_id, agent_id, session_id, status")
+    .eq("id", actionId)
+    .maybeSingle();
+  if (!action) return { ok: false, message: "Action not found." };
+  const ctx = await coachFor(action.agent_id);
+  if (!ctx) return { ok: false, message: "You can't coach this agent." };
+  const { status, feedback } = parsed.data;
+  const { error } = await createAdminClient()
+    .from("coaching_actions")
+    .update({
+      status,
+      completed_at: status === "done" ? new Date().toISOString() : null,
+      ...(feedback !== undefined ? { feedback: feedback || null } : {}),
+    })
+    .eq("id", actionId);
+  if (error) return { ok: false, message: "Could not save. Try again." };
+  await audit({
+    action:
+      status === "open"
+        ? "coaching.action_reopened"
+        : `coaching.action_${status}`,
+    actorId: ctx.user.id,
+    orgId: action.org_id,
+    entityType: "coaching_action",
+    entityId: actionId,
+    metadata: { agent_id: action.agent_id, previous: action.status },
+  });
+  refresh(ctx.org.slug, action.agent_id);
+  if (action.session_id)
+    revalidatePath(
+      `/app/${ctx.org.slug}/coaching/sessions/${action.session_id}`,
+    );
+  return {
+    ok: true,
+    message:
+      status === "done"
+        ? "Marked done."
+        : status === "cancelled"
+          ? "Action cancelled."
+          : "Action reopened.",
+  };
 }
