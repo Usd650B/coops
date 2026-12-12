@@ -580,6 +580,15 @@ built into the existing product. Decisions taken with the user:
       the browser: search, every filter, sorting, the old link, selection and the bulk bar, the dialogs
       opening fresh and closing cleanly, and the page at 558px and 1440px wide.
 
+### Demo deployment (2026-12-12)
+- [x] Vercel project `coops` (team usd650bs-projects), connected to Usd650B/coops; pushes to main deploy.
+      Live at https://coops-sand.vercel.app as a demo: `COOPS_DEMO=1` lets production start without
+      the AI, transcription, email and Inngest keys, and uploads run in-process. Uploads are not
+      transcribed or scored and no email goes out.
+- [ ] To go live for customers: add ANTHROPIC_API_KEY, ASSEMBLYAI_API_KEY, RESEND_API_KEY and the
+      Inngest integration (INNGEST_EVENT_KEY, INNGEST_SIGNING_KEY) in Vercel, remove COOPS_DEMO,
+      redeploy. Add https://coops-sand.vercel.app to Supabase Auth redirect URLs for Google sign-in.
+
 ### Seven pages (2026-12-12)
 
 At the user's request the app is cut down to seven pages, grouped as in the sidebar:
