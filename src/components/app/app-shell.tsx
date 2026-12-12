@@ -19,7 +19,9 @@ import type { OrgRole } from "@/lib/supabase/database.types";
 import type { PeriodKey } from "@/lib/analytics/period";
 import { activeItem, ALL_NAV_ITEMS, NAV_SECTIONS, type NavItem } from "./nav";
 import { CommandPalette } from "./command-palette";
+import { OrgSwitcher } from "./org-switcher";
 import { TopBar } from "./top-bar";
+import { UserMenu } from "./user-menu";
 import { SIDEBAR_COOKIE } from "./shell-prefs";
 
 export type ShellOrg = {
@@ -168,7 +170,7 @@ export function AppShell({
 
       <div
         className={cn(
-          "flex-1 space-y-5 overflow-y-auto pt-2 pb-4",
+          "flex-1 space-y-4 overflow-y-auto pt-1 pb-4",
           folded ? "px-2" : "px-3",
         )}
       >
@@ -183,7 +185,7 @@ export function AppShell({
                   className="bg-sidebar-border mx-2 mb-1 h-px first:hidden"
                 />
               ) : (
-                <p className="text-muted-foreground px-2.5 pb-1 text-xs font-semibold tracking-[0.06em] uppercase">
+                <p className="text-muted-foreground px-2.5 pt-1 pb-1.5 text-xs font-medium">
                   {section.title}
                 </p>
               )}
@@ -201,6 +203,18 @@ export function AppShell({
           );
         })}
       </div>
+
+      <div
+        className={cn(
+          "border-sidebar-border shrink-0 border-t p-2",
+          folded
+            ? "flex flex-col items-center gap-1"
+            : "flex items-center gap-1",
+        )}
+      >
+        <OrgSwitcher current={current} orgs={orgs} folded={folded} />
+        <UserMenu user={user} orgSlug={current.slug} folded={folded} />
+      </div>
     </nav>
   );
 
@@ -209,7 +223,7 @@ export function AppShell({
       <div
         className={cn(
           "min-h-dvh lg:grid print:block!",
-          collapsed ? "lg:grid-cols-[64px_1fr]" : "lg:grid-cols-[244px_1fr]",
+          collapsed ? "lg:grid-cols-[64px_1fr]" : "lg:grid-cols-[260px_1fr]",
         )}
       >
         <a
@@ -234,8 +248,6 @@ export function AppShell({
         <div className="flex min-w-0 flex-col">
           <TopBar
             current={current}
-            orgs={orgs}
-            user={user}
             savedPeriod={savedPeriod}
             openAlerts={openAlerts}
             onOpenMenu={() => setMobileOpen(true)}
@@ -276,30 +288,14 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       aria-label={folded ? item.label : undefined}
       className={cn(
-        "group relative flex h-9 items-center gap-3 rounded-md px-2.5 text-sm transition-colors",
-        folded && "h-9 justify-center px-0",
-        active
-          ? "bg-sidebar-accent text-brand-ink font-medium"
-          : "text-sidebar-foreground/85 hover:bg-muted hover:text-sidebar-foreground",
+        "text-sidebar-foreground flex h-9 items-center gap-2.5 rounded-lg px-2.5 text-sm transition-colors",
+        folded && "mx-auto size-10 justify-center px-0",
+        active ? "bg-sidebar-accent" : "hover:bg-sidebar-accent",
       )}
     >
-      {active && (
-        <span
-          aria-hidden="true"
-          className={cn(
-            "bg-brand absolute top-1.5 bottom-1.5 w-[3px] rounded-r-full",
-            folded ? "-left-2" : "-left-3",
-          )}
-        />
-      )}
       <item.icon
-        className={cn(
-          "size-[17px] shrink-0",
-          active
-            ? "text-brand-ink"
-            : "text-muted-foreground group-hover:text-sidebar-foreground",
-        )}
-        strokeWidth={active ? 2.1 : 1.8}
+        className="size-[18px] shrink-0"
+        strokeWidth={1.75}
         aria-hidden="true"
       />
       {!folded && <span className="flex-1 truncate">{item.label}</span>}

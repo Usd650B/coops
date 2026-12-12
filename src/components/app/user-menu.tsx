@@ -29,14 +29,17 @@ import type { ShellUser } from "./app-shell";
 export function UserMenu({
   user,
   orgSlug,
+  folded = false,
 }: {
   user: ShellUser;
   orgSlug: string;
+  /** The sidebar is folded to icons: open the menu to the right. */
+  folded?: boolean;
 }) {
   const { theme, setTheme } = useTheme();
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="focus-visible:ring-ring/50 hover:ring-border data-[state=open]:ring-border rounded-full ring-2 ring-transparent transition-shadow outline-none focus-visible:ring-2">
+      <DropdownMenuTrigger className="hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent focus-visible:ring-ring/50 grid size-10 shrink-0 place-items-center rounded-lg transition-colors outline-none focus-visible:ring-2">
         <Avatar className="size-8">
           {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
           <AvatarFallback className="bg-foreground text-background text-xs font-semibold">
@@ -45,7 +48,13 @@ export function UserMenu({
         </Avatar>
         <span className="sr-only">Account menu</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-60">
+      <DropdownMenuContent
+        side={folded ? "right" : "top"}
+        align="end"
+        sideOffset={8}
+        collisionPadding={8}
+        className="w-64"
+      >
         <DropdownMenuLabel className="grid gap-0.5 font-normal">
           <span className="truncate text-sm font-medium">
             {user.name ?? user.email}

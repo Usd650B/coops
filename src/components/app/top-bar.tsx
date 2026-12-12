@@ -43,22 +43,16 @@ import {
 import { can } from "@/lib/orgs/roles";
 import { cn, timeAgo } from "@/lib/utils";
 import { activeItem, ALL_NAV_ITEMS, breadcrumbFor, type Crumb } from "./nav";
-import { OrgSwitcher } from "./org-switcher";
-import { UserMenu } from "./user-menu";
-import type { ShellOrg, ShellUser } from "./app-shell";
+import type { ShellOrg } from "./app-shell";
 
 export function TopBar({
   current,
-  orgs,
-  user,
   savedPeriod,
   openAlerts,
   onOpenMenu,
   onSearch,
 }: {
   current: ShellOrg;
-  orgs: ShellOrg[];
-  user: ShellUser;
   savedPeriod: PeriodKey;
   openAlerts: number;
   onOpenMenu: () => void;
@@ -140,9 +134,6 @@ export function TopBar({
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
-        <div className="bg-border mx-1 hidden h-6 w-px sm:block" />
-        <OrgSwitcher current={current} orgs={orgs} />
-        <UserMenu user={user} orgSlug={current.slug} />
       </div>
 
       <ShortcutsDialog

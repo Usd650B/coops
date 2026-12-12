@@ -12,37 +12,55 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { switchOrganization } from "@/app/(app)/org-actions";
 import { ROLE_LABELS } from "@/lib/orgs/roles";
-import { initials } from "@/lib/utils";
+import { cn, initials } from "@/lib/utils";
 import type { ShellOrg } from "./app-shell";
 
 export function OrgSwitcher({
   current,
   orgs,
+  folded = false,
 }: {
   current: ShellOrg;
   orgs: ShellOrg[];
+  /** The sidebar is folded to icons: show only the organization's tile. */
+  folded?: boolean;
 }) {
   return (
     <DropdownMenu>
-      <DropdownMenuTrigger className="hover:bg-muted data-[state=open]:bg-muted focus-visible:ring-ring/50 flex h-9 max-w-56 items-center gap-2 rounded-md px-1.5 text-left transition-colors outline-none focus-visible:ring-2">
-        <span className="bg-brand text-brand-foreground grid size-6 shrink-0 place-items-center rounded text-[10px] font-semibold">
+      <DropdownMenuTrigger
+        className={cn(
+          "hover:bg-sidebar-accent data-[state=open]:bg-sidebar-accent focus-visible:ring-ring/50 flex min-w-0 items-center gap-2.5 rounded-lg text-left transition-colors outline-none focus-visible:ring-2",
+          folded ? "size-10 justify-center" : "h-12 flex-1 px-2",
+        )}
+      >
+        <span className="bg-brand text-brand-foreground grid size-7 shrink-0 place-items-center rounded-md text-[11px] font-semibold">
           {initials(current.name)}
         </span>
-        <span className="hidden min-w-0 md:block">
-          <span className="block truncate text-sm leading-tight font-medium">
-            {current.name}
-          </span>
-          <span className="text-muted-foreground block text-xs leading-tight">
-            {ROLE_LABELS[current.role]}
-          </span>
-        </span>
-        <ChevronsUpDown
-          className="text-muted-foreground size-3.5 shrink-0"
-          aria-hidden="true"
-        />
+        {!folded && (
+          <>
+            <span className="min-w-0 flex-1">
+              <span className="block truncate text-sm leading-5 font-medium">
+                {current.name}
+              </span>
+              <span className="text-muted-foreground block truncate text-xs leading-4">
+                {ROLE_LABELS[current.role]}
+              </span>
+            </span>
+            <ChevronsUpDown
+              className="text-muted-foreground size-4 shrink-0"
+              aria-hidden="true"
+            />
+          </>
+        )}
         <span className="sr-only">Switch organization</span>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-64">
+      <DropdownMenuContent
+        side={folded ? "right" : "top"}
+        align="start"
+        sideOffset={8}
+        collisionPadding={8}
+        className="w-64"
+      >
         <DropdownMenuLabel className="text-muted-foreground text-xs font-normal">
           Organizations
         </DropdownMenuLabel>
@@ -55,7 +73,7 @@ export function OrgSwitcher({
                 type="submit"
                 className="flex w-full items-center gap-2 text-left"
               >
-                <span className="bg-muted grid size-6 place-items-center rounded text-[10px] font-semibold">
+                <span className="bg-muted grid size-7 place-items-center rounded-md text-[11px] font-semibold">
                   {initials(org.name)}
                 </span>
                 <span className="flex-1 truncate">{org.name}</span>
