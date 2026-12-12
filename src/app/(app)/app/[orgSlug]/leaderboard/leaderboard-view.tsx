@@ -43,7 +43,7 @@ export function Podium({
             key={r.id}
             className={cn("flex flex-col", rows.length === 3 && order[i])}
           >
-            <div className="bg-card rounded-t-lg border border-b-0 p-4">
+            <div className="bg-card rounded-t-xl border border-b-0 p-5">
               <div className="flex items-center gap-3">
                 <AgentAvatar
                   name={r.name}
@@ -61,7 +61,7 @@ export function Podium({
                   </p>
                 </div>
                 <span className="ml-auto text-right">
-                  <span className="block text-xl font-semibold tracking-tight tabular-nums">
+                  <span className="block font-serif text-[2rem] leading-none tracking-[-0.04em] tabular-nums">
                     {scoreText(r.performance.score)}
                   </span>
                   <span className="text-muted-foreground block text-xs">
@@ -69,7 +69,7 @@ export function Podium({
                   </span>
                 </span>
               </div>
-              <dl className="mt-3 grid grid-cols-3 gap-2 border-t pt-3 text-xs">
+              <dl className="mt-4 grid grid-cols-3 gap-2 border-t pt-3 text-xs">
                 <div>
                   <dt className="text-muted-foreground">QA score</dt>
                   <dd className="font-medium tabular-nums">
@@ -92,9 +92,9 @@ export function Podium({
             </div>
             <div
               className={cn(
-                "grid h-8 place-items-center rounded-b-lg border text-sm font-semibold tabular-nums",
+                "grid h-9 place-items-center rounded-b-xl border font-serif text-lg tabular-nums",
                 rows.length === 3 && steps[i],
-                i === 0 ? "bg-brand-soft text-brand-ink" : "bg-muted",
+                i === 0 ? "bg-brand text-brand-foreground border-brand" : "bg-muted",
               )}
             >
               <span>
@@ -125,7 +125,7 @@ export function RankingTable({
   );
   return (
     <section aria-labelledby="ranking" className="grid gap-2">
-      <h2 id="ranking" className="text-sm font-medium">
+      <h2 id="ranking" className="text-[0.9375rem] font-medium">
         Ranking
         <span className="text-muted-foreground ml-2 font-normal">
           {rows.filter((r) => r.eligible).length} ranked ·{" "}

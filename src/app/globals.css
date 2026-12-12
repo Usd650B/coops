@@ -4,209 +4,123 @@
 @custom-variant dark (&:is(.dark *));
 
 /* ------------------------------------------------------------------------
-   Coops design tokens
-   Ink #0B0F1A · Paper #F7F5F0 · Lime #D8F679 · pass / alert / review signals
-   Lime is a fill colour (buttons, highlights, data). Brand-coloured text uses
-   --brand-ink: deep olive on light surfaces (AA), lime itself on dark ones.
-   The product UI is enterprise-neutral: navy text and navigation, white cards
-   on a soft cool-grey page, subtle grey borders, colour reserved for meaning.
+   Coops design tokens: one system for the public site and the product.
+   Paper #FAF9F5 · Ink #1D1B16 · Graphite #57554F · Rule #E6E3DB
+   Indigo #3923C7 (actions, links, the single data series) · pass / alert / review signals.
+   Warm paper and ink carry everything; indigo is spent only on what can be clicked or
+   what is being measured. Colour otherwise means pass, fail or needs review.
    ------------------------------------------------------------------------ */
 :root {
-  --ink: #0b0f1a;
-  --paper: #f7f5f0;
-  --accent-brand: #d8f679;
-  --brand-hover: #cdef5c;
-  --brand-foreground: #0b0f1a;
-  --brand-ink: #4b5e0b;
-  --brand-soft: #f1fbd2;
+  --ink: #1d1b16;
+  --paper: #faf9f5;
+  --accent-brand: #3923c7;
+  --brand-hover: #2c1aa3;
+  --brand-foreground: #ffffff;
+  --brand-ink: #3923c7;
+  --brand-soft: #efedfc;
 
-  /* Logo: ink tile, lime + paper rings; wordmark in currentColor */
-  --logo-tile: #0b0f1a;
-  --logo-ring-a: #d8f679;
-  --logo-ring-b: #f7f5f0;
+  /* Logo: ink tile, indigo + paper rings; wordmark in currentColor */
+  --logo-tile: #1d1b16;
+  --logo-ring-a: #8f83f2;
+  --logo-ring-b: #faf9f5;
   --logo-o2: currentColor;
 
-  --radius: 0.5rem;
-  --background: #f6f7f9;
-  --foreground: #0b0f1a;
+  --radius: 0.625rem;
+  --background: #faf9f5;
+  --foreground: #1d1b16;
   --card: #ffffff;
-  --card-foreground: #0b0f1a;
-  /* Alternate band behind cards; equals --card in the app, pale cool grey on marketing pages */
-  --surface: #ffffff;
+  --card-foreground: #1d1b16;
+  /* Alternate band behind cards on the public site */
+  --surface: #f3f1ea;
   --popover: #ffffff;
-  --popover-foreground: #0b0f1a;
-  --primary: #d8f679;
-  --primary-foreground: #0b0f1a;
-  --secondary: #eef0f4;
-  --secondary-foreground: #0b0f1a;
-  --muted: #f0f2f5;
-  --muted-foreground: #586174;
-  --accent: #eef8d0;
-  --accent-foreground: #3c4b08;
-  --destructive: #d92d20;
-  --border: #e4e7ec;
-  --input: #d0d5dd;
-  --ring: #4b5e0b;
+  --popover-foreground: #1d1b16;
+  --primary: #3923c7;
+  --primary-foreground: #ffffff;
+  --secondary: #f1efe8;
+  --secondary-foreground: #1d1b16;
+  --muted: #f1efe8;
+  /* Secondary text: warm graphite, 7:1 on paper */
+  --muted-foreground: #57554f;
+  --accent: #f1efe8;
+  --accent-foreground: #1d1b16;
+  --destructive: #c0261b;
+  --border: #e6e3db;
+  --input: #d5d1c7;
+  --ring: #3923c7;
 
-  --pass: #067647;
-  --pass-soft: #e3f5ec;
+  --pass: #0f7a4a;
+  --pass-soft: #e4f3ea;
   --alert: #b42318;
-  --alert-soft: #fdeceb;
-  --review: #b54708;
-  --review-soft: #fdf3e2;
+  --alert-soft: #fcebe9;
+  --review: #a8520a;
+  --review-soft: #fbf0df;
 
-  --sidebar: #f8f9fb;
-  --sidebar-foreground: #0b0f1a;
-  --sidebar-border: #e4e7ec;
-  --sidebar-accent: #eceff4;
+  --sidebar: #f5f4ef;
+  --sidebar-foreground: #1d1b16;
+  --sidebar-border: #e6e3db;
+  --sidebar-accent: #eae7df;
 
-  --chart-1: #9bc52b;
-  --chart-2: #12805c;
-  --chart-3: #b54708;
-  --chart-4: #7a5af8;
-  --chart-5: #d92d20;
-  /* Single-series charts (validated: OKLCH band, 3:1 on the card surface). */
-  --series: #12805c;
+  --chart-1: #3923c7;
+  --chart-2: #0f7a4a;
+  --chart-3: #a8520a;
+  --chart-4: #8f83f2;
+  --chart-5: #b42318;
+  /* Single-series charts */
+  --series: #3923c7;
 }
 
 .dark {
-  --background: #0b0f1a;
-  --foreground: #f0eee8;
-  --card: #121829;
-  --card-foreground: #f0eee8;
-  --surface: #121829;
-  --popover: #121829;
-  --popover-foreground: #f0eee8;
-  --primary: #d8f679;
-  --primary-foreground: #0b0f1a;
-  --brand-ink: #d8f679;
-  --brand-soft: #232c10;
-  /* On dark: lime tile with ink rings; the wordmark's second o turns lime */
-  --logo-tile: #d8f679;
-  --logo-ring-a: #0b0f1a;
-  --logo-ring-b: #0b0f1a;
-  --logo-o2: #d8f679;
-  --secondary: #1a2135;
-  --secondary-foreground: #f0eee8;
-  --muted: #1a2135;
-  --muted-foreground: #9aa0b0;
-  --accent: #222a12;
-  --accent-foreground: #e4f8a6;
+  --background: #15140f;
+  --foreground: #f3f1ea;
+  --card: #1c1b16;
+  --card-foreground: #f3f1ea;
+  --surface: #1c1b16;
+  --popover: #1f1e19;
+  --popover-foreground: #f3f1ea;
+  --primary: #a99eff;
+  --primary-foreground: #15140f;
+  --accent-brand: #a99eff;
+  --brand-hover: #c0b8ff;
+  --brand-foreground: #15140f;
+  --brand-ink: #b9b0ff;
+  --brand-soft: #25203f;
+  /* On dark: paper tile with indigo and ink rings; the wordmark's second o turns indigo */
+  --logo-tile: #f3f1ea;
+  --logo-ring-a: #3923c7;
+  --logo-ring-b: #15140f;
+  --logo-o2: #a99eff;
+  --secondary: #24231d;
+  --secondary-foreground: #f3f1ea;
+  --muted: #24231d;
+  --muted-foreground: #bcb9ae;
+  --accent: #26251f;
+  --accent-foreground: #f3f1ea;
   --destructive: #f97066;
-  --border: #242c42;
-  --input: #2c3550;
-  --ring: #d8f679;
+  --border: #2e2c25;
+  --input: #3b3830;
+  --ring: #a99eff;
 
-  --pass: #47cd89;
-  --pass-soft: #0f2e22;
+  --pass: #4cc98a;
+  --pass-soft: #12291d;
   --alert: #f97066;
-  --alert-soft: #3a1513;
-  --review: #fdb022;
-  --review-soft: #3a2a0a;
-  --series: #34ad7b;
+  --alert-soft: #361613;
+  --review: #f5b041;
+  --review-soft: #33260c;
 
-  --sidebar: #0f1424;
-  --sidebar-foreground: #f0eee8;
-  --sidebar-border: #1e2538;
-  --sidebar-accent: #1a2135;
-}
+  --sidebar: #191813;
+  --sidebar-foreground: #f3f1ea;
+  --sidebar-border: #2a2822;
+  --sidebar-accent: #27261f;
 
-/* ------------------------------------------------------------------------
-   The product (every page under /app, onboarding and billing): a calm,
-   enterprise look. Deep blue for actions and links instead of lime, a white
-   sidebar, and dark, high-contrast secondary text. :has() puts the tokens on
-   the whole document, so dialogs and menus (rendered outside the page) match.
-   The marketing site keeps its own colours.
-   ------------------------------------------------------------------------ */
-:root:has([data-app-theme]) {
-  --background: #f7f8fa;
-  --foreground: #101828;
-  --card-foreground: #101828;
-  --popover-foreground: #101828;
-  --secondary-foreground: #101828;
-
-  --primary: #1d4ed8;
-  --primary-foreground: #ffffff;
-  --accent-brand: #1d4ed8;
-  --brand-hover: #1e40af;
-  --brand-foreground: #ffffff;
-  --brand-ink: #1d4ed8;
-  --brand-soft: #eef3ff;
-  --accent: #f0f4fa;
-  --accent-foreground: #1e3a8a;
-  --ring: #1d4ed8;
-
-  /* Secondary text: dark slate (about 8.6:1 on white), not light grey. */
-  --muted-foreground: #3d4758;
-  --muted: #f2f4f7;
-  --secondary: #f2f4f7;
-  --border: #e3e7ed;
-  --input: #cdd3dc;
-
-  --sidebar: #ffffff;
-  --sidebar-foreground: #101828;
-  --sidebar-border: #e3e7ed;
-  --sidebar-accent: #eef0f3;
-
-  --chart-1: #1d4ed8;
-}
-:root.dark:has([data-app-theme]) {
-  --background: #0b0f1a;
-  --foreground: #f2f4f7;
-  --card-foreground: #f2f4f7;
-  --popover-foreground: #f2f4f7;
-  --secondary-foreground: #f2f4f7;
-
-  --primary: #8db4ff;
-  --primary-foreground: #0b0f1a;
-  --accent-brand: #8db4ff;
-  --brand-hover: #a9c6ff;
-  --brand-foreground: #0b0f1a;
-  --brand-ink: #a9c6ff;
-  --brand-soft: #16223d;
-  --accent: #16223d;
-  --accent-foreground: #d3e1ff;
-  --ring: #8db4ff;
-
-  --muted-foreground: #c0c6d2;
-  --muted: #1a2135;
-  --secondary: #1a2135;
-
-  --sidebar: #0f1424;
-  --sidebar-foreground: #f2f4f7;
-  --sidebar-border: #242c42;
-  --sidebar-accent: #1e2536;
-
-  --chart-1: #8db4ff;
-}
-
-/* ------------------------------------------------------------------------
-   Marketing pages (light mode): crisp white with cool, neutral greys.
-   Dark sections set their own tokens with .dark, which wins on the element.
-   ------------------------------------------------------------------------ */
-/* Marketing keeps its softer corners. */
-.mkt {
-  --radius: 0.625rem;
-}
-html:not(.dark) .mkt {
-  --background: #ffffff;
-  --card: #ffffff;
-  --surface: #f5f7fa;
-  --secondary: #f1f3f7;
-  --muted: #f1f3f7;
-  --muted-foreground: #556070;
-  --border: #e5e8ee;
-  --input: #d7dce5;
-  --logo-ring-b: #ffffff;
-  --sidebar: #f8f9fb;
-  --sidebar-border: #e5e8ee;
-  --sidebar-accent: #eceff4;
+  --chart-1: #a99eff;
+  --chart-4: #6a5ce0;
+  --series: #a99eff;
 }
 
 @theme inline {
   --font-sans: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-geist-mono), ui-monospace, monospace;
-  --font-serif: var(--font-instrument-serif), ui-serif, Georgia, serif;
+  --font-serif: var(--font-newsreader), ui-serif, Georgia, serif;
 
   --color-ink: var(--ink);
   --color-paper: var(--paper);
@@ -315,7 +229,7 @@ html:not(.dark) .mkt {
     center / 55% no-repeat;
 }
 
-/* Pricing slider: lime fill up to the thumb (--fill), ink thumb with a lime ring. */
+/* Pricing slider: indigo fill up to the thumb (--fill), ink thumb with an indigo ring. */
 .range-brand {
   -webkit-appearance: none;
   appearance: none;
@@ -375,7 +289,7 @@ video.ugc-video::cue {
     --muted: #f0f2f5;
     --muted-foreground: #586174;
     --border: #e4e7ec;
-    --brand-ink: #4b5e0b;
+    --brand-ink: #3923c7;
     --pass: #067647;
     --pass-soft: #e3f5ec;
     --alert: #b42318;

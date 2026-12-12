@@ -11,7 +11,7 @@ import sharp from "sharp";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, "$1")), "../..");
 const f = (n) => +n.toFixed(2);
-const INK = "#0B0F1A", LIME = "#D8F679", PAPER = "#F7F5F0";
+const INK = "#1D1B16", ACCENT = "#8F83F2", PAPER = "#FAF9F5";
 
 /** Intersection of circle (a, ra) and (b, rb) on the requested side of y = cy. */
 function meet(ax, ay, ra, bx, by, rb, wantTop) {
@@ -90,14 +90,14 @@ function wordmarkGeometry() {
 const sym = symbolPaths();
 const wm = wordmarkGeometry();
 
-const symbolSvg = ({ tile = true, bg = INK, c1 = LIME, c2 = PAPER, rx = 15 } = {}) =>
+const symbolSvg = ({ tile = true, bg = INK, c1 = ACCENT, c2 = PAPER, rx = 15 } = {}) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">${tile ? `<rect width="64" height="64" rx="${rx}" fill="${bg}"/>` : ""}<path d="${sym.left}" fill="${c1}"/><path d="${sym.right}" fill="${c2}"/></svg>`;
 const wordmarkInner = (fg, o2) =>
   `<g fill="none" stroke="${fg}" stroke-width="${wm.stroke}" stroke-linecap="round"><path d="${wm.strokes}"/><path d="M${wm.stem.x} ${wm.stem.y1}V${wm.stem.y2}" stroke-width="${wm.stem.w}"/></g><path d="${wm.o1}" fill="${fg}"/><path d="${wm.o2}" fill="${o2}"/>`;
 const wordmarkSvg = ({ fg = INK, o2 = fg } = {}) =>
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${wm.width} ${wm.height}">${wordmarkInner(fg, o2)}</svg>`;
 /** Symbol + wordmark; the wordmark's x-height is 62% of the symbol, centred on it. */
-function lockupSvg({ fg = INK, o2 = fg, tile = INK, c1 = LIME, c2 = PAPER } = {}) {
+function lockupSvg({ fg = INK, o2 = fg, tile = INK, c1 = ACCENT, c2 = PAPER } = {}) {
   const s = 64, k = (s * 0.62) / 40, gapX = 18;
   const wy = s / 2 - 30 * k; // x-height centre (y=30) on the symbol centre
   const W = f(s + gapX + wm.width * k), H = f(Math.max(s, wy + wm.height * k));
@@ -114,12 +114,12 @@ const w = (rel, data) => {
 
 const files = {
   "public/brand/coops-symbol.svg": symbolSvg(),
-  "public/brand/coops-symbol-on-lime.svg": symbolSvg({ bg: LIME, c1: INK, c2: INK }),
+  "public/brand/coops-symbol-on-accent.svg": symbolSvg({ bg: ACCENT, c1: INK, c2: INK }),
   "public/brand/coops-symbol-mono.svg": symbolSvg({ tile: false, c1: INK, c2: INK }),
   "public/brand/coops-wordmark.svg": wordmarkSvg(),
-  "public/brand/coops-wordmark-on-dark.svg": wordmarkSvg({ fg: PAPER, o2: LIME }),
+  "public/brand/coops-wordmark-on-dark.svg": wordmarkSvg({ fg: PAPER, o2: ACCENT }),
   "public/brand/coops-lockup.svg": lockupSvg(),
-  "public/brand/coops-lockup-on-dark.svg": lockupSvg({ fg: PAPER, o2: LIME, tile: LIME, c1: INK, c2: INK }),
+  "public/brand/coops-lockup-on-dark.svg": lockupSvg({ fg: PAPER, o2: ACCENT, tile: ACCENT, c1: INK, c2: INK }),
   "src/app/icon.svg": symbolSvg(),
 };
 for (const [rel, svg] of Object.entries(files)) w(rel, svg);
@@ -146,12 +146,12 @@ w("src/app/favicon.ico", Buffer.concat([header, ...frames]));
   const inner = (svg) => svg.replace(/^<svg[^>]*viewBox="([^"]*)"[^>]*>/, "").replace(/<\/svg>$/, "");
   const vb = (svg) => svg.match(/viewBox="0 0 ([\d.]+) ([\d.]+)"/).slice(1).map(Number);
   const place = (svg, x, y, h) => { const [vw, vh] = vb(svg); return `<svg x="${x}" y="${y}" height="${h}" width="${f((h * vw) / vh)}" viewBox="0 0 ${vw} ${vh}">${inner(svg)}</svg>`; };
-  const lk = lockupSvg(), lkDark = lockupSvg({ fg: PAPER, o2: LIME, tile: LIME, c1: INK, c2: INK });
+  const lk = lockupSvg(), lkDark = lockupSvg({ fg: PAPER, o2: ACCENT, tile: ACCENT, c1: INK, c2: INK });
   const sheet = `<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1000" viewBox="0 0 1600 1000">
 <rect width="1600" height="1000" fill="${PAPER}"/><rect x="800" width="800" height="560" fill="${INK}"/>
 ${place(lk, 90, 200, 150)}${place(lkDark, 890, 200, 150)}
 <rect y="560" width="1600" height="440" fill="#ECEBE5"/>
-${place(symbolSvg(), 90, 640, 200)}${place(symbolSvg({ bg: LIME, c1: INK, c2: INK }), 330, 640, 200)}${place(symbolSvg({ tile: false, c1: INK, c2: INK }), 570, 640, 200)}
+${place(symbolSvg(), 90, 640, 200)}${place(symbolSvg({ bg: ACCENT, c1: INK, c2: INK }), 330, 640, 200)}${place(symbolSvg({ tile: false, c1: INK, c2: INK }), 570, 640, 200)}
 ${place(symbolSvg(), 840, 700, 64)}${place(symbolSvg(), 930, 716, 32)}${place(symbolSvg(), 990, 724, 16)}
 ${place(wordmarkSvg(), 1060, 690, 110)}
 </svg>`;
@@ -176,10 +176,10 @@ export const WORDMARK = {
   o2: ${JSON.stringify(wm.o2)},
 } as const;
 
-export const BRAND_COLORS = { ink: "${INK}", lime: "${LIME}", paper: "${PAPER}" } as const;
+export const BRAND_COLORS = { ink: "${INK}", accent: "${ACCENT}", paper: "${PAPER}" } as const;
 
 /** Standalone SVG strings, for places that need an image (OG cards, generated stills). */
-export function symbolSvgString({ bg = "${INK}", c1 = "${LIME}", c2 = "${PAPER}" }: { bg?: string; c1?: string; c2?: string } = {}) {
+export function symbolSvgString({ bg = "${INK}", c1 = "${ACCENT}", c2 = "${PAPER}" }: { bg?: string; c1?: string; c2?: string } = {}) {
   return \`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="\${bg}"/><path d="\${SYMBOL.left}" fill="\${c1}"/><path d="\${SYMBOL.right}" fill="\${c2}"/></svg>\`;
 }
 export function wordmarkSvgString({ fg = "${INK}", o2 = fg }: { fg?: string; o2?: string } = {}) {

@@ -38,7 +38,7 @@ export function ProblemDots({ dict }: { dict: MarketingDict["problem"] }) {
         <p className="text-sm font-medium" aria-live="polite">
           {all ? dict.after : dict.before}
         </p>
-        <p className="font-mono text-2xl font-semibold tabular-nums">
+        <p className="font-serif text-4xl leading-none tracking-[-0.03em] tabular-nums">
           <span className={all ? "text-pass" : "text-alert"}>{all ? 100 : 2}</span>
           <span className="text-muted-foreground text-base font-normal">/100</span>
         </p>
@@ -50,7 +50,7 @@ export function ProblemDots({ dict }: { dict: MarketingDict["problem"] }) {
             <li
               key={i}
               className={cn(
-                "aspect-square rounded-md transition-[background-color,color] duration-500",
+                "aspect-square rounded-full transition-[background-color,color] duration-500",
                 lit ? "bg-brand text-brand-foreground" : "bg-muted text-muted-foreground/40",
               )}
               style={{ transitionDelay: all && !LIT_BEFORE.has(i) ? `${(i % 10) * 25 + Math.floor(i / 10) * 25}ms` : undefined }}

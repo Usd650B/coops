@@ -22,7 +22,7 @@ export function Panel({
       id={id}
       aria-labelledby={headingId}
       className={cn(
-        "bg-card grid min-w-0 scroll-mt-20 gap-3 rounded-lg border p-4",
+        "bg-card grid min-w-0 scroll-mt-20 gap-4 rounded-xl border p-5",
         tone === "alert" && "border-alert/40",
       )}
     >
@@ -31,14 +31,14 @@ export function Panel({
           <h2
             id={headingId}
             className={cn(
-              "text-sm font-medium",
+              "text-[0.9375rem] font-medium",
               tone === "alert" && "text-alert",
             )}
           >
             {title}
           </h2>
           {description && (
-            <p className="text-muted-foreground text-xs">{description}</p>
+            <p className="text-muted-foreground text-sm">{description}</p>
           )}
         </div>
         {actions && (

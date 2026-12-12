@@ -1,24 +1,21 @@
-import { cn } from "@/lib/utils";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, Banknote, Globe2, Languages, Lock, MapPin, Plus, Smartphone, Zap } from "lucide-react";
+import { Banknote, Globe2, Languages, MapPin, Plus, ShieldCheck, Smartphone, Zap } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Logo } from "@/components/brand/logo";
 import { localePath, type MarketingDict } from "@/i18n/marketing";
 import type { Locale, Testimonial, UgcPhoto, UgcVideo } from "@/lib/marketing/data";
-import { DevPlaceholder, Eyebrow, Lead, Section, SectionTitle, WRAP } from "./primitives";
-import { Reveal } from "./reveal";
+import { cn } from "@/lib/utils";
+import { DevPlaceholder, Lead, Section, SectionTitle, WRAP } from "./primitives";
 import { ProblemDots } from "./problem-dots";
 import { UgcVideoWall } from "./ugc-video-wall";
 import { PhotoStrip } from "./photo-strip";
-import { IndustriesSpiral } from "./industries-spiral";
 
 export function UgcSection({ videos, dict }: { videos: UgcVideo[]; dict: MarketingDict["ugc"] }) {
   if (videos.length === 0) {
     if (process.env.NODE_ENV !== "development") return null;
     return (
       <Section labelledBy="ugc-title">
-        <Eyebrow>{dict.eyebrow}</Eyebrow>
         <SectionTitle id="ugc-title">{dict.title}</SectionTitle>
         <div className="mt-8">
           <DevPlaceholder label="Dev only">{dict.devPlaceholder}</DevPlaceholder>
@@ -28,7 +25,6 @@ export function UgcSection({ videos, dict }: { videos: UgcVideo[]; dict: Marketi
   }
   return (
     <Section labelledBy="ugc-title">
-      <Eyebrow>{dict.eyebrow}</Eyebrow>
       <SectionTitle id="ugc-title">{dict.title}</SectionTitle>
       <Lead>{dict.sub}</Lead>
       <div className="mt-12">
@@ -41,9 +37,8 @@ export function UgcSection({ videos, dict }: { videos: UgcVideo[]; dict: Marketi
 export function ProblemSection({ dict }: { dict: MarketingDict["problem"] }) {
   return (
     <Section id="problem" tone="dark" labelledBy="problem-title">
-      <div className="grid items-center gap-12 lg:grid-cols-12">
+      <div className="grid items-center gap-14 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <Eyebrow>{dict.eyebrow}</Eyebrow>
           <SectionTitle id="problem-title">{dict.title}</SectionTitle>
           <Lead>{dict.body}</Lead>
         </div>
@@ -60,17 +55,16 @@ const EA_ICONS = [Languages, MapPin, Globe2, Smartphone, Banknote];
 export function EastAfricaSection({ dict }: { dict: MarketingDict["eastAfrica"] }) {
   return (
     <Section id="east-africa" tone="dark" labelledBy="ea-title">
-      <Eyebrow>{dict.eyebrow}</Eyebrow>
       <SectionTitle id="ea-title">{dict.title}</SectionTitle>
-      <ul className="mt-12 grid gap-px overflow-hidden rounded-2xl border bg-[var(--border)] sm:grid-cols-2 lg:grid-cols-5">
+      <ul className="mt-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-5 lg:gap-0 lg:divide-x">
         {dict.items.map((item, i) => {
           const Icon = EA_ICONS[i] ?? Zap;
           return (
-            <Reveal as="li" key={item.title} delay={i * 70} className="bg-background p-6">
-              <Icon className="text-brand-ink size-5" aria-hidden="true" />
-              <h3 className="mt-4 font-medium">{item.title}</h3>
+            <li key={item.title} className="lg:px-6 lg:first:pl-0 lg:last:pr-0">
+              <Icon className="text-brand-ink size-5" strokeWidth={1.75} aria-hidden="true" />
+              <h3 className="mt-5 font-medium">{item.title}</h3>
               <p className="text-muted-foreground mt-2 text-sm text-pretty">{item.body}</p>
-            </Reveal>
+            </li>
           );
         })}
       </ul>
@@ -83,7 +77,6 @@ export function PhotoSection({ photos, dict }: { photos: UgcPhoto[]; dict: Marke
     if (process.env.NODE_ENV !== "development") return null;
     return (
       <Section labelledBy="photos-title">
-        <Eyebrow>{dict.eyebrow}</Eyebrow>
         <SectionTitle id="photos-title">{dict.title}</SectionTitle>
         <div className="mt-8">
           <DevPlaceholder label="Dev only">{dict.devPlaceholder}</DevPlaceholder>
@@ -93,7 +86,6 @@ export function PhotoSection({ photos, dict }: { photos: UgcPhoto[]; dict: Marke
   }
   return (
     <Section labelledBy="photos-title">
-      <Eyebrow>{dict.eyebrow}</Eyebrow>
       <SectionTitle id="photos-title">{dict.title}</SectionTitle>
       <div className="mt-10">
         <PhotoStrip photos={photos} />
@@ -106,13 +98,12 @@ export function TestimonialsSection({ items, dict }: { items: Testimonial[]; dic
   if (items.length === 0) return null; // never show invented quotes
   return (
     <Section labelledBy="testimonials-title" tone="paper">
-      <Eyebrow>{dict.eyebrow}</Eyebrow>
       <SectionTitle id="testimonials-title">{dict.title}</SectionTitle>
-      <ul className="mt-12 grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+      <ul className="mt-12 grid gap-x-10 gap-y-12 md:grid-cols-2 lg:grid-cols-3">
         {items.map((q) => (
           <li key={q.id}>
-            <figure className="bg-background flex h-full flex-col rounded-2xl border p-6">
-              <blockquote className="flex-1 font-serif text-xl leading-snug text-pretty">“{q.quote}”</blockquote>
+            <figure className="flex h-full flex-col border-t pt-6">
+              <blockquote className="flex-1 font-serif text-xl leading-snug tracking-[-0.01em] text-pretty">“{q.quote}”</blockquote>
               <figcaption className="mt-6 flex items-center gap-3 text-sm">
                 {q.photo && <Image src={q.photo} alt="" width={40} height={40} className="size-10 rounded-full object-cover" />}
                 <span>
@@ -128,27 +119,20 @@ export function TestimonialsSection({ items, dict }: { items: Testimonial[]; dic
   );
 }
 
-export function IndustriesSection({ dict }: { dict: MarketingDict["industries"] }) {
-  return <IndustriesSpiral dict={dict} />;
-}
-
 export function SecuritySection({ dict, locale }: { dict: MarketingDict["security"]; locale: Locale }) {
   return (
-    <Section id="security" tone="dark" labelledBy="security-title">
-      <div className="grid gap-12 lg:grid-cols-12 lg:items-center">
+    <Section id="security" tone="paper" labelledBy="security-title">
+      <div className="grid gap-12 lg:grid-cols-12">
         <div className="lg:col-span-5">
-          <Eyebrow>{dict.eyebrow}</Eyebrow>
           <SectionTitle id="security-title">{dict.title}</SectionTitle>
           <Button asChild variant="outline" className="mt-8">
-            <Link href={localePath(locale, "/security")}>
-              {dict.cta} <ArrowRight aria-hidden="true" />
-            </Link>
+            <Link href={localePath(locale, "/security")}>{dict.cta}</Link>
           </Button>
         </div>
-        <ul className="grid gap-3 lg:col-span-6 lg:col-start-7">
+        <ul className="divide-y border-y lg:col-span-6 lg:col-start-7">
           {dict.points.map((p) => (
-            <li key={p} className="bg-card flex items-start gap-3 rounded-xl border p-4">
-              <Lock className="text-pass mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <li key={p} className="flex items-start gap-4 py-4">
+              <ShieldCheck className="text-pass mt-0.5 size-5 shrink-0" strokeWidth={1.75} aria-hidden="true" />
               <span>{p}</span>
             </li>
           ))}
@@ -163,18 +147,17 @@ export function FaqSection({ dict }: { dict: MarketingDict["faq"] }) {
     <Section id="faq" labelledBy="faq-title">
       <div className="grid gap-12 lg:grid-cols-12">
         <div className="lg:col-span-4">
-          <Eyebrow>{dict.eyebrow}</Eyebrow>
           <SectionTitle id="faq-title">{dict.title}</SectionTitle>
         </div>
         {/* Native <details>: keyboard accessible and works without JavaScript. */}
         <div className="divide-y border-y lg:col-span-8">
           {dict.items.map((item) => (
-            <details key={item.q} className="group py-1">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 rounded-md py-4 text-left text-base font-medium [&::-webkit-details-marker]:hidden">
+            <details key={item.q} className="group">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-6 rounded-md py-5 text-left text-[1.0625rem] font-medium [&::-webkit-details-marker]:hidden">
                 {item.q}
                 <Plus className="text-muted-foreground size-5 shrink-0 transition-transform duration-200 group-open:rotate-45" aria-hidden="true" />
               </summary>
-              <p className="text-muted-foreground prose-measure pb-5 text-pretty">{item.a}</p>
+              <p className="text-muted-foreground max-w-[65ch] pb-6 text-pretty">{item.a}</p>
             </details>
           ))}
         </div>
@@ -185,22 +168,20 @@ export function FaqSection({ dict }: { dict: MarketingDict["faq"] }) {
 
 export function FinalCta({ dict }: { dict: MarketingDict["finalCta"] }) {
   return (
-    <Section id="get-started" tone="dark" labelledBy="final-title" className="overflow-hidden">
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 opacity-50"
-        style={{ background: "radial-gradient(40% 60% at 50% 100%, color-mix(in oklab, var(--accent-brand) 22%, transparent), transparent 70%)" }}
-      />
-      <div className="relative mx-auto max-w-3xl text-center">
-        <h2 id="final-title" className="font-serif text-[length:var(--text-h1)] leading-[1.05] text-balance">
+    <Section id="get-started" tone="dark" labelledBy="final-title">
+      <div className="mx-auto max-w-3xl text-center">
+        <h2
+          id="final-title"
+          className="font-serif text-[clamp(2.5rem,1.6rem+4vw,4.5rem)] leading-[1.02] font-normal tracking-[-0.04em] text-balance"
+        >
           {dict.title}
         </h2>
         <p className="text-muted-foreground mx-auto mt-5 max-w-[50ch] text-[length:var(--text-lead)]">{dict.sub}</p>
-        <div className="mt-8 flex flex-wrap justify-center gap-3">
-          <Button asChild size="lg" className="h-12 px-6 text-base">
+        <div className="mt-9 flex flex-wrap justify-center gap-3">
+          <Button asChild size="lg" className="h-11 px-5 text-[0.9375rem]">
             <Link href="/signup">{dict.primary}</Link>
           </Button>
-          <Button asChild size="lg" variant="outline" className="h-12 px-6 text-base">
+          <Button asChild size="lg" variant="outline" className="h-11 px-5 text-[0.9375rem]">
             <Link href="/contact-sales">{dict.secondary}</Link>
           </Button>
         </div>
@@ -230,7 +211,7 @@ export function SiteFooter({ dict, locale, alternatePath }: { dict: MarketingDic
     },
   ];
   return (
-    <footer className="dark bg-background text-foreground border-t">
+    <footer className="border-t">
       <div className={cn(WRAP, "grid gap-10 py-16 md:grid-cols-[1.4fr_repeat(3,1fr)]")}>
         <div>
           <Logo />
@@ -242,7 +223,7 @@ export function SiteFooter({ dict, locale, alternatePath }: { dict: MarketingDic
               hrefLang="en"
               lang="en"
               aria-current={locale === "en" ? "true" : undefined}
-              className="aria-[current]:bg-muted rounded px-2 py-1"
+              className="aria-[current]:bg-muted rounded-md px-2 py-1"
             >
               English
             </Link>
@@ -251,7 +232,7 @@ export function SiteFooter({ dict, locale, alternatePath }: { dict: MarketingDic
               hrefLang="sw"
               lang="sw"
               aria-current={locale === "sw" ? "true" : undefined}
-              className="aria-[current]:bg-muted rounded px-2 py-1"
+              className="aria-[current]:bg-muted rounded-md px-2 py-1"
             >
               Kiswahili
             </Link>

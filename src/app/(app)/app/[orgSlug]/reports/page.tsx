@@ -9,6 +9,7 @@ import { defaultPassMark, reportScope } from "@/lib/analytics/scope";
 import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
 import { ReportFilters } from "@/components/app/report-filters";
 import { ShareBar } from "@/components/app/charts";
+import { Kpi, KpiGrid } from "@/components/app/kpi";
 import { cn } from "@/lib/utils";
 
 export const metadata = { title: "QA reports" };
@@ -168,50 +169,53 @@ export default async function ReportsPage({
       <PageBody className="grid gap-8">
         {filters}
 
-        <dl className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Tile label="Calls scored" value={calls.toLocaleString("en")} />
-          <Tile
+        <KpiGrid>
+          <Kpi label="Calls scored" value={calls.toLocaleString("en")} />
+          <Kpi
             label="Average score"
             value={avg == null ? "—" : `${avg}%`}
-            note={passMark != null ? `Pass mark ${passMark}%` : undefined}
+            caption={passMark != null ? `Pass mark ${passMark}%` : undefined}
           />
-          <Tile label="Pass rate" value={pass == null ? "—" : `${pass}%`} />
-          <Tile
+          <Kpi label="Pass rate" value={pass == null ? "—" : `${pass}%`} />
+          <Kpi
             label="Critical fails"
             value={Number(s?.critical_misses ?? 0).toLocaleString("en")}
-            note="Calls failed on a critical check"
+            tone={Number(s?.critical_misses ?? 0) > 0 ? "alert" : undefined}
+            caption="Calls failed on a critical check"
           />
-        </dl>
+        </KpiGrid>
 
         {!agentArg && (
           <section aria-labelledby="top-agents" className="grid gap-3">
-            <h2 id="top-agents" className="font-medium">
+            <h2 id="top-agents" className="text-[0.9375rem] font-medium">
               Top-scoring agents
             </h2>
             {top ? (
               <>
-                <div className="bg-card flex flex-wrap items-center gap-4 rounded-xl border p-4">
-                  <span className="bg-pass-soft text-pass grid size-10 place-items-center rounded-full">
+                <div className="bg-card flex flex-wrap items-center gap-5 rounded-xl border px-5 py-4">
+                  <span className="bg-pass-soft text-pass grid size-11 place-items-center rounded-xl">
                     <Trophy className="size-5" aria-hidden />
                   </span>
-                  <div className="grid gap-0.5">
+                  <div className="grid min-w-0 flex-1 gap-0.5">
                     <p className="text-muted-foreground text-xs">
-                      Top score · {period.label}
+                      Top score, {period.label.toLowerCase()}
                     </p>
-                    <p className="text-lg font-semibold">
-                      {top.name}{" "}
-                      <span className="text-pass">{top.avg ?? "—"}%</span>
+                    <p className="font-serif text-2xl leading-tight tracking-[-0.02em]">
+                      {top.name}
                     </p>
                     <p className="text-muted-foreground text-xs">
                       Average over {top.calls} scored call
                       {top.calls === 1 ? "" : "s"}
-                      {top.pass != null ? ` · ${top.pass}% passed` : ""}
+                      {top.pass != null ? `, ${top.pass}% passed` : ""}
                     </p>
                   </div>
+                  <p className="text-pass font-serif text-[2.5rem] leading-none tracking-[-0.04em] tabular-nums">
+                    {top.avg ?? "—"}%
+                  </p>
                 </div>
                 <div className="bg-card overflow-x-auto rounded-xl border">
                   <table className="w-full text-sm">
-                    <thead className="text-muted-foreground text-left text-xs">
+                    <thead className="bg-muted/40 text-muted-foreground text-left text-xs">
                       <tr className="border-b">
                         <th scope="col" className="px-4 py-2 font-medium">
                           Rank
@@ -299,13 +303,13 @@ export default async function ReportsPage({
             aria-labelledby="checks"
             className="grid content-start gap-3"
           >
-            <h2 id="checks" className="font-medium">
+            <h2 id="checks" className="text-[0.9375rem] font-medium">
               Scorecard checks
             </h2>
             <p className="text-muted-foreground -mt-2 text-xs">
               How often each check was met, weakest first.
             </p>
-            <ul className="bg-card grid gap-3 rounded-xl border p-4">
+            <ul className="bg-card grid gap-4 rounded-xl border p-5">
               {critRows.map((c) => (
                 <li key={c.key} className="grid gap-1">
                   <div className="flex items-baseline justify-between gap-3 text-sm">
@@ -329,7 +333,7 @@ export default async function ReportsPage({
             aria-labelledby="latest"
             className="grid content-start gap-3"
           >
-            <h2 id="latest" className="font-medium">
+            <h2 id="latest" className="text-[0.9375rem] font-medium">
               Latest scored calls
             </h2>
             <ul className="bg-card divide-y rounded-xl border">
@@ -348,7 +352,7 @@ export default async function ReportsPage({
                         <span className="text-muted-foreground text-xs">
                           {(c.agent_id && nameById.get(c.agent_id)) ||
                             "Unassigned"}{" "}
-                          · {dateFmt.format(new Date(c.call_at))}
+                          , {dateFmt.format(new Date(c.call_at))}
                         </span>
                       </span>
                       {e && (
@@ -361,7 +365,7 @@ export default async function ReportsPage({
                           )}
                         >
                           {Number(e.score_pct)}%
-                          {e.auto_failed ? " · critical" : ""}
+                          {e.auto_failed ? ", critical" : ""}
                         </span>
                       )}
                     </Link>
@@ -373,23 +377,5 @@ export default async function ReportsPage({
         </div>
       </PageBody>
     </>
-  );
-}
-
-function Tile({
-  label,
-  value,
-  note,
-}: {
-  label: string;
-  value: string;
-  note?: string;
-}) {
-  return (
-    <div className="bg-card rounded-xl border p-4">
-      <dt className="text-muted-foreground text-sm">{label}</dt>
-      <dd className="mt-1 text-2xl font-semibold tabular-nums">{value}</dd>
-      {note && <dd className="text-muted-foreground mt-1 text-xs">{note}</dd>}
-    </div>
   );
 }

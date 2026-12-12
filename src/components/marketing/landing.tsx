@@ -2,16 +2,15 @@ import type { Metadata } from "next";
 import { marketingDict } from "@/i18n/marketing";
 import { getTestimonials, getUgc, type Locale } from "@/lib/marketing/data";
 import { publicEnv } from "@/lib/env";
-import { WorkspaceShell } from "./workspace-shell";
+import { SiteHeader } from "./site-header";
 import { Hero } from "./hero";
 import { HowItWorks } from "./how-it-works";
-import { FeatureBento } from "./feature-bento";
-import { ReelSection, StillsSection } from "./product-sections";
+import { FeatureList } from "./feature-list";
+import { IndustriesSection } from "./industries";
 import {
   EastAfricaSection,
   FaqSection,
   FinalCta,
-  IndustriesSection,
   PhotoSection,
   ProblemSection,
   SecuritySection,
@@ -65,25 +64,22 @@ export async function Landing({ locale }: { locale: Locale }) {
       <a href="#main" className="bg-foreground text-background sr-only z-[60] rounded px-3 py-2 focus:not-sr-only focus:fixed focus:top-2 focus:left-2">
         {dict.common.skip}
       </a>
-      <WorkspaceShell dict={dict} locale={locale}>
+      <SiteHeader dict={dict.nav} locale={locale} />
       <main id="main">
         <Hero dict={dict} />
-        <ReelSection dict={dict.reel} />
-        <UgcSection videos={ugc.videos} dict={dict.ugc} />
         <ProblemSection dict={dict.problem} />
         <HowItWorks dict={dict.how} />
-        <FeatureBento dict={dict.features} />
+        <FeatureList dict={dict.features} />
         <EastAfricaSection dict={dict.eastAfrica} />
-        <StillsSection dict={dict.stills} />
+        <IndustriesSection dict={dict.industries} />
+        <UgcSection videos={ugc.videos} dict={dict.ugc} />
         <PhotoSection photos={ugc.photos} dict={dict.photos} />
         <TestimonialsSection items={testimonials} dict={dict.testimonials} />
-        <IndustriesSection dict={dict.industries} />
         <SecuritySection dict={dict.security} locale={locale} />
         <FaqSection dict={dict.faq} />
         <FinalCta dict={dict.finalCta} />
       </main>
       <SiteFooter dict={dict.footer} locale={locale} alternatePath={{ en: "/", sw: "/sw" }} />
-      </WorkspaceShell>
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
     </div>
   );

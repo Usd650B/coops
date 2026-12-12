@@ -23,10 +23,10 @@ export function AuthVisual() {
     <div className="absolute inset-0 flex flex-col justify-between p-12 xl:p-16">
       <div
         className="pointer-events-none absolute inset-0 opacity-40"
-        style={{ background: "radial-gradient(60% 50% at 70% 20%, rgba(59,91,255,.35), transparent 70%)" }}
+        style={{ background: "radial-gradient(60% 50% at 70% 20%, rgba(57,35,199,.45), transparent 70%)" }}
       />
-      <p className="relative font-serif text-[clamp(2rem,1.2rem+2vw,3.25rem)] leading-[1.05]">
-        Every call heard. <em className="text-[#d8f679]">Every</em> score explained.
+      <p className="relative font-serif text-[clamp(2rem,1.2rem+2vw,3.25rem)] leading-[1.04] tracking-[-0.035em]">
+        Every call heard. Every score explained.
       </p>
 
       <div className="relative space-y-4">
@@ -44,7 +44,7 @@ export function AuthVisual() {
             {LINES.map((l) => (
               <li key={l.t} className="grid grid-cols-[3rem_4rem_1fr] gap-2">
                 <span className="text-white/40">{l.t}</span>
-                <span className={l.who === "Agent" ? "text-[#d8f679]" : "text-[#fdb022]"}>{l.who}</span>
+                <span className={l.who === "Agent" ? "text-[#b9b0ff]" : "text-[#f5b041]"}>{l.who}</span>
                 <span className="text-white/85">{l.text}</span>
               </li>
             ))}
@@ -61,7 +61,7 @@ export function AuthVisual() {
         </div>
 
         <div className="border-alert/40 bg-alert/10 flex items-center justify-between rounded-lg border px-4 py-3 text-sm">
-          <span>Compliance alert · consent notice missing</span>
+          <span>Compliance alert: consent notice missing</span>
           <span className="font-mono text-white/60">00:00–00:30</span>
         </div>
       </div>

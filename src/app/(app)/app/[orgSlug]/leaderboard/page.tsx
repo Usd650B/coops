@@ -172,8 +172,8 @@ export default async function LeaderboardPage({
           <p className="text-muted-foreground text-sm">
             <span className="text-foreground font-medium">
               {spanText(period.from, period.to)}
-            </span>{" "}
-            · previous rank from {spanText(period.prevFrom, period.from)}
+            </span>
+            , previous rank from {spanText(period.prevFrom, period.from)}
           </p>
         </div>
 

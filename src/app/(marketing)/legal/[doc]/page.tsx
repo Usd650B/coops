@@ -57,7 +57,7 @@ export default async function LegalPage({ params }: { params: Promise<{ doc: str
   const effective = LEGAL_ENTITY.effectiveDate;
 
   return (
-    <MarketingPageShell locale="en" page={doc as DocKey}>
+    <MarketingPageShell locale="en" page="legal">
       <ProseHeader eyebrow="Legal" title={d.title} />
       <article className="mx-auto max-w-3xl px-5 pb-24 sm:px-8">
         {LEGAL_STATUS === "draft" && (

@@ -14,13 +14,13 @@ export const WORDMARK = {
   o2: "M73.61 10.85A20 20 0 1 1 61.04 22A8 8 0 0 1 68.58 27.86A11 11 0 1 0 81.15 19.14A23 23 0 0 0 73.61 10.85Z",
 } as const;
 
-export const BRAND_COLORS = { ink: "#0B0F1A", lime: "#D8F679", paper: "#F7F5F0" } as const;
+export const BRAND_COLORS = { ink: "#1D1B16", accent: "#8F83F2", paper: "#FAF9F5" } as const;
 
 /** Standalone SVG strings, for places that need an image (OG cards, generated stills). */
-export function symbolSvgString({ bg = "#0B0F1A", c1 = "#D8F679", c2 = "#F7F5F0" }: { bg?: string; c1?: string; c2?: string } = {}) {
+export function symbolSvgString({ bg = "#1D1B16", c1 = "#8F83F2", c2 = "#FAF9F5" }: { bg?: string; c1?: string; c2?: string } = {}) {
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect width="64" height="64" rx="15" fill="${bg}"/><path d="${SYMBOL.left}" fill="${c1}"/><path d="${SYMBOL.right}" fill="${c2}"/></svg>`;
 }
-export function wordmarkSvgString({ fg = "#0B0F1A", o2 = fg }: { fg?: string; o2?: string } = {}) {
+export function wordmarkSvgString({ fg = "#1D1B16", o2 = fg }: { fg?: string; o2?: string } = {}) {
   const s = WORDMARK;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${s.width} ${s.height}"><g fill="none" stroke="${fg}" stroke-width="${s.stroke}" stroke-linecap="round"><path d="${s.strokes}"/><path d="M${s.stem.x} ${s.stem.y1}V${s.stem.y2}" stroke-width="${s.stem.w}"/></g><path d="${s.o1}" fill="${fg}"/><path d="${s.o2}" fill="${o2}"/></svg>`;
 }

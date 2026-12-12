@@ -120,8 +120,11 @@ export function ScoreTrendChart({
   label,
   measure = "score",
   hrefs,
+  empty,
 }: {
   points: TrendPoint[];
+  /** Shown over the empty axes when no bucket has a value. */
+  empty?: string;
   bucket: Bucket;
   /** Pass mark, drawn as a reference line. */
   threshold?: number | null;
@@ -346,6 +349,11 @@ export function ScoreTrendChart({
           )}
         </svg>
       )}
+      {empty && !last && (
+        <p className="text-muted-foreground pointer-events-none absolute inset-x-0 top-[40%] text-center text-sm">
+          {empty}
+        </p>
+      )}
       {hovered && i != null && (
         <Tooltip x={x(i)} width={width}>
           <p className="text-muted-foreground">
@@ -381,22 +389,28 @@ export function VolumeChart({
   points,
   bucket,
   label,
+  height = 120,
+  empty,
 }: {
   points: TrendPoint[];
   bucket: Bucket;
   label: string;
+  height?: number;
+  /** Shown over the empty axes when every bucket is zero. */
+  empty?: string;
 }) {
   const [ref, measured] = useWidth<HTMLDivElement>();
   const width = measured ?? 0;
   const { i, setI, onKey } = useHover(points.length);
-  const h = 120;
+  const h = height;
   const pad = { top: 18, right: 8, bottom: 22, left: 36 };
+  const none = points.every((p) => !p.calls);
   const n = points.length;
   const iw = width - pad.left - pad.right;
   const ih = h - pad.top - pad.bottom;
   const max = niceMax(Math.max(1, ...points.map((p) => p.calls)));
   const band = iw / Math.max(1, n);
-  const bw = Math.max(2, Math.min(24, band - 2));
+  const bw = Math.max(2, Math.min(28, band * 0.62));
   const cx = (k: number) => pad.left + band * k + band / 2;
   const y = (v: number) => pad.top + ih - (v / max) * ih;
   const peak = points.reduce(
@@ -482,6 +496,11 @@ export function VolumeChart({
             </text>
           ))}
         </svg>
+      )}
+      {none && empty && (
+        <p className="text-muted-foreground pointer-events-none absolute inset-x-0 top-[38%] text-center text-sm">
+          {empty}
+        </p>
       )}
       {hovered && i != null && (
         <Tooltip x={cx(i)} width={width}>

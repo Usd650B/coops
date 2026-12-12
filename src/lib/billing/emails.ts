@@ -5,12 +5,12 @@ const escape = (s: string) =>
 
 function layout(opts: { subject: string; lines: string[]; cta: { label: string; url: string } }): Omit<EmailMessage, "to"> {
   const text = [...opts.lines, "", `${opts.cta.label}: ${opts.cta.url}`].join("\n");
-  const html = `<!doctype html><html><body style="margin:0;background:#F7F5F0;font-family:Arial,Helvetica,sans-serif;color:#0B0F1A">
+  const html = `<!doctype html><html><body style="margin:0;background:#FAF9F5;font-family:Arial,Helvetica,sans-serif;color:#1D1B16">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:40px 16px">
   <table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border-radius:12px;padding:32px">
   <tr><td style="font-size:20px;font-weight:bold;padding-bottom:16px">Coops</td></tr>
   ${opts.lines.map((l) => `<tr><td style="font-size:16px;line-height:1.6;padding-bottom:12px">${escape(l)}</td></tr>`).join("")}
-  <tr><td style="padding:12px 0 8px"><a href="${escape(opts.cta.url)}" style="display:inline-block;background:#0B0F1A;color:#F7F5F0;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">${escape(opts.cta.label)}</a></td></tr>
+  <tr><td style="padding:12px 0 8px"><a href="${escape(opts.cta.url)}" style="display:inline-block;background:#1D1B16;color:#FAF9F5;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">${escape(opts.cta.label)}</a></td></tr>
   </table></td></tr></table></body></html>`;
   return { subject: opts.subject, html, text };
 }

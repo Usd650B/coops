@@ -1,10 +1,12 @@
+import { Children } from "react";
 import Link from "next/link";
 import { ArrowDownRight, ArrowUpRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 /**
- * Headline numbers. Each tile can open the records behind it, and can compare the value with
- * the previous period: green when it moved the right way, red when it moved the wrong way.
+ * Headline numbers, as one band of cells split by hairlines. Each cell can open the records
+ * behind it, and can compare the value with the previous period: green when it moved the
+ * right way, red when it moved the wrong way.
  */
 export function KpiGrid({
   children,
@@ -13,15 +15,21 @@ export function KpiGrid({
   children: React.ReactNode;
   className?: string;
 }) {
+  const n = Children.count(children);
   return (
-    <dl
-      className={cn(
-        "grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5",
-        className,
-      )}
-    >
-      {children}
-    </dl>
+    // Cells draw their own right and bottom hairlines; the frame clips the outer ones.
+    <div className={cn("bg-card overflow-hidden rounded-xl border", className)}>
+      <dl
+        className={cn(
+          "-mr-px -mb-px grid grid-cols-2",
+          n === 3 && "sm:grid-cols-3",
+          n === 4 && "lg:grid-cols-4",
+          n >= 5 && "md:grid-cols-3 xl:grid-cols-5",
+        )}
+      >
+        {children}
+      </dl>
+    </div>
   );
 }
 
@@ -56,9 +64,9 @@ export function Kpi({
   return (
     <div
       className={cn(
-        "bg-card relative rounded-lg border px-4 py-3",
+        "relative flex min-w-0 flex-col border-r border-b px-5 py-4",
         href &&
-          "hover:border-foreground/25 has-[a:focus-visible]:ring-ring/40 transition-colors has-[a:focus-visible]:ring-[3px]",
+          "hover:bg-muted/40 has-[a:focus-visible]:ring-ring/50 transition-colors has-[a:focus-visible]:ring-2 has-[a:focus-visible]:ring-inset",
       )}
     >
       <dt className="text-muted-foreground text-sm leading-tight">
@@ -66,7 +74,7 @@ export function Kpi({
           // The link covers the whole tile, so the tile opens the records behind the number.
           <Link
             href={href}
-            className="outline-none after:absolute after:inset-0 after:rounded-lg"
+            className="outline-none after:absolute after:inset-0"
           >
             {label}
           </Link>
@@ -76,7 +84,7 @@ export function Kpi({
       </dt>
       <dd
         className={cn(
-          "mt-1.5 text-2xl font-semibold tracking-tight tabular-nums",
+          "mt-2 font-serif text-[2.5rem] leading-none font-normal tracking-[-0.04em] tabular-nums",
           tone === "alert" && "text-alert",
           tone === "review" && "text-review",
         )}
@@ -84,7 +92,7 @@ export function Kpi({
         {value}
       </dd>
       {change !== undefined && (
-        <dd className="mt-1">
+        <dd className="mt-3">
           <ChangeLine change={change} previousLabel={previousLabel} />
         </dd>
       )}

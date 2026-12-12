@@ -1,44 +1,29 @@
 import type { MarketingDict } from "@/i18n/marketing";
-import { Eyebrow, Section, SectionTitle } from "./primitives";
-import { ScoreSnippet, TranscriptSnippet, UploadSnippet } from "./ui-snippets";
+import { Section, SectionTitle } from "./primitives";
 
-const SCREENS = [UploadSnippet, TranscriptSnippet, ScoreSnippet];
-
-/** The three steps as a plain section: three cards side by side, stacked on phones. */
+/** The three steps, in order: numbered because they are a sequence. */
 export function HowItWorks({ dict }: { dict: MarketingDict["how"] }) {
-  const total = String(dict.steps.length).padStart(2, "0");
   return (
     <Section id="how" labelledBy="how-title">
-      <Eyebrow>{dict.eyebrow}</Eyebrow>
       <SectionTitle id="how-title">{dict.title}</SectionTitle>
-      <ol className="mt-12 grid gap-6 lg:grid-cols-3">
-        {dict.steps.map((step, i) => {
-          const Screen = SCREENS[i]!;
-          return (
-            <li
-              key={step.title}
-              className="bg-card flex min-w-0 flex-col gap-6 rounded-3xl border p-6 sm:p-7"
+      <ol className="mt-14 grid gap-10 md:grid-cols-3 md:gap-0 md:divide-x">
+        {dict.steps.map((step, i) => (
+          <li
+            key={step.title}
+            className="grid content-start gap-4 md:px-8 md:first:pl-0 md:last:pr-0"
+          >
+            <span
+              className="text-brand-ink font-serif text-6xl leading-none tracking-[-0.04em] tabular-nums"
+              aria-hidden="true"
             >
-              <div>
-                <span className="text-brand-ink font-mono text-sm">
-                  {String(i + 1).padStart(2, "0")} / {total}
-                </span>
-                <h3 className="mt-3 font-serif text-2xl leading-tight sm:text-3xl">
-                  {step.title}
-                </h3>
-                <p className="text-muted-foreground mt-3 text-sm leading-relaxed text-pretty">
-                  {step.body}
-                </p>
-              </div>
-              <div
-                className="bg-muted/40 mt-auto min-w-0 rounded-2xl border p-4"
-                aria-hidden="true"
-              >
-                <Screen />
-              </div>
-            </li>
-          );
-        })}
+              {i + 1}
+            </span>
+            <h3 className="mt-4 text-lg font-medium">{step.title}</h3>
+            <p className="text-muted-foreground max-w-[42ch] text-pretty">
+              {step.body}
+            </p>
+          </li>
+        ))}
       </ol>
     </Section>
   );

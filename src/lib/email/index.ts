@@ -42,14 +42,14 @@ export function inviteEmail(opts: { orgName: string; inviterName: string; roleLa
     ``,
     `This link expires in ${opts.expiresDays} days. If you weren't expecting it, you can ignore this email.`,
   ].join("\n");
-  const html = `<!doctype html><html><body style="margin:0;background:#F7F5F0;font-family:Arial,Helvetica,sans-serif;color:#0B0F1A">
+  const html = `<!doctype html><html><body style="margin:0;background:#FAF9F5;font-family:Arial,Helvetica,sans-serif;color:#1D1B16">
   <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:40px 16px">
   <table role="presentation" width="100%" style="max-width:520px;background:#ffffff;border-radius:12px;padding:32px">
   <tr><td style="font-size:20px;font-weight:bold;padding-bottom:16px">Coops</td></tr>
   <tr><td style="font-size:16px;line-height:1.6;padding-bottom:24px">
   <strong>${escape(opts.inviterName)}</strong> invited you to join <strong>${escape(opts.orgName)}</strong> as <strong>${escape(opts.roleLabel)}</strong>.
   </td></tr>
-  <tr><td style="padding-bottom:24px"><a href="${escape(opts.url)}" style="display:inline-block;background:#0B0F1A;color:#F7F5F0;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">Accept invitation</a></td></tr>
+  <tr><td style="padding-bottom:24px"><a href="${escape(opts.url)}" style="display:inline-block;background:#1D1B16;color:#FAF9F5;text-decoration:none;padding:12px 20px;border-radius:8px;font-weight:bold">Accept invitation</a></td></tr>
   <tr><td style="font-size:13px;color:#5B5F6B;line-height:1.6">This link expires in ${opts.expiresDays} days. If you weren't expecting it, ignore this email.</td></tr>
   </table></td></tr></table></body></html>`;
   return { subject, html, text };

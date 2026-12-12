@@ -1,11 +1,11 @@
 import { cn } from "@/lib/utils";
 
-/** Shared content width for the landing page: wide, app-like, with roomy gutters. */
-export const WRAP = "mx-auto w-full max-w-[1440px] px-5 sm:px-8 xl:px-12";
+/** Shared content width for the public site. */
+export const WRAP = "mx-auto w-full max-w-[1240px] px-5 sm:px-8";
 
 /**
- * Landing-page section. `tone="dark"` scopes the dark theme tokens to the section, so the
- * page alternates light/dark for rhythm and still flips correctly in full dark mode.
+ * A band of the public site. `tone="dark"` scopes the dark tokens to the band (ink background),
+ * `tone="paper"` sets it on the warmer surface with hairlines above and below.
  */
 export function Section({
   id,
@@ -28,7 +28,7 @@ export function Section({
       id={id}
       aria-labelledby={labelledBy}
       className={cn(
-        "relative scroll-mt-14 py-20 sm:py-28",
+        "relative scroll-mt-16 py-24 sm:py-32",
         deferRender &&
           "[contain-intrinsic-size:auto_900px] [content-visibility:auto]",
         tone === "dark" && "dark bg-background text-foreground",
@@ -36,21 +36,12 @@ export function Section({
         className,
       )}
     >
-      {tone === "dark" && (
-        // A soft lime glow and fine grid give the dark bands depth.
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 overflow-hidden"
-        >
-          <div className="absolute inset-0 bg-[radial-gradient(55%_45%_at_50%_0%,rgba(216,246,121,0.11),transparent_70%)]" />
-          <div className="absolute inset-0 bg-[linear-gradient(to_right,rgba(255,255,255,0.035)_1px,transparent_1px),linear-gradient(to_bottom,rgba(255,255,255,0.035)_1px,transparent_1px)] [mask-image:radial-gradient(70%_60%_at_50%_0%,black,transparent)] bg-[size:56px_56px]" />
-        </div>
-      )}
-      <div className={cn(WRAP, "relative")}>{children}</div>
+      <div className={WRAP}>{children}</div>
     </section>
   );
 }
 
+/** A short line that names what a section is about, above its title. Sentence case. */
 export function Eyebrow({
   children,
   className,
@@ -59,16 +50,7 @@ export function Eyebrow({
   className?: string;
 }) {
   return (
-    <p
-      className={cn(
-        "text-muted-foreground mb-4 flex items-center gap-2.5 font-mono text-xs tracking-[0.18em] uppercase",
-        className,
-      )}
-    >
-      <span
-        className="bg-brand size-2 shrink-0 rounded-[2px] ring-1 ring-black/10"
-        aria-hidden="true"
-      />
+    <p className={cn("text-brand-ink mb-4 text-sm font-medium", className)}>
       {children}
     </p>
   );
@@ -87,7 +69,7 @@ export function SectionTitle({
     <h2
       id={id}
       className={cn(
-        "max-w-[22ch] font-serif text-[length:var(--text-h2)] leading-[1.06] tracking-[-0.01em] text-balance",
+        "max-w-[20ch] font-serif text-[length:var(--text-h2)] leading-[1.04] font-normal tracking-[-0.035em] text-balance",
         className,
       )}
     >
@@ -106,7 +88,7 @@ export function Lead({
   return (
     <p
       className={cn(
-        "text-muted-foreground prose-measure mt-5 text-[length:var(--text-lead)] text-pretty",
+        "text-muted-foreground mt-5 max-w-[58ch] text-[length:var(--text-lead)] text-pretty",
         className,
       )}
     >
@@ -129,7 +111,7 @@ export function DevPlaceholder({
       className="border-review/60 bg-review-soft text-review rounded-xl border-2 border-dashed p-6 text-sm"
       role="note"
     >
-      <span className="bg-review mb-2 inline-block rounded px-1.5 py-0.5 font-mono text-[10px] tracking-wider text-white uppercase">
+      <span className="bg-review mb-2 inline-block rounded px-1.5 py-0.5 text-xs text-white">
         {label}
       </span>
       <p>{children}</p>
