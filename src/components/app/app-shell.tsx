@@ -183,7 +183,7 @@ export function AppShell({
                   className="bg-sidebar-border mx-2 mb-1 h-px first:hidden"
                 />
               ) : (
-                <p className="text-muted-foreground px-2.5 pb-1 text-[11px] font-medium tracking-[0.08em] uppercase">
+                <p className="text-muted-foreground px-2.5 pb-1 text-xs font-semibold tracking-[0.06em] uppercase">
                   {section.title}
                 </p>
               )}
@@ -218,14 +218,13 @@ export function AppShell({
         >
           Skip to content
         </a>
-        {/* The navigation is always navy, in light and dark mode alike. */}
-        <aside className="dark bg-sidebar text-sidebar-foreground border-sidebar-border sticky top-0 hidden h-dvh border-r lg:block print:hidden!">
+        <aside className="bg-sidebar text-sidebar-foreground border-sidebar-border sticky top-0 hidden h-dvh border-r lg:block print:hidden!">
           {sidebar(collapsed)}
         </aside>
         <Sheet open={mobileOpen} onOpenChange={setMobileOpen}>
           <SheetContent
             side="left"
-            className="dark bg-sidebar text-sidebar-foreground w-[272px] border-none p-0"
+            className="bg-sidebar text-sidebar-foreground w-[272px] border-none p-0"
           >
             <SheetTitle className="sr-only">Navigation</SheetTitle>
             {sidebar(false)}
@@ -277,11 +276,11 @@ function NavLink({
       aria-current={active ? "page" : undefined}
       aria-label={folded ? item.label : undefined}
       className={cn(
-        "group relative flex h-8 items-center gap-3 rounded-md px-2.5 text-[13px] transition-colors",
+        "group relative flex h-9 items-center gap-3 rounded-md px-2.5 text-sm transition-colors",
         folded && "h-9 justify-center px-0",
         active
-          ? "bg-sidebar-accent text-sidebar-foreground font-medium"
-          : "text-muted-foreground hover:bg-sidebar-accent/60 hover:text-sidebar-foreground",
+          ? "bg-sidebar-accent text-brand-ink font-medium"
+          : "text-sidebar-foreground/85 hover:bg-muted hover:text-sidebar-foreground",
       )}
     >
       {active && (
@@ -296,7 +295,9 @@ function NavLink({
       <item.icon
         className={cn(
           "size-[17px] shrink-0",
-          active ? "text-brand" : "group-hover:text-sidebar-foreground",
+          active
+            ? "text-brand-ink"
+            : "text-muted-foreground group-hover:text-sidebar-foreground",
         )}
         strokeWidth={active ? 2.1 : 1.8}
         aria-hidden="true"

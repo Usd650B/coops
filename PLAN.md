@@ -613,6 +613,11 @@ Overview. The "on the way" placeholder page is removed, as every sidebar page no
       works" and the weight settings on the Leaderboard (stored weights still apply; the defaults
       otherwise), and the explanations on Scorecard & SOPs (the page description, "Scored on your
       documents only" and "Which scorecard scores a call"). The old dashboard panels file is deleted.
+- [x] Product look (2026-12-12): a white sidebar (no longer navy), deep blue (#1d4ed8) for actions,
+      links and the active page instead of lime, and darker secondary text (#3d4758, about 8.6:1 on
+      white). Sidebar text is 14px; 11px and 13px text in the app is now 12px and 14px. The tokens
+      sit on `:root:has([data-app-theme])`, set by `src/app/(app)/layout.tsx`, so dialogs and menus
+      match and the marketing site keeps its lime. Checked at 1440px and 375px.
 - [ ] Not verified with real activity: the test organization has no audited calls, so the Overview
       was checked with zeros and one received call. Nothing was uploaded or audited to test it.
 

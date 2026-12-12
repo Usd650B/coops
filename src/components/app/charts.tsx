@@ -224,7 +224,7 @@ export function ScoreTrendChart({
                 y={y(t)}
                 dy="0.32em"
                 textAnchor="end"
-                className="fill-muted-foreground text-[11px]"
+                className="fill-muted-foreground text-xs"
               >
                 {t}%
               </text>
@@ -245,7 +245,7 @@ export function ScoreTrendChart({
                 x={PAD.left + iw + 6}
                 y={passY}
                 dy="0.32em"
-                className="fill-muted-foreground text-[11px]"
+                className="fill-muted-foreground text-xs"
               >
                 Pass
               </text>
@@ -263,7 +263,7 @@ export function ScoreTrendChart({
                     ? "end"
                     : "middle"
               }
-              className="fill-muted-foreground text-[11px]"
+              className="fill-muted-foreground text-xs"
             >
               {dayLabel(points[k]!.date, bucket)}
             </text>
@@ -439,7 +439,7 @@ export function VolumeChart({
                 y={y(t)}
                 dy="0.32em"
                 textAnchor="end"
-                className="fill-muted-foreground text-[11px]"
+                className="fill-muted-foreground text-xs"
               >
                 {t.toLocaleString("en")}
               </text>
@@ -465,7 +465,7 @@ export function VolumeChart({
               x={cx(peak)}
               y={y(points[peak]!.calls) - 5}
               textAnchor="middle"
-              className="fill-foreground text-[11px] font-medium"
+              className="fill-foreground text-xs font-medium"
             >
               {points[peak]!.calls}
             </text>
@@ -476,7 +476,7 @@ export function VolumeChart({
               x={cx(k)}
               y={h - 6}
               textAnchor="middle"
-              className="fill-muted-foreground text-[11px]"
+              className="fill-muted-foreground text-xs"
             >
               {dayLabel(points[k]!.date, bucket)}
             </text>

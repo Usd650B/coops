@@ -395,7 +395,7 @@ function ShortcutsDialog({
 
 function Kbd({ children }: { children: React.ReactNode }) {
   return (
-    <kbd className="bg-muted text-muted-foreground rounded border px-1.5 py-0.5 font-mono text-[11px]">
+    <kbd className="bg-muted text-muted-foreground rounded border px-1.5 py-0.5 font-mono text-xs">
       {children}
     </kbd>
   );

@@ -112,6 +112,75 @@
 }
 
 /* ------------------------------------------------------------------------
+   The product (every page under /app, onboarding and billing): a calm,
+   enterprise look. Deep blue for actions and links instead of lime, a white
+   sidebar, and dark, high-contrast secondary text. :has() puts the tokens on
+   the whole document, so dialogs and menus (rendered outside the page) match.
+   The marketing site keeps its own colours.
+   ------------------------------------------------------------------------ */
+:root:has([data-app-theme]) {
+  --background: #f7f8fa;
+  --foreground: #101828;
+  --card-foreground: #101828;
+  --popover-foreground: #101828;
+  --secondary-foreground: #101828;
+
+  --primary: #1d4ed8;
+  --primary-foreground: #ffffff;
+  --accent-brand: #1d4ed8;
+  --brand-hover: #1e40af;
+  --brand-foreground: #ffffff;
+  --brand-ink: #1d4ed8;
+  --brand-soft: #eef3ff;
+  --accent: #f0f4fa;
+  --accent-foreground: #1e3a8a;
+  --ring: #1d4ed8;
+
+  /* Secondary text: dark slate (about 8.6:1 on white), not light grey. */
+  --muted-foreground: #3d4758;
+  --muted: #f2f4f7;
+  --secondary: #f2f4f7;
+  --border: #e3e7ed;
+  --input: #cdd3dc;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: #101828;
+  --sidebar-border: #e3e7ed;
+  --sidebar-accent: #eef3ff;
+
+  --chart-1: #1d4ed8;
+}
+:root.dark:has([data-app-theme]) {
+  --background: #0b0f1a;
+  --foreground: #f2f4f7;
+  --card-foreground: #f2f4f7;
+  --popover-foreground: #f2f4f7;
+  --secondary-foreground: #f2f4f7;
+
+  --primary: #8db4ff;
+  --primary-foreground: #0b0f1a;
+  --accent-brand: #8db4ff;
+  --brand-hover: #a9c6ff;
+  --brand-foreground: #0b0f1a;
+  --brand-ink: #a9c6ff;
+  --brand-soft: #16223d;
+  --accent: #16223d;
+  --accent-foreground: #d3e1ff;
+  --ring: #8db4ff;
+
+  --muted-foreground: #c0c6d2;
+  --muted: #1a2135;
+  --secondary: #1a2135;
+
+  --sidebar: #0f1424;
+  --sidebar-foreground: #f2f4f7;
+  --sidebar-border: #242c42;
+  --sidebar-accent: #1a2540;
+
+  --chart-1: #8db4ff;
+}
+
+/* ------------------------------------------------------------------------
    Marketing pages (light mode): crisp white with cool, neutral greys.
    Dark sections set their own tokens with .dark, which wins on the element.
    ------------------------------------------------------------------------ */

@@ -64,7 +64,7 @@ export function Podium({
                   <span className="block text-xl font-semibold tracking-tight tabular-nums">
                     {scoreText(r.performance.score)}
                   </span>
-                  <span className="text-muted-foreground block text-[11px]">
+                  <span className="text-muted-foreground block text-xs">
                     score
                   </span>
                 </span>

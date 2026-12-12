@@ -184,7 +184,7 @@ function Score({ row }: { row: CallTableRow }) {
       </span>
       {row.critical && (
         <span
-          className="bg-alert-soft text-alert rounded px-1.5 py-0.5 text-[11px] font-medium"
+          className="bg-alert-soft text-alert rounded px-1.5 py-0.5 text-xs font-medium"
           title="A critical criterion or compliance rule failed"
         >
           Critical
@@ -648,7 +648,7 @@ export function CallsTable({
                 <TD className="max-w-[260px]">
                   <Link
                     href={callHref(r.id)}
-                    className="font-mono text-[13px] font-medium hover:underline"
+                    className="font-mono text-sm font-medium hover:underline"
                   >
                     {r.shortId}
                   </Link>

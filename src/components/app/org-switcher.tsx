@@ -25,14 +25,14 @@ export function OrgSwitcher({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger className="hover:bg-muted data-[state=open]:bg-muted focus-visible:ring-ring/50 flex h-9 max-w-56 items-center gap-2 rounded-md px-1.5 text-left transition-colors outline-none focus-visible:ring-2">
-        <span className="bg-ink text-brand grid size-6 shrink-0 place-items-center rounded text-[10px] font-semibold dark:bg-brand dark:text-ink">
+        <span className="bg-brand text-brand-foreground grid size-6 shrink-0 place-items-center rounded text-[10px] font-semibold">
           {initials(current.name)}
         </span>
         <span className="hidden min-w-0 md:block">
           <span className="block truncate text-sm leading-tight font-medium">
             {current.name}
           </span>
-          <span className="text-muted-foreground block text-[11px] leading-tight">
+          <span className="text-muted-foreground block text-xs leading-tight">
             {ROLE_LABELS[current.role]}
           </span>
         </span>

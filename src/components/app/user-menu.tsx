@@ -39,7 +39,7 @@ export function UserMenu({
       <DropdownMenuTrigger className="focus-visible:ring-ring/50 hover:ring-border data-[state=open]:ring-border rounded-full ring-2 ring-transparent transition-shadow outline-none focus-visible:ring-2">
         <Avatar className="size-8">
           {user.avatarUrl && <AvatarImage src={user.avatarUrl} alt="" />}
-          <AvatarFallback className="bg-foreground text-background text-[11px] font-semibold">
+          <AvatarFallback className="bg-foreground text-background text-xs font-semibold">
             {initials(user.name ?? user.email)}
           </AvatarFallback>
         </Avatar>

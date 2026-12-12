@@ -61,7 +61,7 @@ export function Kpi({
           "hover:border-foreground/25 has-[a:focus-visible]:ring-ring/40 transition-colors has-[a:focus-visible]:ring-[3px]",
       )}
     >
-      <dt className="text-muted-foreground text-[13px] leading-tight">
+      <dt className="text-muted-foreground text-sm leading-tight">
         {href ? (
           // The link covers the whole tile, so the tile opens the records behind the number.
           <Link
