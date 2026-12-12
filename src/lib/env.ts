@@ -59,7 +59,9 @@ const serverSchema = z
     SENTRY_DSN: z.string().url().optional(),
   })
   .superRefine((env, ctx) => {
-    if (env.NODE_ENV !== "production") return;
+    // COOPS_DEMO=1 lets a demo deployment start without the provider keys: pages work, but
+    // uploads are not transcribed or scored and no email is sent. Never set it for customers.
+    if (env.NODE_ENV !== "production" || process.env.COOPS_DEMO === "1") return;
     const need = (key: keyof typeof env, when: boolean) => {
       if (when && !env[key]) {
         ctx.addIssue({

@@ -72,7 +72,8 @@ function inngestEnabled() {
   return (
     Boolean(env.INNGEST_EVENT_KEY) ||
     process.env.INNGEST_DEV === "1" ||
-    env.NODE_ENV === "production"
+    // A demo deployment (COOPS_DEMO=1) has no Inngest keys: run in-process instead.
+    (env.NODE_ENV === "production" && process.env.COOPS_DEMO !== "1")
   );
 }
 
