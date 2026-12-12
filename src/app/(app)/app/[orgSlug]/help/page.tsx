@@ -36,11 +36,11 @@ export default async function HelpPage({
               that fits it best: a scorecard limited to the agent&apos;s
               department and the call type (inbound, outbound or a queue name)
               wins over a general one, and the organization&apos;s default
-              scorecard is used when nothing more specific applies. Each edit
-              is published as a new version, either for every call audited
-              from then on or for calls made on or after a chosen date. A call
-              that was already scored keeps the version it was scored with, so
-              a later edit never changes a past result.
+              scorecard is used when nothing more specific applies. Each edit is
+              published as a new version, either for every call audited from
+              then on or for calls made on or after a chosen date. A call that
+              was already scored keeps the version it was scored with, so a
+              later edit never changes a past result.
             </p>
           </Section>
 
@@ -50,7 +50,7 @@ export default async function HelpPage({
               scorecard and the{" "}
               <Link
                 className="text-brand-ink underline-offset-2 hover:underline"
-                href={href("/documents")}
+                href={href("/scorecards#documents")}
               >
                 reference documents
               </Link>{" "}
@@ -100,16 +100,10 @@ export default async function HelpPage({
 
           <Section id="compliance" title="Compliance rules">
             <p>
-              <Link
-                className="text-brand-ink underline-offset-2 hover:underline"
-                href={href("/compliance")}
-              >
-                Compliance rules
-              </Link>{" "}
-              are checked separately from the scorecard. Each rule on each call
-              is marked Passed, Failed, Not applicable or Unclear. Unclear is
-              used when the recording does not show enough to decide: the AI
-              never guesses a pass or a fail.
+              Compliance rules are checked separately from the scorecard. Each
+              rule on each call is marked Passed, Failed, Not applicable or
+              Unclear. Unclear is used when the recording does not show enough
+              to decide: the AI never guesses a pass or a fail.
             </p>
             <ul className="grid gap-1.5">
               <Li term="Score">a rule never changes the QA score.</Li>

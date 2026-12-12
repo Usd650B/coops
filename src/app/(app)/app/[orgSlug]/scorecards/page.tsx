@@ -12,8 +12,9 @@ import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/data-table";
 import { UploadScorecardDialog } from "./scorecard-upload";
 import { NewScorecardDialog, ScorecardMenu } from "./scorecard-list-actions";
+import { ReferenceDocuments } from "../documents/reference-documents";
 
-export const metadata = { title: "QA scorecards" };
+export const metadata = { title: "Scorecard & SOPs" };
 
 export default async function ScorecardsPage({
   params,
@@ -117,8 +118,8 @@ export default async function ScorecardsPage({
   return (
     <>
       <PageHeader
-        title="QA scorecards"
-        description="The criteria calls are scored on. Each change is published as a new version; calls already scored keep the version they were graded with."
+        title="Scorecard & SOPs"
+        description="Everything the AI scores calls against: your scorecards, and your knowledge base, SOPs, scripts and policies. The AI uses only what is here."
         actions={
           canEdit && (
             <>
@@ -137,6 +138,22 @@ export default async function ScorecardsPage({
         }
       />
       <PageBody className="grid gap-6">
+        <section
+          aria-labelledby="standard-heading"
+          className="bg-accent text-accent-foreground grid gap-1 rounded-lg px-4 py-3 text-sm"
+        >
+          <h2 id="standard-heading" className="font-medium">
+            Scored on your documents only
+          </h2>
+          <p>
+            The AI judges each call against the scorecard and the documents
+            below, and nothing else: it adds no requirements and no facts of its
+            own. Each criterion shows the document it relied on. When they
+            don&apos;t settle a point, the call is marked for a person to check.
+          </p>
+        </section>
+
+        <h2 className="-mb-3 text-base font-semibold">Scorecards</h2>
         {active.length === 0 ? (
           <EmptyState
             icon={ClipboardList}
@@ -279,7 +296,7 @@ export default async function ScorecardsPage({
           </details>
         )}
 
-        <div className="grid gap-4 md:grid-cols-2">
+        <div className="grid gap-4">
           <section className="grid content-start gap-1.5 rounded-lg border px-4 py-3">
             <h2 className="text-sm font-medium">
               Which scorecard scores a call
@@ -297,23 +314,32 @@ export default async function ScorecardsPage({
               </Link>
             </p>
           </section>
-          <section className="grid content-start gap-1.5 rounded-lg border px-4 py-3">
-            <h2 className="flex items-center gap-2 text-sm font-medium">
+        </div>
+
+        <section
+          id="documents"
+          aria-labelledby="documents-heading"
+          className="grid scroll-mt-20 gap-3"
+        >
+          <div className="grid gap-0.5">
+            <h2
+              id="documents-heading"
+              className="flex items-center gap-2 text-base font-semibold"
+            >
               <FileText className="text-muted-foreground size-4" aria-hidden />
-              Reference documents
+              Knowledge base, SOPs and other documents
             </h2>
             <p className="text-muted-foreground text-sm">
-              Policies, scripts, product sheets and price lists the AI checks
-              what agents say against.{" "}
-              <Link
-                href={`/app/${org.slug}/documents`}
-                className="text-foreground underline-offset-4 hover:underline"
-              >
-                Manage reference documents
-              </Link>
+              Policies, procedures, call scripts, product sheets, price lists
+              and QA guides, as PDF, Word, Excel or CSV. The AI checks what
+              agents say against them.
             </p>
-          </section>
-        </div>
+          </div>
+          <ReferenceDocuments
+            orgId={org.id}
+            canEdit={can(role, "documents.manage")}
+          />
+        </section>
       </PageBody>
     </>
   );

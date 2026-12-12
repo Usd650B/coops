@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import { Methodology, Podium, RankingTable } from "./leaderboard-view";
 import { RankingSettingsButton } from "./ranking-settings";
 
-export const metadata = { title: "Agent leaderboard" };
+export const metadata = { title: "Leaderboard" };
 
 const RANGES = {
   week: { key: "7d", label: "Weekly", span: "7 days" },
@@ -68,8 +68,8 @@ export default async function LeaderboardPage({
     const s = q.toString();
     return s ? `${basePath}?${s}` : basePath;
   };
-  const profileHref = (id: string) =>
-    `/app/${org.slug}/agents/${id}?p=${RANGES[range].key}`;
+  // An agent's row opens their calls in the call library.
+  const profileHref = (id: string) => `/app/${org.slug}/calls?agent=${id}`;
   const filtered = Boolean(
     filters.department || filters.team || filters.leader || filters.scorecard,
   );
@@ -95,8 +95,8 @@ export default async function LeaderboardPage({
   return (
     <>
       <PageHeader
-        title="Agent Leaderboard"
-        description="Understand agent performance using verified call evaluations."
+        title="Agent leaderboard"
+        description="Agents ranked automatically on their audited calls."
         actions={
           <nav
             aria-label="Ranking period"

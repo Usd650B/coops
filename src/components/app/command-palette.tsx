@@ -12,7 +12,6 @@ import {
   Search,
   Sun,
   UserPlus,
-  UsersRound,
 } from "lucide-react";
 import {
   CommandDialog,
@@ -77,20 +76,6 @@ export function CommandPalette({
               </span>
               <Search className="ml-auto opacity-50" aria-hidden="true" />
             </CommandItem>
-            {can(current.role, "calls.view_all") && (
-              <CommandItem
-                value={`search agents ${q}`}
-                onSelect={() =>
-                  go(`/app/${current.slug}/agents?q=${encodeURIComponent(q)}`)
-                }
-              >
-                <UsersRound aria-hidden="true" />
-                <span>
-                  Agents matching <strong>{q}</strong>
-                </span>
-                <Search className="ml-auto opacity-50" aria-hidden="true" />
-              </CommandItem>
-            )}
           </CommandGroup>
         )}
         <CommandGroup heading="Go to">

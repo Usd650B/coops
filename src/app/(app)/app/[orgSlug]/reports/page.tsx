@@ -11,7 +11,7 @@ import { ReportFilters } from "@/components/app/report-filters";
 import { ShareBar } from "@/components/app/charts";
 import { cn } from "@/lib/utils";
 
-export const metadata = { title: "Reports" };
+export const metadata = { title: "QA reports" };
 
 type Summary = {
   calls: number;
@@ -97,7 +97,7 @@ export default async function ReportsPage({
 
   const header = (
     <PageHeader
-      title="Reports"
+      title="QA reports"
       description={
         scope.agentName
           ? `Scoring results for ${scope.agentName}.`

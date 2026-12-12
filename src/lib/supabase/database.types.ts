@@ -1435,6 +1435,24 @@ export type Database = {
           after_met: number;
         }[];
       };
+      daily_activity: {
+        Args: {
+          p_org: string;
+          p_from: string;
+          p_to: string;
+          /** The organization's whole-hour offset from UTC, so days are local days. */
+          p_offset_hours?: number;
+        };
+        Returns: {
+          day: string;
+          received: number;
+          prepared: number;
+          audited: number;
+          scored: number;
+          score_sum: number;
+          critical: number;
+        }[];
+      };
       calls_page: {
         Args: {
           p_org: string;

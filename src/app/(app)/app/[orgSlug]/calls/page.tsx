@@ -31,7 +31,7 @@ import { CallFilters } from "./call-filters";
 import { CallsTable, type CallTableRow } from "./calls-table";
 import { SavedViews } from "./saved-views";
 
-export const metadata = { title: "All calls" };
+export const metadata = { title: "Call library" };
 
 const PAGE_SIZE = 50;
 /** Two lists: calls already audited, and every other call (waiting for its audit). */
@@ -250,10 +250,10 @@ export default async function CallsPage({
   return (
     <>
       <PageHeader
-        title="All calls"
+        title="Call library"
         description={
           viewAll
-            ? "Every call uploaded or received from your phone system, with its QA score and compliance result."
+            ? "Every call that went through the audit pipeline, with its QA score and compliance result."
             : "Your recorded calls and their scores."
         }
         actions={uploadButton}

@@ -569,8 +569,8 @@ built into the existing product. Decisions taken with the user:
       a temporary local page (removed) at 1440px and 375px; the real pages were checked empty.
       Not clicked through: assigning, completing or cancelling an action (each writes to the shared
       database).
-- [ ] Reports and exports.
-- [ ] Final checks and build report.
+- [x] Superseded by the seven-page product below (2026-12-12): reports and exports are now the QA
+      reports page as it stands.
 - [ ] Not verified: compliance results and reviews with real findings (the test organization has no
       scored calls; scoring needs ANTHROPIC_API_KEY).
 - [ ] Not clicked through: publishing a scorecard version with a start date, saving "where it applies",
@@ -579,5 +579,37 @@ built into the existing product. Decisions taken with the user:
       departments; the CSV download (each writes to the shared database or downloads a file). Checked in
       the browser: search, every filter, sorting, the old link, selection and the bulk bar, the dialogs
       opening fresh and closing cleanly, and the page at 558px and 1440px wide.
+
+### Seven pages (2026-12-12)
+
+At the user's request the app is cut down to seven pages, grouped as in the sidebar:
+Operations (Overview, Audit pipeline, Call library), Intelligence (Leaderboard, QA reports) and
+Governance (Scorecard & SOPs, Settings). Everything else is parked in `src/lib/app/hidden.ts`
+(agents, teams, coaching, AI evaluations, compliance, review, alerts, calibration, analytics,
+insights, settings/vocabulary, settings/audit-limits): the code stays, visiting them goes to the
+Overview. The "on the way" placeholder page is removed, as every sidebar page now exists.
+
+- [x] Overview (`/app/[org]`): today's activity against the day before (calls received, prepared,
+      audited, average QA score, critical failures), the audit pipeline right now (in preparation,
+      ready for audit, being audited, failed), calls audited per day for 14 days, the calls audited
+      today and a day-by-day table. Days are the organization's local days. Database function
+      `daily_activity` (migration `20261212000500`, security invoker, not callable signed out);
+      figures in `src/lib/analytics/daily.ts` (pure, unit-tested). The old Quality Overview
+      panels are gone from this page.
+- [x] Audit pipeline (`/calls/upload`, was Upload calls): Uploading → Preparation (transcription
+      and speaker separation) → Scoring & analysis; the last step sends people to the Call library
+      and the Leaderboard.
+- [x] Call library (`/calls`, was All calls), Leaderboard (ranks agents automatically on audited
+      calls; an agent's row now opens their calls, since agent profiles are parked) and QA reports.
+- [x] Scorecard & SOPs (`/scorecards`): scorecards and the knowledge base, SOPs and other documents
+      on one page, with a note that the AI scores only against them. `/documents` redirects there.
+      Scoring already worked this way (`src/lib/grading/prompt.ts`): no requirements or facts of
+      the AI's own, the document each criterion relied on, and low confidence (a person checks)
+      when the documents don't settle a point.
+- [x] Links into parked pages removed: the agents search in the command palette, "View all alerts",
+      the Teams and Compliance links on a scorecard, the compliance link in Help; the Vocabulary
+      and Audit limits settings tabs (already parked, but still shown) are hidden.
+- [ ] Not verified with real activity: the test organization has no audited calls, so the Overview
+      was checked with zeros and one received call. Nothing was uploaded or audited to test it.
 
 ### Phase 8 — Hardening

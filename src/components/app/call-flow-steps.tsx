@@ -3,14 +3,14 @@ import { Check } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const STEPS = [
-  { key: "upload", label: "Upload" },
+  { key: "upload", label: "Uploading" },
   { key: "prepare", label: "Preparation" },
-  { key: "audit", label: "Audit" },
+  { key: "audit", label: "Scoring & analysis" },
 ] as const;
 
 export type CallFlowStep = (typeof STEPS)[number]["key"];
 
-/** Upload → Preparation → Audit: the three steps of the upload page. */
+/** Uploading → Preparation → Scoring & analysis: the three steps of the audit pipeline. */
 export function CallFlowSteps({
   current,
   orgSlug,

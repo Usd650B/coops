@@ -283,7 +283,7 @@ export function CallAuditWorkspace({
           href={listHref}
           className="text-muted-foreground hover:text-foreground inline-flex w-fit items-center gap-1 text-sm"
         >
-          <ArrowLeft className="size-3.5" /> All calls
+          <ArrowLeft className="size-3.5" /> Call library
         </Link>
         <div className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
           <div className="grid min-w-0 gap-1">

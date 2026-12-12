@@ -210,7 +210,6 @@ export default async function ScorecardPage({
         scopePanel={
           <ScopeForm
             orgId={org.id}
-            orgSlug={org.slug}
             scorecardId={card.id}
             canEdit={canEdit}
             isDefault={card.is_default}

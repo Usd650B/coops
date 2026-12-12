@@ -12,17 +12,17 @@ import { Button } from "@/components/ui/button";
 import { PrepareStep, WAITING } from "./prepare-step";
 import { AuditStep } from "./audit-step";
 
-export const metadata = { title: "Upload calls" };
+export const metadata = { title: "Audit pipeline" };
 
 const uuid = z.string().uuid();
 
 const DESCRIPTIONS = {
   upload:
-    "Step 1 of 3: upload the recordings. They go to encrypted storage, then on to preparation.",
+    "Step 1 of 3, uploading: add the call recordings. They go to encrypted storage, then on to preparation.",
   prepare:
-    "Step 2 of 3: preparation. Coops separates the speakers (agent and customer) and transcribes each call. Listen to the recordings while you wait.",
+    "Step 2 of 3, preparation: each call is transcribed and its speakers separated (agent and customer). Listen to the recordings while you wait.",
   audit:
-    "Step 3 of 3: audit. The AI checks each call against your scorecard and your reference documents, and scores it.",
+    "Step 3 of 3, scoring and call analysis: the AI audits each call against your scorecard and documents only, then it joins the Call library.",
 } as const;
 
 /**
@@ -59,7 +59,7 @@ export default async function UploadCallsPage({
   if (step !== "upload")
     return (
       <>
-        <PageHeader title="Upload calls" description={DESCRIPTIONS[step]} />
+        <PageHeader title="Audit pipeline" description={DESCRIPTIONS[step]} />
         <PageBody className="grid max-w-4xl gap-6">
           <CallFlowSteps current={step} orgSlug={org.slug} query={query} />
           {step === "prepare" ? (
@@ -108,7 +108,7 @@ export default async function UploadCallsPage({
 
   return (
     <>
-      <PageHeader title="Upload calls" description={DESCRIPTIONS.upload} />
+      <PageHeader title="Audit pipeline" description={DESCRIPTIONS.upload} />
       <PageBody className="grid max-w-4xl gap-6">
         <CallFlowSteps current="upload" orgSlug={org.slug} />
         {(waitingCount ?? 0) > 0 && (

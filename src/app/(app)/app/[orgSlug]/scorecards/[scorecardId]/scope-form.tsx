@@ -1,7 +1,6 @@
 "use client";
 
 import { useState, useTransition } from "react";
-import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Plus, X } from "lucide-react";
 import { toast } from "sonner";
@@ -26,7 +25,6 @@ type RuleOption = {
 
 export function ScopeForm({
   orgId,
-  orgSlug,
   scorecardId,
   canEdit,
   isDefault,
@@ -38,7 +36,6 @@ export function ScopeForm({
   initialRuleIds,
 }: {
   orgId: string;
-  orgSlug: string;
   scorecardId: string;
   canEdit: boolean;
   isDefault: boolean;
@@ -118,14 +115,7 @@ export function ScopeForm({
         </div>
         {departments.length === 0 ? (
           <p className="text-muted-foreground text-sm">
-            No departments yet.{" "}
-            <Link
-              href={`/app/${orgSlug}/teams`}
-              className="text-foreground underline-offset-4 hover:underline"
-            >
-              Add them on Teams &amp; departments
-            </Link>
-            .
+            No departments yet, so it applies to every call.
           </p>
         ) : (
           <div className="grid gap-2 sm:grid-cols-2">
@@ -264,13 +254,7 @@ export function ScopeForm({
         <div>
           <h3 className="text-sm font-medium">Compliance checks</h3>
           <p className="text-muted-foreground text-sm">
-            The rules checked on every call this scorecard scores.{" "}
-            <Link
-              href={`/app/${orgSlug}/compliance`}
-              className="text-foreground underline-offset-4 hover:underline"
-            >
-              Manage rules
-            </Link>
+            The rules checked on every call this scorecard scores.
           </p>
         </div>
         <div className="grid gap-2 sm:grid-cols-2">

@@ -181,13 +181,22 @@ export async function AuditStep({
           </ul>
 
           {auditing.length === 0 && (
-            <p className="text-sm">
+            <p className="text-muted-foreground text-sm">
+              Audited calls are listed in the{" "}
               <Link
-                href={`/app/${orgSlug}/reports`}
+                href={`/app/${orgSlug}/calls`}
                 className="text-brand-ink underline-offset-2 hover:underline"
               >
-                See all results in Reports
+                Call library
               </Link>
+              , and agents are ranked on them in the{" "}
+              <Link
+                href={`/app/${orgSlug}/leaderboard`}
+                className="text-brand-ink underline-offset-2 hover:underline"
+              >
+                Leaderboard
+              </Link>
+              .
             </p>
           )}
         </>

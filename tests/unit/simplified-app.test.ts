@@ -3,7 +3,7 @@ import { zipSync, strToU8 } from "fflate";
 
 vi.mock("server-only", () => ({}));
 
-import { isHiddenAppPath, onTheWayPath } from "@/lib/app/hidden";
+import { isHiddenAppPath } from "@/lib/app/hidden";
 import {
   documentType,
   docxText,
@@ -21,6 +21,13 @@ import type { Definition } from "@/lib/scorecards/definition";
 describe("hidden areas", () => {
   it("hides the parked pages and keeps the core ones", () => {
     for (const p of [
+      "agents",
+      "agents/x",
+      "teams",
+      "coaching",
+      "coaching/sessions/x",
+      "evaluations",
+      "compliance",
       "review",
       "alerts",
       "calibration",
@@ -40,26 +47,13 @@ describe("hidden areas", () => {
       "settings/members",
       "settings/billing",
       "reviewer",
-      "coaching",
-      "coaching/sessions/x",
+      "leaderboard",
+      "scorecards",
+      "scorecards/x",
+      "settings/agents",
     ])
       expect(isHiddenAppPath(`/app/acme/${p}`)).toBe(false);
     expect(isHiddenAppPath("/app")).toBe(false);
-  });
-
-  it("shows the placeholder for hidden pages the sidebar links to", () => {
-    expect(onTheWayPath("/app/acme/insights/")).toBe(
-      "/app/acme/on-the-way/insights",
-    );
-    expect(onTheWayPath("/app/acme/analytics")).toBe(
-      "/app/acme/on-the-way/analytics",
-    );
-    // Pages under them, and hidden areas the sidebar doesn't show, still go to the dashboard.
-    expect(onTheWayPath("/app/acme/insights/x")).toBeNull();
-    // Coaching is back: its pages are served, not the placeholder.
-    expect(onTheWayPath("/app/acme/coaching")).toBeNull();
-    expect(onTheWayPath("/app/acme/review")).toBeNull();
-    expect(onTheWayPath("/app/acme/calls")).toBeNull();
   });
 });
 

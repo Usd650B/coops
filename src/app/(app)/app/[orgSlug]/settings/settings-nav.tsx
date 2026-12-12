@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { can, type Permission } from "@/lib/orgs/roles";
+import { isHiddenAppPath } from "@/lib/app/hidden";
 import { cn } from "@/lib/utils";
 import type { OrgRole } from "@/lib/supabase/database.types";
 
@@ -28,27 +29,30 @@ export function SettingsNav({ slug, role }: { slug: string; role: OrgRole }) {
       aria-label="Settings"
       className="flex gap-1 overflow-x-auto lg:flex-col"
     >
-      {ITEMS.filter((i) => !i.permission || can(role, i.permission)).map(
-        (item) => {
-          const href = `/app/${slug}/settings/${item.path}`;
-          const active = pathname.startsWith(href);
-          return (
-            <Link
-              key={item.path}
-              href={href}
-              aria-current={active ? "page" : undefined}
-              className={cn(
-                "rounded-md px-3 py-1.5 text-sm whitespace-nowrap",
-                active
-                  ? "bg-muted text-foreground font-medium"
-                  : "text-muted-foreground hover:text-foreground",
-              )}
-            >
-              {item.label}
-            </Link>
-          );
-        },
-      )}
+      {ITEMS.filter(
+        (i) =>
+          (!i.permission || can(role, i.permission)) &&
+          // Parked settings pages send people to the overview, so they have no tab.
+          !isHiddenAppPath(`/app/${slug}/settings/${i.path}`),
+      ).map((item) => {
+        const href = `/app/${slug}/settings/${item.path}`;
+        const active = pathname.startsWith(href);
+        return (
+          <Link
+            key={item.path}
+            href={href}
+            aria-current={active ? "page" : undefined}
+            className={cn(
+              "rounded-md px-3 py-1.5 text-sm whitespace-nowrap",
+              active
+                ? "bg-muted text-foreground font-medium"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {item.label}
+          </Link>
+        );
+      })}
     </nav>
   );
 }

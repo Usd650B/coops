@@ -1,20 +1,11 @@
 import {
-  Activity,
   BarChart3,
-  Building2,
-  ClipboardCheck,
-  Gauge,
-  GraduationCap,
+  FileStack,
   Headphones,
   LayoutDashboard,
-  ListChecks,
   ListOrdered,
-  MessagesSquare,
-  Network,
-  Plug,
-  ShieldCheck,
-  Upload,
-  UsersRound,
+  Settings,
+  Workflow,
   type LucideIcon,
 } from "lucide-react";
 import type { Permission } from "@/lib/orgs/roles";
@@ -32,95 +23,32 @@ export type NavItem = {
 export type NavSection = { title: string; items: NavItem[] };
 
 /**
- * The application's navigation. Agents (who see only their own calls) get the overview, their
- * calls and their coaching; everything that compares people or sets the standard is for QA.
+ * The application's navigation: operations (what happens to calls each day), intelligence (how
+ * agents and the team are doing) and governance (the standard calls are scored against). Agents,
+ * who see only their own calls, get the overview and their calls.
  */
 export const NAV_SECTIONS: NavSection[] = [
   {
-    title: "Overview",
+    title: "Operations",
     items: [
       {
-        label: "Dashboard",
+        label: "Overview",
         href: (s) => `/app/${s}`,
         icon: LayoutDashboard,
         shortcut: "G D",
-        usesPeriod: true,
-      },
-    ],
-  },
-  {
-    title: "Call auditing",
-    items: [
-      {
-        label: "All calls",
-        href: (s) => `/app/${s}/calls`,
-        icon: Headphones,
-        shortcut: "G C",
       },
       {
-        label: "Upload calls",
+        label: "Audit pipeline",
         href: (s) => `/app/${s}/calls/upload`,
-        icon: Upload,
+        icon: Workflow,
         shortcut: "G U",
         permission: "calls.upload",
       },
       {
-        label: "AI evaluations",
-        href: (s) => `/app/${s}/evaluations`,
-        icon: ClipboardCheck,
-        shortcut: "G E",
-        permission: "calls.view_all",
-        usesPeriod: true,
-      },
-      {
-        label: "QA scorecards",
-        href: (s) => `/app/${s}/scorecards`,
-        icon: ListChecks,
-        shortcut: "G Q",
-        permission: "calls.view_all",
-      },
-      {
-        label: "Compliance",
-        href: (s) => `/app/${s}/compliance`,
-        icon: ShieldCheck,
-        shortcut: "G K",
-        permission: "calls.view_all",
-        usesPeriod: true,
-      },
-    ],
-  },
-  {
-    title: "Performance",
-    items: [
-      {
-        label: "Agent performance",
-        href: (s) => `/app/${s}/agents`,
-        icon: Gauge,
-        shortcut: "G P",
-        permission: "calls.view_all",
-        usesPeriod: true,
-      },
-      {
-        label: "Agent leaderboard",
-        href: (s) => `/app/${s}/leaderboard`,
-        icon: ListOrdered,
-        shortcut: "G L",
-        permission: "calls.view_all",
-      },
-      {
-        label: "Teams & departments",
-        href: (s) => `/app/${s}/teams`,
-        icon: Network,
-        shortcut: "G T",
-        permission: "calls.view_all",
-        usesPeriod: true,
-      },
-      {
-        label: "Coaching",
-        href: (s) => `/app/${s}/coaching`,
-        icon: GraduationCap,
-        shortcut: "G H",
-        usesPeriod: true,
+        label: "Call library",
+        href: (s) => `/app/${s}/calls`,
+        icon: Headphones,
+        shortcut: "G C",
       },
     ],
   },
@@ -128,23 +56,14 @@ export const NAV_SECTIONS: NavSection[] = [
     title: "Intelligence",
     items: [
       {
-        label: "Customer intelligence",
-        href: (s) => `/app/${s}/insights`,
-        icon: MessagesSquare,
-        shortcut: "G I",
+        label: "Leaderboard",
+        href: (s) => `/app/${s}/leaderboard`,
+        icon: ListOrdered,
+        shortcut: "G L",
         permission: "calls.view_all",
-        usesPeriod: true,
       },
       {
-        label: "Service quality insights",
-        href: (s) => `/app/${s}/analytics`,
-        icon: Activity,
-        shortcut: "G A",
-        permission: "calls.view_all",
-        usesPeriod: true,
-      },
-      {
-        label: "Reports & analytics",
+        label: "QA reports",
         href: (s) => `/app/${s}/reports`,
         icon: BarChart3,
         shortcut: "G R",
@@ -154,27 +73,21 @@ export const NAV_SECTIONS: NavSection[] = [
     ],
   },
   {
-    title: "Administration",
+    title: "Governance",
     items: [
       {
-        label: "Team members",
-        href: (s) => `/app/${s}/settings/members`,
-        icon: UsersRound,
-        shortcut: "G M",
+        label: "Scorecard & SOPs",
+        href: (s) => `/app/${s}/scorecards`,
+        icon: FileStack,
+        shortcut: "G Q",
         permission: "calls.view_all",
       },
       {
-        label: "Integrations",
-        href: (s) => `/app/${s}/settings/connections`,
-        icon: Plug,
-        permission: "integrations.manage",
-      },
-      {
-        label: "Company settings",
-        href: (s) => `/app/${s}/settings/organization`,
-        icon: Building2,
+        label: "Settings",
+        href: (s) => `/app/${s}/settings`,
+        icon: Settings,
         shortcut: "G S",
-        permission: "org.manage",
+        permission: "calls.view_all",
       },
     ],
   },
@@ -191,53 +104,22 @@ const SUB_PAGES: {
   label: string;
 }[] = [
   {
-    pattern: /^\/calls\/(?!upload$)[^/]+$/,
-    section: "Call auditing",
-    parent: "All calls",
+    pattern: /^\/calls\/(?!upload$)[^/]+(\/report)?$/,
+    section: "Operations",
+    parent: "Call library",
     label: "Call audit",
   },
   {
-    pattern: /^\/agents\/[^/]+$/,
-    section: "Performance",
-    parent: "Agent performance",
-    label: "Agent profile",
-  },
-  {
     pattern: /^\/scorecards\/[^/]+$/,
-    section: "Call auditing",
-    parent: "QA scorecards",
+    section: "Governance",
+    parent: "Scorecard & SOPs",
     label: "Scorecard",
   },
   {
     pattern: /^\/documents(\/.*)?$/,
-    section: "Call auditing",
-    parent: "QA scorecards",
+    section: "Governance",
+    parent: "Scorecard & SOPs",
     label: "Reference documents",
-  },
-  {
-    pattern: /^\/review$/,
-    section: "Call auditing",
-    parent: "AI evaluations",
-    label: "Human review",
-  },
-  {
-    pattern: /^\/calibration(\/.*)?$/,
-    section: "Call auditing",
-    parent: "AI evaluations",
-    label: "Calibration",
-  },
-  { pattern: /^\/alerts$/, section: "Call auditing", label: "Alerts" },
-  {
-    pattern: /^\/coaching\/sessions\/[^/]+$/,
-    section: "Performance",
-    parent: "Coaching",
-    label: "Coaching session",
-  },
-  {
-    pattern: /^\/coaching\/agents\/[^/]+$/,
-    section: "Performance",
-    parent: "Coaching",
-    label: "Agent coaching",
   },
   {
     pattern: /^\/help$/,
@@ -246,28 +128,38 @@ const SUB_PAGES: {
   },
   {
     pattern: /^\/settings\/account$/,
-    section: "Administration",
+    section: "Governance",
     label: "Your account",
   },
   {
+    pattern: /^\/settings\/members$/,
+    section: "Governance",
+    parent: "Settings",
+    label: "Team members",
+  },
+  {
     pattern: /^\/settings\/agents$/,
-    section: "Administration",
+    section: "Governance",
+    parent: "Settings",
     label: "Agents",
   },
   {
     pattern: /^\/settings\/billing$/,
-    section: "Administration",
+    section: "Governance",
+    parent: "Settings",
     label: "Billing",
   },
   {
-    pattern: /^\/settings\/audit-limits$/,
-    section: "Administration",
-    label: "Audit limits",
+    pattern: /^\/settings\/connections$/,
+    section: "Governance",
+    parent: "Settings",
+    label: "Integrations",
   },
   {
-    pattern: /^\/settings\/vocabulary$/,
-    section: "Administration",
-    label: "Vocabulary",
+    pattern: /^\/settings\/organization$/,
+    section: "Governance",
+    parent: "Settings",
+    label: "Company",
   },
 ];
 

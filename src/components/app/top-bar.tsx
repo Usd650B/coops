@@ -341,12 +341,6 @@ function Notifications({
             </DropdownMenuItem>
           ))
         )}
-        <DropdownMenuSeparator />
-        <DropdownMenuItem asChild>
-          <Link href={`/app/${slug}/alerts`} className="justify-center text-sm">
-            View all alerts
-          </Link>
-        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );

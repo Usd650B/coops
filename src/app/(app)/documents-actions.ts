@@ -99,7 +99,7 @@ export async function uploadReferenceDocument(
     entityId: data.id,
     metadata: { file_type: type, chars: extracted.text.length },
   });
-  revalidatePath(`/app/${ctx.org.slug}/documents`);
+  revalidatePath(`/app/${ctx.org.slug}/scorecards`);
   return {
     ok: true,
     message: extracted.truncated
@@ -179,6 +179,6 @@ async function changeDocument(
     entityType: "reference_document",
     entityId: id,
   });
-  revalidatePath(`/app/${ctx.org.slug}/documents`);
+  revalidatePath(`/app/${ctx.org.slug}/scorecards`);
   return { ok: true, message: success };
 }
