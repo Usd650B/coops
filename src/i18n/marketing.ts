@@ -67,16 +67,17 @@ const en = {
     tryLine: "Try saying",
     jump: "Play from",
   },
-  ugc: {
-    eyebrow: "From the floor",
-    title: "Heard from QA teams using Coops",
-    sub: "Short clips from QA managers, supervisors and agents.",
-    unmute: "Unmute",
-    mute: "Mute",
-    play: "Play",
-    pause: "Pause",
-    devPlaceholder:
-      "Dev-only placeholder: publish real videos (with consent) in /admin/marketing and they'll appear here. This section is hidden in production until then.",
+  orbit: {
+    title: "Callers switch languages mid-sentence. The transcript keeps up.",
+    body: "Swahili, English and Sheng are recognised line by line, and the names your callers use, like M-Pesa, LUKU or NIDA, are added to the vocabulary so they come out right.",
+    langs: ["Kiswahili", "English", "Sheng"],
+    greet: ["Habari", "Hello"],
+  },
+  radar: {
+    title: "Checked as they arrive, all day long.",
+    body: "Each call is scored once it is transcribed. A miss on a critical check raises an alert with the second it happened, so it reaches a supervisor the same day, not at month end.",
+    legend: { pass: "Passed", review: "Needs review", alert: "Critical miss" },
+    misses: ["ID not verified, 0:15", "Fees not stated, 1:12"],
   },
   problem: {
     eyebrow: "The problem",
@@ -128,11 +129,6 @@ const en = {
       { title: "Local payments", body: "Pay with mobile money or card through DPO Pay or Flutterwave." },
       { title: "Quotes in TZS", body: "Ask our sales team for a quote in Tanzanian shillings or US dollars." },
     ],
-  },
-  photos: {
-    eyebrow: "On the floor",
-    title: "Contact-center teams using Coops",
-    devPlaceholder: "Dev-only placeholder: published photos (with consent) from /admin/marketing appear here.",
   },
   testimonials: { eyebrow: "In their words", title: "What QA teams say" },
   industries: {
@@ -269,16 +265,17 @@ const sw: MarketingDict = {
     tryLine: "Jaribu kusema",
     jump: "Cheza kuanzia",
   },
-  ugc: {
-    eyebrow: "Kutoka kituoni",
-    title: "Wanachosema timu za QA zinazotumia Coops",
-    sub: "Video fupi kutoka kwa mameneja wa QA, wasimamizi na mawakala.",
-    unmute: "Washa sauti",
-    mute: "Zima sauti",
-    play: "Cheza",
-    pause: "Simamisha",
-    devPlaceholder:
-      "Kishika-nafasi cha maendeleo tu: chapisha video halisi (zenye ridhaa) kwenye /admin/marketing. Sehemu hii imefichwa kwa umma hadi wakati huo.",
+  orbit: {
+    title: "Wapigaji hubadilisha lugha katikati ya sentensi. Manukuu yanaendana nao.",
+    body: "Kiswahili, Kiingereza na Sheng hutambuliwa mstari kwa mstari, na majina wanayotumia wapigaji, kama M-Pesa, LUKU au NIDA, huongezwa kwenye msamiati ili yaandikwe sahihi.",
+    langs: ["Kiswahili", "English", "Sheng"],
+    greet: ["Habari", "Hello"],
+  },
+  radar: {
+    title: "Hukaguliwa zinapoingia, siku nzima.",
+    body: "Kila simu hupimwa mara tu inaponukuliwa. Kosa kwenye kipengele muhimu huleta tahadhari yenye sekunde lilipotokea, hivyo msimamizi analipata siku hiyo hiyo, si mwisho wa mwezi.",
+    legend: { pass: "Imefaulu", review: "Inahitaji kupitiwa", alert: "Kosa muhimu" },
+    misses: ["Utambulisho haukuthibitishwa, 0:15", "Ada hazikutajwa, 1:12"],
   },
   problem: {
     eyebrow: "Changamoto",
@@ -321,11 +318,6 @@ const sw: MarketingDict = {
       { title: "Malipo ya ndani", body: "Lipa kwa pesa za simu au kadi kupitia DPO Pay au Flutterwave." },
       { title: "Nukuu kwa TZS", body: "Omba timu ya mauzo nukuu kwa shilingi za Kitanzania au dola za Marekani." },
     ],
-  },
-  photos: {
-    eyebrow: "Kituoni",
-    title: "Timu za huduma kwa wateja zinazotumia Coops",
-    devPlaceholder: "Kishika-nafasi cha maendeleo tu: picha zilizochapishwa (zenye ridhaa) kutoka /admin/marketing zitaonekana hapa.",
   },
   testimonials: { eyebrow: "Kwa maneno yao", title: "Wanachosema timu za QA" },
   industries: {

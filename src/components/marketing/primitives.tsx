@@ -96,25 +96,3 @@ export function Lead({
     </p>
   );
 }
-
-/** Dashed box shown only in development where real CMS content will go. */
-export function DevPlaceholder({
-  label,
-  children,
-}: {
-  label: string;
-  children: React.ReactNode;
-}) {
-  if (process.env.NODE_ENV !== "development") return null;
-  return (
-    <div
-      className="border-review/60 bg-review-soft text-review rounded-xl border-2 border-dashed p-6 text-sm"
-      role="note"
-    >
-      <span className="bg-review mb-2 inline-block rounded px-1.5 py-0.5 text-xs text-white">
-        {label}
-      </span>
-      <p>{children}</p>
-    </div>
-  );
-}

@@ -264,14 +264,56 @@
   outline-offset: 4px;
 }
 
-/* Clean WebVTT subtitle styling on vertical UGC clips */
-video.ugc-video::cue {
-  background: rgba(11, 15, 26, 0.8);
-  color: #ffffff;
-  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
-  font-size: 0.75rem;
-  line-height: 1.38;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+/* Landing-page artwork (components/marketing/art.tsx). Reduced motion stops them on a still frame. */
+@keyframes art-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes art-wave {
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  50% {
+    transform: scaleY(1);
+  }
+}
+@keyframes art-fade-a {
+  0%,
+  42%,
+  100% {
+    opacity: 1;
+  }
+  50%,
+  92% {
+    opacity: 0;
+  }
+}
+@keyframes art-fade-b {
+  0%,
+  42%,
+  100% {
+    opacity: 0;
+  }
+  50%,
+  92% {
+    opacity: 1;
+  }
+}
+@keyframes art-blip {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1.8);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(1);
+  }
+  100% {
+    opacity: 0.45;
+    transform: translate(-50%, -50%) scale(1);
+  }
 }
 
 /* Printed pages (call reports) are always light, whatever the screen's theme. */
