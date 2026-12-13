@@ -129,6 +129,7 @@ const SUB_PAGES: {
   {
     pattern: /^\/settings\/account$/,
     section: "Governance",
+    parent: "Settings",
     label: "Your account",
   },
   {
@@ -147,19 +148,19 @@ const SUB_PAGES: {
     pattern: /^\/settings\/billing$/,
     section: "Governance",
     parent: "Settings",
-    label: "Billing",
+    label: "Plan and invoices",
   },
   {
     pattern: /^\/settings\/connections$/,
     section: "Governance",
     parent: "Settings",
-    label: "Integrations",
+    label: "Phone systems",
   },
   {
     pattern: /^\/settings\/organization$/,
     section: "Governance",
     parent: "Settings",
-    label: "Company",
+    label: "General",
   },
 ];
 

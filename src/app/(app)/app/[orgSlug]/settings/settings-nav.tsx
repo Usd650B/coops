@@ -6,10 +6,9 @@ import { usePathname } from "next/navigation";
 import { PanelLeftClose, PanelLeftOpen } from "lucide-react";
 import { can, type Permission } from "@/lib/orgs/roles";
 import { isHiddenAppPath } from "@/lib/app/hidden";
+import { SETTINGS_MENU_COOKIE } from "@/lib/app/settings-menu";
 import { cn } from "@/lib/utils";
 import type { OrgRole } from "@/lib/supabase/database.types";
-
-export const MENU_COOKIE = "coops_settings_menu";
 
 type Item = { label: string; path: string; permission?: Permission };
 const GROUPS: { title: string; items: Item[] }[] = [
@@ -78,7 +77,7 @@ export function SettingsMenu({
   const toggle = () => {
     const next = !open;
     setOpen(next);
-    document.cookie = `${MENU_COOKIE}=${next ? "open" : "closed"}; path=/; max-age=31536000; samesite=lax`;
+    document.cookie = `${SETTINGS_MENU_COOKIE}=${next ? "open" : "closed"}; path=/; max-age=31536000; samesite=lax`;
   };
 
   return (
@@ -158,7 +157,7 @@ export function SettingsTabs({ slug, role }: { slug: string; role: OrgRole }) {
   return (
     <nav
       aria-label="Settings"
-      className="-mx-4 mb-8 overflow-x-auto border-b px-4 sm:-mx-8 sm:px-8 lg:hidden"
+      className="-mx-4 mb-8 [scrollbar-width:none] overflow-x-auto border-b [&::-webkit-scrollbar]:hidden px-4 sm:-mx-8 sm:px-8 lg:hidden"
     >
       <ul className="flex gap-5">
         {items.map((item) => {

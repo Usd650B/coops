@@ -40,7 +40,7 @@ export const VOLUME_BANDS = [
 ] as const;
 
 export const createOrgSchema = z.object({
-  name: z.string().trim().min(2, "Enter your organization's name").max(120),
+  name: z.string().trim().min(2, "Enter your company name").max(120),
   industry: z.enum(
     [
       "bank",

@@ -17,7 +17,7 @@ export default async function MembersPage({ params }: { params: Promise<{ orgSlu
   const [{ data: members }, { data: invites }] = await Promise.all([
     supabase
       .from("org_members")
-      .select("user_id, role, created_at, profile:profiles(full_name, email, avatar_url)")
+      .select("user_id, role, created_at")
       .eq("org_id", org.id)
       .order("created_at"),
     manage
@@ -31,12 +31,18 @@ export default async function MembersPage({ params }: { params: Promise<{ orgSlu
       : Promise.resolve({ data: [] as { id: string; email: string; role: string; expires_at: string }[] }),
   ]);
 
-  type MemberWithProfile = {
-    user_id: string;
-    role: keyof typeof ROLE_LABELS;
-    profile: { full_name: string | null; email: string; avatar_url: string | null } | null;
-  };
-  const rows = (members ?? []) as unknown as MemberWithProfile[];
+  // Members point at auth users, not profiles, so profiles are read separately (RLS lets
+  // members see the profiles of people they share a workspace with).
+  const ids = (members ?? []).map((m) => m.user_id);
+  const { data: people } = ids.length
+    ? await supabase.from("profiles").select("id, full_name, email, avatar_url").in("id", ids)
+    : { data: [] };
+  const byId = new Map((people ?? []).map((p) => [p.id, p]));
+  const rows = (members ?? []).map((m) => ({
+    user_id: m.user_id,
+    role: m.role as keyof typeof ROLE_LABELS,
+    profile: byId.get(m.user_id) ?? null,
+  }));
   const roles = assignableRoles(role);
 
   return (
