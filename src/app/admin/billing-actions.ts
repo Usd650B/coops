@@ -15,7 +15,7 @@ export async function adminIssueInvoices(): Promise<AdminState> {
   const result = await issueMonthlyInvoices();
   await refreshBillingStatuses();
   await audit({ action: "billing.invoices_issued", actorId: user.id, entityType: "billing", metadata: { ...result.period, issued: result.issued } });
-  revalidatePath("/admin/billing");
+  revalidatePath("/admin", "layout");
   return { ok: true, message: `${result.issued} invoice${result.issued === 1 ? "" : "s"} issued for ${result.period.start}.` };
 }
 
@@ -23,7 +23,7 @@ export async function adminRefreshStatuses(): Promise<AdminState> {
   const user = await requireSuperAdmin();
   const { changed } = await refreshBillingStatuses();
   await audit({ action: "billing.statuses_refreshed", actorId: user.id, entityType: "billing", metadata: { changed } });
-  revalidatePath("/admin/billing");
+  revalidatePath("/admin", "layout");
   return { ok: true, message: `${changed} subscription${changed === 1 ? "" : "s"} changed status.` };
 }
 
@@ -64,7 +64,7 @@ export async function adminMarkPaid(_prev: AdminState, fd: FormData): Promise<Ad
     entityId: invoice.id,
     metadata: { note: parsed.data.note },
   });
-  revalidatePath("/admin/billing");
+  revalidatePath("/admin", "layout");
   return { ok: true, message: "Payment recorded." };
 }
 
@@ -95,6 +95,6 @@ export async function adminVoidInvoice(_prev: AdminState, fd: FormData): Promise
     entityId: invoice.id,
     metadata: { reason: parsed.data.reason },
   });
-  revalidatePath("/admin/billing");
+  revalidatePath("/admin", "layout");
   return { ok: true, message: "Invoice voided." };
 }

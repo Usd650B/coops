@@ -1,39 +1,53 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import { Logo } from "@/components/brand/logo";
+import { AdminSidebar, AdminTopNav } from "@/components/admin/admin-nav";
 import { requireSuperAdmin } from "@/lib/admin/guard";
+import { getProfile } from "@/lib/auth/session";
+import { createAdminClient } from "@/lib/supabase/admin";
 
-export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
+export const metadata: Metadata = {
+  title: { template: "%s · Coops admin", default: "Coops admin" },
+  robots: { index: false, follow: false },
+};
 
-const NAV = [
-  { href: "/admin/workspaces", label: "Workspaces" },
-  { href: "/admin/marketing", label: "UGC" },
-  { href: "/admin/testimonials", label: "Testimonials" },
-  { href: "/admin/pricing", label: "Pricing" },
-  { href: "/admin/billing", label: "Billing" },
-  { href: "/admin/demo-requests", label: "Sales enquiries" },
-];
+export default async function AdminLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
+  const user = await requireSuperAdmin();
+  const db = createAdminClient();
+  const [profile, enquiries, overdue] = await Promise.all([
+    getProfile(),
+    db
+      .from("demo_requests")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "new"),
+    db
+      .from("invoices")
+      .select("id", { count: "exact", head: true })
+      .eq("status", "open")
+      .lt("due_at", new Date().toISOString()),
+  ]);
+  const counts = {
+    enquiries: enquiries.count ?? 0,
+    overdue: overdue.count ?? 0,
+  };
 
-export default async function AdminLayout({ children }: { children: React.ReactNode }) {
-  await requireSuperAdmin();
   return (
-    <div className="min-h-dvh">
-      <header className="bg-card border-b">
-        <div className="mx-auto flex max-w-6xl flex-wrap items-center gap-x-6 gap-y-2 px-6 py-3">
-          <Link href="/" className="flex items-center gap-2">
-            <Logo />
-            <span className="text-muted-foreground font-mono text-xs uppercase">Admin</span>
-          </Link>
-          <nav aria-label="Admin" className="flex flex-wrap gap-1 text-sm">
-            {NAV.map((n) => (
-              <Link key={n.href} href={n.href} className="hover:bg-muted rounded-md px-3 py-1.5">
-                {n.label}
-              </Link>
-            ))}
-          </nav>
-        </div>
-      </header>
-      <div className="mx-auto max-w-6xl px-6 py-8">{children}</div>
+    <div className="flex min-h-dvh">
+      <AdminSidebar
+        counts={counts}
+        user={{
+          name: profile?.full_name ?? null,
+          email: profile?.email ?? user.email ?? "",
+        }}
+      />
+      <div className="min-w-0 flex-1">
+        <AdminTopNav counts={counts} />
+        <main className="mx-auto grid max-w-[1180px] gap-8 px-4 py-8 sm:px-8 lg:py-10">
+          {children}
+        </main>
+      </div>
     </div>
   );
 }

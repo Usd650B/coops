@@ -580,7 +580,16 @@ built into the existing product. Decisions taken with the user:
       the browser: search, every filter, sorting, the old link, selection and the bulk bar, the dialogs
       opening fresh and closing cleanly, and the page at 558px and 1440px wide.
 
-### Onboarding, admin workspaces and settings (2026-12-13)
+### Super-admin dashboard (2026-12-13)
+
+- `/admin` has a sidebar (Overview; Customers: Workspaces, Billing; Sales: Enquiries; Website: Pricing, Testimonials) with counts for new enquiries and overdue invoices, and a tab row below `lg`.
+- New Overview: headline numbers, a "Needs attention" list, weekly sign-ups for 12 weeks and the newest workspaces.
+- Workspaces is a searchable, filterable table; `/admin/workspaces/[id]` shows onboarding answers, team, billing and invoices.
+- Billing, Enquiries (status tabs), Pricing and Testimonials use the same header, panels, tables and status pills (`src/components/admin`).
+- The UGC admin page, its form, upload helper and actions are removed: the landing page no longer shows UGC (the `ugc_assets` table is untouched).
+- Every admin page that reads with the service key calls `requireSuperAdmin()` itself, because a layout's check does not re-run on client navigation.
+
+## Onboarding, admin workspaces and settings (2026-12-13)
 
 - New users set up their workspace in three steps at `/onboarding`: company (name, industry, country, their role), team (agents, QA analysts, supervisors, calls a month) and how they work (caller languages, where recordings come from, share of calls reviewed by hand, what they want first). Answers are kept in React state so Back and server errors lose nothing; each step is checked with the same zod rules the server uses (`lib/validation/org`).
 - Stored on `organizations` (migration `20261213000100_workspace_profile`, all columns optional; `onboarded_at` marks a finished onboarding). Workspaces made before this have no answers and are not sent back through onboarding.

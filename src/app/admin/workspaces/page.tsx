@@ -1,47 +1,65 @@
+import Link from "next/link";
+import { Search } from "lucide-react";
+import { TBody, TD, TH, THead, TR, Table } from "@/components/app/data-table";
+import {
+  AdminHeader,
+  PLAN_TONE,
+  StatusPill,
+  adminDate,
+  countryName,
+  volumeLabel,
+} from "@/components/admin/ui";
+import { Input } from "@/components/ui/input";
+import { SUBSCRIPTION_LABEL } from "@/lib/billing/format";
 import { requireSuperAdmin } from "@/lib/admin/guard";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { Badge } from "@/components/ui/badge";
-import {
-  callSourceLabel,
-  COUNTRIES,
-  industryLabel,
-  languageLabels,
-  primaryGoalLabel,
-  qaCoverageLabel,
-  VOLUME_BANDS,
-} from "@/lib/validation/org";
+import { cn } from "@/lib/utils";
+import { industryLabel } from "@/lib/validation/org";
 
 export const metadata = { title: "Workspaces" };
 
-const DAY = 86_400_000;
-const dateFmt = new Intl.DateTimeFormat("en-GB", {
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-});
-const countryName = (c: string) =>
-  COUNTRIES.find((x) => x.value === c)?.label ?? c;
-const volumeLabel = (n: number) =>
-  VOLUME_BANDS.find((b) => Number(b.value) === n)?.label ??
-  `${n.toLocaleString("en-GB")} a month`;
+const SHOW = [
+  { value: "all", label: "All" },
+  { value: "answered", label: "Answered onboarding" },
+  { value: "no-answers", label: "No answers" },
+] as const;
+type Show = (typeof SHOW)[number]["value"];
 
-/** Every customer workspace with what its creator told us during onboarding. */
-export default async function AdminWorkspacesPage() {
+/** Every customer workspace, with search and a filter on onboarding answers. */
+export default async function AdminWorkspacesPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; show?: string }>;
+}) {
   await requireSuperAdmin();
+  const sp = await searchParams;
+  const q = (sp.q ?? "").trim().toLowerCase();
+  const show: Show = SHOW.some((s) => s.value === sp.show)
+    ? (sp.show as Show)
+    : "all";
+
   const db = createAdminClient();
-  const [{ data: orgs, error }, { data: members }] = await Promise.all([
-    db
-      .from("organizations")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(300),
-    db.from("org_members").select("org_id, user_id, role"),
-  ]);
-  const ownerIds = [
-    ...new Set(
-      (members ?? []).filter((m) => m.role === "owner").map((m) => m.user_id),
-    ),
-  ];
+  const [{ data: orgs, error }, { data: members }, { data: subs }] =
+    await Promise.all([
+      db
+        .from("organizations")
+        .select(
+          "id, name, slug, industry, country, agent_count, qa_analyst_count, expected_monthly_calls, onboarded_at, created_at",
+        )
+        .order("created_at", { ascending: false })
+        .limit(500),
+      db.from("org_members").select("org_id, user_id, role"),
+      db.from("subscriptions").select("org_id, status"),
+    ]);
+
+  const owner = new Map<string, string>();
+  const memberCount = new Map<string, number>();
+  for (const m of members ?? []) {
+    memberCount.set(m.org_id, (memberCount.get(m.org_id) ?? 0) + 1);
+    if (m.role === "owner" && !owner.has(m.org_id))
+      owner.set(m.org_id, m.user_id);
+  }
+  const ownerIds = [...new Set(owner.values())];
   const { data: people } = ownerIds.length
     ? await db
         .from("profiles")
@@ -49,130 +67,173 @@ export default async function AdminWorkspacesPage() {
         .in("id", ownerIds)
     : { data: [] };
   const person = new Map((people ?? []).map((p) => [p.id, p]));
-  const memberCount = new Map<string, number>();
-  const owner = new Map<string, string>();
-  for (const m of members ?? []) {
-    memberCount.set(m.org_id, (memberCount.get(m.org_id) ?? 0) + 1);
-    if (m.role === "owner" && !owner.has(m.org_id))
-      owner.set(m.org_id, m.user_id);
-  }
+  const plan = new Map((subs ?? []).map((s) => [s.org_id, s.status]));
 
-  const list = orgs ?? [];
-  const now = Date.now();
-  const thisWeek = list.filter(
-    (o) => now - new Date(o.created_at).getTime() < 7 * DAY,
-  ).length;
-  const onboarded = list.filter((o) => o.onboarded_at).length;
-  const agents = list.reduce((n, o) => n + (o.agent_count ?? 0), 0);
+  const all = (orgs ?? []).map((o) => ({
+    ...o,
+    owner: person.get(owner.get(o.id) ?? "") ?? null,
+  }));
+  const counts: Record<Show, number> = {
+    all: all.length,
+    answered: all.filter((o) => o.onboarded_at).length,
+    "no-answers": all.filter((o) => !o.onboarded_at).length,
+  };
+  const rows = all.filter((o) => {
+    if (show === "answered" && !o.onboarded_at) return false;
+    if (show === "no-answers" && o.onboarded_at) return false;
+    if (!q) return true;
+    return [o.name, o.slug, o.owner?.email, o.owner?.full_name]
+      .filter(Boolean)
+      .some((v) => v!.toLowerCase().includes(q));
+  });
+  const hrefFor = (next: Show) => {
+    const p = new URLSearchParams();
+    if (next !== "all") p.set("show", next);
+    if (q) p.set("q", q);
+    const s = p.toString();
+    return `/admin/workspaces${s ? `?${s}` : ""}`;
+  };
 
   return (
-    <div className="grid gap-8">
-      <div className="grid gap-1">
-        <h1 className="font-serif text-[2rem] leading-tight tracking-[-0.035em]">
-          Workspaces
-        </h1>
-        <p className="text-muted-foreground text-sm">
-          Every customer workspace, newest first, with the answers its creator
-          gave while setting it up.
-        </p>
+    <>
+      <AdminHeader
+        title="Workspaces"
+        description="Every customer workspace, newest first. Open one to see its onboarding answers, team and billing."
+      />
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <nav
+          aria-label="Filter workspaces"
+          className="bg-muted/60 inline-flex rounded-lg p-0.5"
+        >
+          {SHOW.map((s) => (
+            <Link
+              key={s.value}
+              href={hrefFor(s.value)}
+              aria-current={show === s.value ? "page" : undefined}
+              className={cn(
+                "rounded-md px-3 py-1.5 text-sm whitespace-nowrap transition-colors",
+                show === s.value
+                  ? "bg-card text-foreground font-medium shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {s.label}
+              <span className="text-muted-foreground ml-1.5 tabular-nums">
+                {counts[s.value]}
+              </span>
+            </Link>
+          ))}
+        </nav>
+        <form role="search" className="relative w-full sm:w-72">
+          {show !== "all" && <input type="hidden" name="show" value={show} />}
+          <Search
+            aria-hidden
+            className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2"
+          />
+          <Input
+            type="search"
+            name="q"
+            defaultValue={sp.q ?? ""}
+            placeholder="Search name or owner email"
+            aria-label="Search workspaces"
+            className="pl-8"
+          />
+        </form>
       </div>
+
       {error && <p className="text-alert text-sm">{error.message}</p>}
 
-      <dl className="bg-card grid grid-cols-2 overflow-hidden rounded-xl border sm:grid-cols-4">
-        {[
-          ["Workspaces", list.length],
-          ["New in the last 7 days", thisWeek],
-          ["Finished onboarding", onboarded],
-          ["Agents they reported", agents],
-        ].map(([label, value]) => (
-          <div
-            key={label}
-            className="border-r border-b px-5 py-4 last:border-r-0 sm:border-b-0"
-          >
-            <dt className="text-muted-foreground text-sm">{label}</dt>
-            <dd className="mt-1 font-serif text-[2rem] leading-none tracking-[-0.04em] tabular-nums">
-              {Number(value).toLocaleString("en-GB")}
-            </dd>
-          </div>
-        ))}
-      </dl>
-
-      {list.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No workspaces yet.</p>
+      {rows.length === 0 ? (
+        <div className="bg-card text-muted-foreground rounded-xl border px-6 py-12 text-center text-sm">
+          {q
+            ? `No workspace matches “${sp.q}”.`
+            : "No workspaces in this view yet."}
+        </div>
       ) : (
-        <ul className="grid gap-3">
-          {list.map((o) => {
-            const ownerProfile = person.get(owner.get(o.id) ?? "");
-            const facts: [string, string | null][] = [
-              ["Industry", industryLabel(o.industry)],
-              ["Country", countryName(o.country)],
-              ["Agents", o.agent_count?.toLocaleString("en-GB") ?? null],
-              [
-                "QA analysts",
-                o.qa_analyst_count?.toLocaleString("en-GB") ?? null,
-              ],
-              [
-                "Supervisors",
-                o.supervisor_count?.toLocaleString("en-GB") ?? null,
-              ],
-              ["Calls", volumeLabel(o.expected_monthly_calls)],
-              [
-                "Languages",
-                languageLabels(o.call_languages).join(", ") || null,
-              ],
-              ["Recordings", callSourceLabel(o.call_source)],
-              ["Reviewed by hand", qaCoverageLabel(o.qa_coverage)],
-              ["Wants first", primaryGoalLabel(o.primary_goal)],
-            ];
-            return (
-              <li
-                key={o.id}
-                className="bg-card grid gap-4 rounded-xl border p-5"
-              >
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <span className="text-base font-medium">{o.name}</span>
-                  {o.onboarded_at ? (
-                    <Badge variant="outline">Onboarded</Badge>
-                  ) : (
-                    <Badge variant="secondary">No onboarding answers</Badge>
-                  )}
-                  <span className="text-muted-foreground ml-auto text-sm">
-                    Created {dateFmt.format(new Date(o.created_at))}
-                  </span>
-                </div>
-                <p className="text-muted-foreground text-sm">
-                  {ownerProfile ? (
-                    <>
-                      Owner {ownerProfile.full_name || ownerProfile.email}
-                      {o.contact_role ? `, ${o.contact_role}` : ""}
-                      {" — "}
-                      <a
-                        className="text-brand-ink underline-offset-2 hover:underline"
-                        href={`mailto:${ownerProfile.email}`}
-                      >
-                        {ownerProfile.email}
-                      </a>
-                    </>
-                  ) : (
-                    "No owner found"
-                  )}
-                  {`. ${memberCount.get(o.id) ?? 0} ${memberCount.get(o.id) === 1 ? "member" : "members"}.`}
-                </p>
-                <dl className="grid grid-cols-2 gap-x-6 gap-y-3 border-t pt-4 text-sm sm:grid-cols-3 lg:grid-cols-5">
-                  {facts.map(([label, value]) => (
-                    <div key={label} className="grid gap-0.5">
-                      <dt className="text-muted-foreground">{label}</dt>
-                      <dd className={value ? "" : "text-muted-foreground"}>
-                        {value ?? "Not given"}
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              </li>
-            );
-          })}
-        </ul>
+        <Table label="Workspaces">
+          <THead>
+            <tr>
+              <TH>Workspace</TH>
+              <TH>Owner</TH>
+              <TH align="right">Agents</TH>
+              <TH align="right">QA analysts</TH>
+              <TH>Calls a month</TH>
+              <TH>Plan</TH>
+              <TH>Onboarding</TH>
+              <TH align="right">Created</TH>
+            </tr>
+          </THead>
+          <TBody>
+            {rows.map((o) => {
+              const status = plan.get(o.id) ?? "pilot";
+              const members = memberCount.get(o.id) ?? 0;
+              return (
+                <TR key={o.id}>
+                  <TD className="max-w-64">
+                    <Link
+                      href={`/admin/workspaces/${o.id}`}
+                      className="block truncate font-medium underline-offset-2 hover:underline"
+                    >
+                      {o.name}
+                    </Link>
+                    <span className="text-muted-foreground block truncate text-xs">
+                      {[industryLabel(o.industry), countryName(o.country)]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </span>
+                  </TD>
+                  <TD className="max-w-56">
+                    {o.owner ? (
+                      <>
+                        <span className="block truncate">
+                          {o.owner.full_name || o.owner.email}
+                        </span>
+                        <span className="text-muted-foreground block truncate text-xs">
+                          {members} {members === 1 ? "member" : "members"}
+                        </span>
+                      </>
+                    ) : (
+                      <span className="text-muted-foreground">No owner</span>
+                    )}
+                  </TD>
+                  <TD align="right">
+                    {o.agent_count?.toLocaleString("en") ?? (
+                      <span className="text-muted-foreground">–</span>
+                    )}
+                  </TD>
+                  <TD align="right">
+                    {o.qa_analyst_count?.toLocaleString("en") ?? (
+                      <span className="text-muted-foreground">–</span>
+                    )}
+                  </TD>
+                  <TD className="whitespace-nowrap">
+                    {volumeLabel(o.expected_monthly_calls)}
+                  </TD>
+                  <TD>
+                    <StatusPill tone={PLAN_TONE[status]}>
+                      {SUBSCRIPTION_LABEL[status]}
+                    </StatusPill>
+                  </TD>
+                  <TD>
+                    {o.onboarded_at ? (
+                      <StatusPill tone="pass">Answered</StatusPill>
+                    ) : (
+                      <StatusPill tone="neutral">No answers</StatusPill>
+                    )}
+                  </TD>
+                  <TD
+                    align="right"
+                    className="text-muted-foreground whitespace-nowrap"
+                  >
+                    {adminDate(o.created_at)}
+                  </TD>
+                </TR>
+              );
+            })}
+          </TBody>
+        </Table>
       )}
-    </div>
+    </>
   );
 }

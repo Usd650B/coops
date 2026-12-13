@@ -52,30 +52,31 @@ export function PricingForm({ settings, tiers }: { settings: PricingSettingsRow;
   );
 
   return (
-    <form action={action} className="grid gap-8">
+    <form action={action} className="grid gap-6">
       <FormMessage message={state?.message} ok={state?.ok} />
-      <section className="bg-card grid gap-5 rounded-xl border p-6 sm:grid-cols-3 lg:grid-cols-5">
-        {setting("free_pilot_calls", "Free pilot calls")}
-        {setting("monthly_minimum_usd", "Monthly minimum (USD)", "0.01")}
-        {setting("annual_discount_pct", "Annual discount (%)", "0.1")}
-        {setting("usd_to_tzs", "USD → TZS rate", "0.01")}
-        {setting("calculator_max_calls", "Calculator max calls")}
-      </section>
+      <Block title="Plan basics" description="The free pilot, the smallest monthly bill and the annual discount.">
+        <div className="grid gap-5 sm:grid-cols-3 lg:grid-cols-5">
+          {setting("free_pilot_calls", "Free pilot calls")}
+          {setting("monthly_minimum_usd", "Monthly minimum (USD)", "0.01")}
+          {setting("annual_discount_pct", "Annual discount (%)", "0.1")}
+          {setting("usd_to_tzs", "USD to TZS rate", "0.01")}
+          {setting("calculator_max_calls", "Calculator max calls")}
+        </div>
+      </Block>
 
-      <section className="bg-card grid gap-5 rounded-xl border p-6 sm:grid-cols-2 lg:grid-cols-4">
-        <h2 className="font-medium sm:col-span-2 lg:col-span-4">Invoices</h2>
-        {setting("invoice_due_days", "Due after (days)")}
-        {setting("suspend_after_days", "Pause auditing when overdue (days)")}
-        <Field name="tax_label" label="Tax name" value={taxLabel} maxLength={20} onChange={(e) => setTaxLabel(e.target.value)} />
-        {setting("tax_pct", "Tax (%), 0 for none", "0.01")}
-      </section>
+      <Block title="Invoices" description="When invoices are due, when auditing pauses, and tax.">
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {setting("invoice_due_days", "Due after (days)")}
+          {setting("suspend_after_days", "Pause auditing when overdue (days)")}
+          <Field name="tax_label" label="Tax name" value={taxLabel} maxLength={20} onChange={(e) => setTaxLabel(e.target.value)} />
+          {setting("tax_pct", "Tax (%), 0 for none", "0.01")}
+        </div>
+      </Block>
 
-      <section className="bg-card rounded-xl border p-6">
-        <h2 className="font-medium">Volume tiers</h2>
-        <p className="text-muted-foreground mt-1 text-sm">The whole month’s volume is billed at the tier it falls in. Each tier runs from its start to the next tier’s start.</p>
-        <div className="mt-4 grid gap-2">
+      <Block title="Volume tiers" description="The whole month's volume is billed at the tier it falls in. Each tier runs from its start to the next tier's start.">
+        <div className="grid max-w-xl gap-2">
           <div className="text-muted-foreground grid grid-cols-[1fr_1fr_2.5rem] gap-2 text-xs">
-            <span>From (calls / month)</span>
+            <span>From (calls a month)</span>
             <span>USD per call</span>
           </div>
           {rows.map((r, i) => (
@@ -91,35 +92,54 @@ export function PricingForm({ settings, tiers }: { settings: PricingSettingsRow;
             <Plus /> Add tier
           </Button>
         </div>
-      </section>
+      </Block>
 
       {preview && (
-        <section className="bg-card rounded-xl border p-6">
-          <h2 className="font-medium">Preview</h2>
-          <table className="mt-3 w-full text-sm">
-            <thead className="text-muted-foreground text-left text-xs">
-              <tr>
-                <th className="py-1 font-normal">Calls</th>
-                <th className="py-1 font-normal">Monthly</th>
-                <th className="py-1 font-normal">Annual (per month)</th>
-                <th className="py-1 font-normal">TZS / month</th>
-              </tr>
-            </thead>
-            <tbody className="font-mono">
-              {preview.map(({ calls, q, rate }) => (
-                <tr key={calls} className="border-t">
-                  <td className="py-1.5">{calls.toLocaleString("en-US")}</td>
-                  <td>{formatUsd(q.monthlyUsd)}{q.minimumApplied ? " (min)" : ""}</td>
-                  <td>{formatUsd(q.annualMonthlyUsd)}</td>
-                  <td>{formatTzs(q.monthlyUsd, rate)}</td>
+        <Block title="Preview" description="What a customer would pay at these volumes, using the same calculator as the landing page.">
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead className="text-muted-foreground text-left text-xs">
+                <tr>
+                  <th className="py-1.5 pr-4 font-medium">Calls a month</th>
+                  <th className="py-1.5 pr-4 text-right font-medium">Monthly</th>
+                  <th className="py-1.5 pr-4 text-right font-medium">Annual, per month</th>
+                  <th className="py-1.5 text-right font-medium">TZS a month</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
-        </section>
+              </thead>
+              <tbody className="divide-y border-t tabular-nums">
+                {preview.map(({ calls, q, rate }) => (
+                  <tr key={calls}>
+                    <td className="py-2 pr-4">{calls.toLocaleString("en-US")}</td>
+                    <td className="py-2 pr-4 text-right">
+                      {formatUsd(q.monthlyUsd)}
+                      {q.minimumApplied && <span className="text-muted-foreground"> (minimum)</span>}
+                    </td>
+                    <td className="py-2 pr-4 text-right">{formatUsd(q.annualMonthlyUsd)}</td>
+                    <td className="py-2 text-right">{formatTzs(q.monthlyUsd, rate)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Block>
       )}
 
-      <SubmitButton className="sm:w-auto sm:justify-self-start">Save and publish pricing</SubmitButton>
+      <div className="bg-background/95 sticky bottom-0 -mx-4 flex items-center justify-end gap-3 border-t px-4 py-3 backdrop-blur sm:-mx-8 sm:px-8">
+        <p className="text-muted-foreground mr-auto text-sm">Saving updates the landing page and the next invoices.</p>
+        <SubmitButton className="w-auto">Save and publish pricing</SubmitButton>
+      </div>
     </form>
+  );
+}
+
+function Block({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
+  return (
+    <section className="bg-card overflow-hidden rounded-xl border">
+      <div className="border-b px-6 py-4">
+        <h2 className="text-[0.9375rem] font-medium">{title}</h2>
+        <p className="text-muted-foreground mt-0.5 text-sm">{description}</p>
+      </div>
+      <div className="px-6 py-5">{children}</div>
+    </section>
   );
 }

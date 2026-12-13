@@ -25,7 +25,7 @@ export function BillingRunButtons({ periodLabel }: { periodLabel: string }) {
       </div>
       <p className="text-muted-foreground text-xs">
         Both also run on schedule: invoices on the 1st at 01:00, statuses daily at 07:00 (East Africa Time). Issuing
-        twice is safe: an organization gets one invoice per month.
+        twice is safe: a workspace gets one invoice per month.
       </p>
     </div>
   );

@@ -11,89 +11,6 @@ function revalidateMarketing() {
   revalidatePath("/sw");
 }
 
-// ---------------------------------------------------------------- UGC
-
-export async function saveUgc(_prev: AdminState, fd: FormData): Promise<AdminState> {
-  const user = await requireSuperAdmin();
-  const kind = fd.get("kind") === "photo" ? "photo" : "video";
-  const videoSource = str(fd, "video_source") as "mux" | "cloudflare" | "storage" | null;
-  const row = {
-    kind,
-    title: str(fd, "title") ?? "",
-    person_name: str(fd, "person_name"),
-    person_role: str(fd, "person_role"),
-    company: str(fd, "company"),
-    video_source: kind === "video" ? videoSource : null,
-    playback_id: kind === "video" && videoSource !== "storage" ? str(fd, "playback_id") : null,
-    cloudflare_customer_code: videoSource === "cloudflare" ? str(fd, "cloudflare_customer_code") : null,
-    storage_path: str(fd, "storage_path"),
-    poster_path: str(fd, "poster_path"),
-    captions_path: str(fd, "captions_path"),
-    alt_text: str(fd, "alt_text"),
-    width: num(fd, "width"),
-    height: num(fd, "height"),
-    blur_data_url: str(fd, "blur_data_url"),
-    consent_confirmed: bool(fd, "consent_confirmed"),
-    consent_note: str(fd, "consent_note"),
-    published: bool(fd, "published"),
-    sort_order: num(fd, "sort_order") ?? 0,
-  } as const;
-  if (!row.title) return { ok: false, message: "Title is required." };
-
-  const supabase = await createClient();
-  const { data, error } = await supabase.from("ugc_assets").insert({ ...row, created_by: user.id }).select("id").single();
-  if (error) return { ok: false, message: friendlyDbError(error.message) };
-  await audit({ action: "marketing.ugc_created", actorId: user.id, entityType: "ugc_asset", entityId: data.id, metadata: { kind, published: row.published } });
-  revalidateMarketing();
-  revalidatePath("/admin/marketing");
-  return { ok: true, message: "Saved." };
-}
-
-export async function setUgcPublished(fd: FormData) {
-  const user = await requireSuperAdmin();
-  const id = String(fd.get("id"));
-  const published = fd.get("published") === "true";
-  const supabase = await createClient();
-  const { error } = await supabase.from("ugc_assets").update({ published }).eq("id", id);
-  if (!error) {
-    await audit({ action: published ? "marketing.ugc_published" : "marketing.ugc_unpublished", actorId: user.id, entityType: "ugc_asset", entityId: id });
-    revalidateMarketing();
-  }
-  revalidatePath("/admin/marketing");
-}
-
-export async function setUgcConsent(fd: FormData) {
-  const user = await requireSuperAdmin();
-  const id = String(fd.get("id"));
-  const consent = fd.get("consent") === "true";
-  const supabase = await createClient();
-  // Withdrawing consent also unpublishes.
-  const { error } = await supabase
-    .from("ugc_assets")
-    .update(consent ? { consent_confirmed: true } : { consent_confirmed: false, published: false })
-    .eq("id", id);
-  if (!error) {
-    await audit({ action: consent ? "marketing.ugc_consent_confirmed" : "marketing.ugc_consent_withdrawn", actorId: user.id, entityType: "ugc_asset", entityId: id });
-    revalidateMarketing();
-  }
-  revalidatePath("/admin/marketing");
-}
-
-export async function deleteUgc(fd: FormData) {
-  const user = await requireSuperAdmin();
-  const id = String(fd.get("id"));
-  const supabase = await createClient();
-  const { data } = await supabase.from("ugc_assets").select("storage_path, poster_path, captions_path").eq("id", id).single();
-  const { error } = await supabase.from("ugc_assets").delete().eq("id", id);
-  if (!error) {
-    const files = [data?.storage_path, data?.poster_path, data?.captions_path].filter((p): p is string => !!p);
-    if (files.length) await supabase.storage.from("marketing").remove(files);
-    await audit({ action: "marketing.ugc_deleted", actorId: user.id, entityType: "ugc_asset", entityId: id });
-    revalidateMarketing();
-  }
-  revalidatePath("/admin/marketing");
-}
-
 // ---------------------------------------------------------------- Testimonials
 
 export async function saveTestimonial(_prev: AdminState, fd: FormData): Promise<AdminState> {
@@ -203,5 +120,5 @@ export async function setDemoStatus(fd: FormData) {
   if (!["new", "contacted", "closed"].includes(status)) return;
   const supabase = await createClient();
   await supabase.from("demo_requests").update({ status: status as "new" | "contacted" | "closed" }).eq("id", String(fd.get("id")));
-  revalidatePath("/admin/demo-requests");
+  revalidatePath("/admin", "layout");
 }
