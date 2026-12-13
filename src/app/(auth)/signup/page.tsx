@@ -14,7 +14,7 @@ export default async function SignupPage({ searchParams }: { searchParams: Promi
     <div className="grid gap-6">
       <div className="grid gap-2">
         <h1 className="font-serif text-4xl leading-[1.05]">
-          Score your first <em>50 calls</em> free
+          Score your first 50 calls free
         </h1>
         <p className="text-muted-foreground">No card needed. Set up takes about ten minutes.</p>
       </div>
