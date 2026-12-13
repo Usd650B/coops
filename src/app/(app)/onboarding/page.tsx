@@ -5,31 +5,40 @@ import { getMemberships, getProfile, requireUser } from "@/lib/auth/session";
 import { Logo } from "@/components/brand/logo";
 import { CreateOrgForm } from "./create-org-form";
 
-export const metadata: Metadata = { title: "Set up your organization" };
+export const metadata: Metadata = { title: "Set up your workspace" };
 
-export default async function OnboardingPage({ searchParams }: { searchParams: Promise<{ new?: string }> }) {
+export default async function OnboardingPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ new?: string }>;
+}) {
   await requireUser();
-  const [{ new: isNew }, memberships, profile] = await Promise.all([searchParams, getMemberships(), getProfile()]);
+  const [{ new: isNew }, memberships, profile] = await Promise.all([
+    searchParams,
+    getMemberships(),
+    getProfile(),
+  ]);
   if (memberships.length > 0 && !isNew) redirect("/app");
 
   const firstName = profile?.full_name?.split(" ")[0];
   return (
-    <div className="min-h-dvh px-6 py-8 sm:px-10">
-      <header className="mx-auto flex max-w-3xl items-center justify-between">
+    <div className="flex min-h-dvh flex-col px-6 py-8">
+      <header className="mx-auto flex w-full max-w-xl items-center justify-between">
         <Logo />
         {memberships.length > 0 && (
-          <Link href="/app" className="text-muted-foreground hover:text-foreground text-sm">
+          <Link
+            href="/app"
+            className="text-muted-foreground hover:text-foreground text-sm"
+          >
             Cancel
           </Link>
         )}
       </header>
-      <main className="mx-auto mt-12 grid max-w-xl gap-8">
-        <div className="grid gap-2">
-          <h1 className="font-serif text-[length:var(--text-h2)] leading-[1.08]">
-            {firstName ? `Karibu, ${firstName}.` : "Karibu."} Let&apos;s set up your <em>contact center</em>.
-          </h1>
-          <p className="text-muted-foreground">One short form, then you go straight to your dashboard.</p>
-        </div>
+      <main className="mx-auto w-full max-w-xl py-12 sm:py-16">
+        <h1 className="text-muted-foreground mb-8 text-sm">
+          {firstName ? `Karibu, ${firstName}. ` : "Karibu. "}Set up your
+          workspace in three short steps.
+        </h1>
         <CreateOrgForm />
       </main>
     </div>

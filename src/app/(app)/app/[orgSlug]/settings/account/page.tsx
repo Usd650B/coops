@@ -1,8 +1,16 @@
 import { createClient } from "@/lib/supabase/server";
 import { getProfile, getUser } from "@/lib/auth/session";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Panel,
+  PanelDescription,
+  PanelHeader,
+  PanelTitle,
+  SettingsHeader,
+} from "@/components/app/settings-panel";
 import { ChangePasswordForm } from "./change-password-form";
 import { ProfileForm } from "./profile-form";
+
+export const metadata = { title: "Your account" };
 
 export default async function AccountPage() {
   const [user, profile] = await Promise.all([getUser(), getProfile()]);
@@ -16,52 +24,68 @@ export default async function AccountPage() {
     .order("created_at", { ascending: false })
     .limit(8);
 
-  const hasPassword = user?.identities?.some((i) => i.provider === "email") ?? false;
+  const hasPassword =
+    user?.identities?.some((i) => i.provider === "email") ?? false;
 
   return (
-    <div className="grid gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Profile</CardTitle>
-          <CardDescription>{profile?.email}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ProfileForm fullName={profile?.full_name ?? ""} locale={profile?.locale ?? "en"} />
-        </CardContent>
-      </Card>
+    <>
+      <SettingsHeader
+        title="Your account"
+        description="Your profile, password and recent sign-ins. These apply in every workspace you belong to."
+      />
+      <div className="grid gap-8">
+        <ProfileForm
+          fullName={profile?.full_name ?? ""}
+          email={profile?.email ?? user?.email ?? ""}
+          locale={profile?.locale ?? "en"}
+        />
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Password</CardTitle>
-          <CardDescription>
-            {hasPassword ? "Changing your password signs you out on other devices." : "You sign in with Google. Use “Forgot password” on the login page to add a password."}
-          </CardDescription>
-        </CardHeader>
-        {hasPassword && (
-          <CardContent>
-            <ChangePasswordForm />
-          </CardContent>
+        {hasPassword ? (
+          <ChangePasswordForm />
+        ) : (
+          <Panel>
+            <PanelHeader>
+              <PanelTitle>Password</PanelTitle>
+              <PanelDescription>
+                You sign in with Google. To add a password, use &ldquo;Forgot
+                password&rdquo; on the login page.
+              </PanelDescription>
+            </PanelHeader>
+          </Panel>
         )}
-      </Card>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Recent sign-in activity</CardTitle>
-          <CardDescription>If something looks unfamiliar, change your password.</CardDescription>
-        </CardHeader>
-        <CardContent className="p-0">
+        <Panel>
+          <PanelHeader>
+            <PanelTitle>Recent sign-in activity</PanelTitle>
+            <PanelDescription>
+              If something looks unfamiliar, change your password.
+            </PanelDescription>
+          </PanelHeader>
           <ul className="divide-y text-sm">
             {(signIns ?? []).map((e) => (
-              <li key={e.id} className="flex flex-wrap items-center gap-x-4 gap-y-1 px-6 py-2.5">
-                <span className="w-44 font-mono text-xs">{new Date(e.created_at).toLocaleString("en-GB")}</span>
-                <span className="flex-1">{e.action.replace("auth.", "").replaceAll("_", " ")}</span>
-                <span className="text-muted-foreground font-mono text-xs">{e.ip ?? "—"}</span>
+              <li
+                key={e.id}
+                className="grid gap-1 px-6 py-3 sm:grid-cols-[12rem_1fr_auto] sm:items-center sm:gap-4"
+              >
+                <span className="text-muted-foreground font-mono text-xs">
+                  {new Date(e.created_at).toLocaleString("en-GB")}
+                </span>
+                <span className="first-letter:uppercase">
+                  {e.action.replace("auth.", "").replaceAll("_", " ")}
+                </span>
+                <span className="text-muted-foreground font-mono text-xs">
+                  {e.ip ?? "No address"}
+                </span>
               </li>
             ))}
-            {(!signIns || signIns.length === 0) && <li className="text-muted-foreground px-6 py-4">No activity yet.</li>}
+            {(!signIns || signIns.length === 0) && (
+              <li className="text-muted-foreground px-6 py-4">
+                No sign-ins recorded yet.
+              </li>
+            )}
           </ul>
-        </CardContent>
-      </Card>
-    </div>
+        </Panel>
+      </div>
+    </>
   );
 }

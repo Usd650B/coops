@@ -3,7 +3,7 @@ import { requireOrg } from "@/lib/auth/session";
 import { can } from "@/lib/orgs/roles";
 import { createClient } from "@/lib/supabase/server";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Panel, PanelContent, PanelDescription, PanelHeader, PanelTitle, SettingsHeader } from "@/components/app/settings-panel";
 import { annualInForce, billingOverview } from "@/lib/billing/service";
 import { nextTier, tzsAmount } from "@/lib/billing/invoice";
 import { billingDate, INVOICE_STATUS_LABEL, periodLabel, SUBSCRIPTION_LABEL, tsh, usd } from "@/lib/billing/format";
@@ -38,12 +38,14 @@ export default async function BillingPage({ params }: { params: Promise<{ orgSlu
   const highestRate = Math.max(...pricing.tiers.map((t) => t.pricePerCallUsd));
 
   return (
+    <>
+      <SettingsHeader title="Plan and invoices" description="Your plan, this month's usage and past invoices." />
     <div className="grid gap-6">
       {/* Status */}
-      <Card>
-        <CardHeader>
+      <Panel>
+        <PanelHeader>
           <div className="flex flex-wrap items-center gap-2">
-            <CardTitle>Plan</CardTitle>
+            <PanelTitle>Plan</PanelTitle>
             <Badge
               variant={sub.status === "suspended" ? "destructive" : sub.status === "active" ? "default" : "secondary"}
             >
@@ -53,15 +55,15 @@ export default async function BillingPage({ params }: { params: Promise<{ orgSlu
               <Badge variant="outline">{annual ? `Annual, ${terms.annualDiscountPct}% off` : "Monthly"}</Badge>
             )}
           </div>
-          <CardDescription>
+          <PanelDescription>
             {sub.status === "pilot"
               ? `Your first ${free} scored calls are free. No card needed.`
               : annual && sub.term_ends_at
                 ? `Billed monthly for scored calls. Annual commitment until ${billingDate(sub.term_ends_at)}, then monthly.`
                 : "Billed monthly for the calls Coops scores, at the start of the next month."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3">
+          </PanelDescription>
+        </PanelHeader>
+        <PanelContent className="grid gap-3">
           {sub.status === "pilot" && (
             <>
               <p className="text-2xl font-semibold tabular-nums">
@@ -115,17 +117,17 @@ export default async function BillingPage({ params }: { params: Promise<{ orgSlu
               ))}
             </p>
           )}
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
 
       {/* Usage meter */}
       {estimate ? (
-        <Card>
-          <CardHeader>
-            <CardTitle>{periodLabel(overview.month.start)} so far</CardTitle>
-            <CardDescription>An estimate. The invoice is issued on the 1st and counts every call scored this month.</CardDescription>
-          </CardHeader>
-          <CardContent className="grid gap-4">
+        <Panel>
+          <PanelHeader>
+            <PanelTitle>{periodLabel(overview.month.start)} so far</PanelTitle>
+            <PanelDescription>An estimate. The invoice is issued on the 1st and counts every call scored this month.</PanelDescription>
+          </PanelHeader>
+          <PanelContent className="grid gap-4">
             <div className="grid gap-4 sm:grid-cols-3">
               <Stat label="Scored calls" value={overview.billedCalls.toLocaleString("en")} note={overview.freeCallsThisMonth ? `+ ${overview.freeCallsThisMonth} free pilot calls` : undefined} />
               <Stat label="Rate" value={`${usd(estimate.pricePerCallUsd)} / call`} note={upcoming ? `${upcoming.callsToGo.toLocaleString("en")} more calls for ${usd(upcoming.pricePerCallUsd)}` : "Best rate"} />
@@ -138,19 +140,19 @@ export default async function BillingPage({ params }: { params: Promise<{ orgSlu
               {estimate.taxUsd > 0 && <Line label={`${estimate.taxLabel} (${estimate.taxPct}%)`} value={usd(estimate.taxUsd)} />}
               <Line label="Total" value={usd(estimate.totalUsd)} strong />
             </dl>
-          </CardContent>
-        </Card>
+          </PanelContent>
+        </Panel>
       ) : (
-        <Card>
-          <CardHeader>
-            <CardTitle>Pricing after the pilot</CardTitle>
-            <CardDescription>
+        <Panel>
+          <PanelHeader>
+            <PanelTitle>Pricing after the pilot</PanelTitle>
+            <PanelDescription>
               Per scored call, priced by the month&apos;s volume, from {usd(highestRate)} down to {usd(lowestRate)}.
               Minimum {usd(terms.monthlyMinimumUsd)} a month (≈ {tsh(tzsAmount(terms.monthlyMinimumUsd, terms.usdToTzs))}),
               prorated in the first month. {terms.annualDiscountPct}% off with an annual commitment.
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+            </PanelDescription>
+          </PanelHeader>
+          <PanelContent>
             <table className="w-full max-w-md text-sm">
               <thead className="text-muted-foreground text-left">
                 <tr>
@@ -171,17 +173,17 @@ export default async function BillingPage({ params }: { params: Promise<{ orgSlu
                 ))}
               </tbody>
             </table>
-          </CardContent>
-        </Card>
+          </PanelContent>
+        </Panel>
       )}
 
       {/* Details */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Billing details</CardTitle>
-          <CardDescription>Shown on invoices. Invoices and receipts go to the invoice email.</CardDescription>
-        </CardHeader>
-        <CardContent>
+      <Panel>
+        <PanelHeader>
+          <PanelTitle>Billing details</PanelTitle>
+          <PanelDescription>Shown on invoices. Invoices and receipts go to the invoice email.</PanelDescription>
+        </PanelHeader>
+        <PanelContent>
           {canManage ? (
             <BillingDetailsForm
               orgId={org.id}
@@ -201,21 +203,21 @@ export default async function BillingPage({ params }: { params: Promise<{ orgSlu
               <p className="text-muted-foreground mt-2">Only the owner can change billing.</p>
             </dl>
           )}
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
 
       {/* Activation */}
       {canManage && (sub.status === "pilot" || !annual) && (
-        <Card>
-          <CardHeader>
-            <CardTitle>{sub.status === "pilot" ? "Set up billing" : "Commit for a year"}</CardTitle>
-            <CardDescription>
+        <Panel>
+          <PanelHeader>
+            <PanelTitle>{sub.status === "pilot" ? "Set up billing" : "Commit for a year"}</PanelTitle>
+            <PanelDescription>
               {sub.status === "pilot"
                 ? "Keep auditing after the free pilot. No card is stored: each month's invoice is paid by card or mobile money through DPO Pay or Flutterwave."
                 : `Save ${terms.annualDiscountPct}% on every monthly invoice for the next 12 months.`}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+            </PanelDescription>
+          </PanelHeader>
+          <PanelContent>
             <ActivateBillingForm
               orgId={org.id}
               mode={sub.status === "pilot" ? "start" : "annual"}
@@ -223,16 +225,16 @@ export default async function BillingPage({ params }: { params: Promise<{ orgSlu
               annualNote={`${terms.annualDiscountPct}% off every invoice for 12 months, still billed monthly. The minimum applies each month of the year.`}
               disabledReason={hasDetails ? undefined : "Save the name and email for invoices first."}
             />
-          </CardContent>
-        </Card>
+          </PanelContent>
+        </Panel>
       )}
 
       {/* Invoices */}
-      <Card>
-        <CardHeader>
-          <CardTitle>Invoices</CardTitle>
-        </CardHeader>
-        <CardContent>
+      <Panel>
+        <PanelHeader>
+          <PanelTitle>Invoices</PanelTitle>
+        </PanelHeader>
+        <PanelContent>
           {invoices?.length ? (
             <div className="overflow-x-auto">
               <table className="w-full text-sm">
@@ -276,9 +278,10 @@ export default async function BillingPage({ params }: { params: Promise<{ orgSlu
               No invoices yet. {sub.status === "pilot" ? "Pilot calls are free." : "The first one is issued on the 1st of next month."}
             </p>
           )}
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
     </div>
+    </>
   );
 }
 

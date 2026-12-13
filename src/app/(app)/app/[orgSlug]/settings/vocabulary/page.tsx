@@ -2,13 +2,7 @@ import { notFound } from "next/navigation";
 import { requireOrg } from "@/lib/auth/session";
 import { can } from "@/lib/orgs/roles";
 import { createClient } from "@/lib/supabase/server";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Panel, PanelContent, PanelDescription, PanelHeader, PanelTitle, SettingsHeader } from "@/components/app/settings-panel";
 import { VocabularyForm, VocabularyTerm } from "./vocabulary-forms";
 
 export const metadata = { title: "Vocabulary" };
@@ -30,21 +24,23 @@ export default async function VocabularyPage({
     .order("term");
 
   return (
+    <>
+      <SettingsHeader title="Vocabulary" description="Product names and terms your callers use, so transcripts spell them right." />
     <div className="grid gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Custom vocabulary</CardTitle>
-          <CardDescription>
+      <Panel>
+        <PanelHeader>
+          <PanelTitle>Custom vocabulary</PanelTitle>
+          <PanelDescription>
             Product names, branch names and local terms that speech recognition
             might otherwise get wrong, such as M-Pesa, Tigo Pesa or your
             bank&apos;s account types. Terms apply to calls transcribed from now
             on. Up to 200 terms, each up to six words.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </PanelDescription>
+        </PanelHeader>
+        <PanelContent>
           <VocabularyForm orgId={org.id} />
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
 
       <section aria-labelledby="terms-heading" className="grid gap-3">
         <h2 id="terms-heading" className="font-medium">
@@ -64,5 +60,6 @@ export default async function VocabularyPage({
         )}
       </section>
     </div>
+    </>
   );
 }

@@ -1,9 +1,11 @@
 import { createClient } from "@/lib/supabase/server";
 import { getUser, requireOrg } from "@/lib/auth/session";
 import { assignableRoles, can, ROLE_LABELS } from "@/lib/orgs/roles";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Panel, PanelContent, PanelDescription, PanelHeader, PanelTitle, SettingsHeader } from "@/components/app/settings-panel";
 import { InviteForm } from "@/components/app/invite-form";
 import { MemberRow, PendingInviteRow } from "./member-rows";
+
+export const metadata = { title: "Team members" };
 
 export default async function MembersPage({ params }: { params: Promise<{ orgSlug: string }> }) {
   const { orgSlug } = await params;
@@ -38,29 +40,31 @@ export default async function MembersPage({ params }: { params: Promise<{ orgSlu
   const roles = assignableRoles(role);
 
   return (
+    <>
+      <SettingsHeader title="Team members" description="People who can sign in to this workspace, and invitations waiting to be accepted." />
     <div className="grid gap-6">
       {manage && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Invite people</CardTitle>
-            <CardDescription>
+        <Panel>
+          <PanelHeader>
+            <PanelTitle>Invite people</PanelTitle>
+            <PanelDescription>
               {org.allowed_google_domain
                 ? `Only @${org.allowed_google_domain} addresses can join this organization.`
                 : "Invitees receive an email link that expires after 7 days."}
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
+            </PanelDescription>
+          </PanelHeader>
+          <PanelContent>
             <InviteForm orgId={org.id} />
-          </CardContent>
-        </Card>
+          </PanelContent>
+        </Panel>
       )}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Members</CardTitle>
-          <CardDescription>{rows.length} {rows.length === 1 ? "person" : "people"}</CardDescription>
-        </CardHeader>
-        <CardContent className="divide-y p-0">
+      <Panel>
+        <PanelHeader>
+          <PanelTitle>Members</PanelTitle>
+          <PanelDescription>{rows.length} {rows.length === 1 ? "person" : "people"}</PanelDescription>
+        </PanelHeader>
+        <PanelContent className="divide-y p-0">
           {rows.map((m) => (
             <MemberRow
               key={m.user_id}
@@ -74,21 +78,22 @@ export default async function MembersPage({ params }: { params: Promise<{ orgSlu
               assignable={manage && (m.role !== "owner" || role === "owner") ? roles : []}
             />
           ))}
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
 
       {manage && invites && invites.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle>Pending invitations</CardTitle>
-          </CardHeader>
-          <CardContent className="divide-y p-0">
+        <Panel>
+          <PanelHeader>
+            <PanelTitle>Pending invitations</PanelTitle>
+          </PanelHeader>
+          <PanelContent className="divide-y p-0">
             {invites.map((inv) => (
               <PendingInviteRow key={inv.id} id={inv.id} email={inv.email} role={inv.role as keyof typeof ROLE_LABELS} expiresAt={inv.expires_at} />
             ))}
-          </CardContent>
-        </Card>
+          </PanelContent>
+        </Panel>
       )}
     </div>
+    </>
   );
 }

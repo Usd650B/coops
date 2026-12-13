@@ -11,24 +11,52 @@ import { publicEnv } from "@/lib/env";
 import { INVITE_TTL_DAYS, newInviteToken } from "@/lib/orgs/tokens";
 import { ROLE_LABELS } from "@/lib/orgs/roles";
 import { fieldErrors } from "@/lib/validation/auth";
-import { changeRoleSchema, createOrgSchema, inviteSchema } from "@/lib/validation/org";
+import {
+  changeRoleSchema,
+  createOrgSchema,
+  inviteSchema,
+  profileColumns,
+  profileInput,
+  workspaceProfileSchema,
+} from "@/lib/validation/org";
+import { logger } from "@/lib/logger";
 import type { FormState } from "@/app/(auth)/actions";
 import type { OrgRole } from "@/lib/supabase/database.types";
 
 export async function createOrganization(_prev: FormState, formData: FormData): Promise<FormState> {
-  await requireUser();
-  const parsed = createOrgSchema.safeParse(Object.fromEntries(formData));
-  if (!parsed.success) return { errors: fieldErrors(parsed.error) };
+  const user = await requireUser();
+  const input = profileInput(formData);
+  const org = createOrgSchema.safeParse(input);
+  const profile = workspaceProfileSchema.safeParse(input);
+  if (!org.success || !profile.success) {
+    return {
+      errors: {
+        ...(org.success ? {} : fieldErrors(org.error)),
+        ...(profile.success ? {} : fieldErrors(profile.error)),
+      },
+    };
+  }
 
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_organization", {
-    p_name: parsed.data.name,
-    p_industry: parsed.data.industry,
-    p_country: parsed.data.country,
-    p_expected_monthly_calls: parsed.data.expectedMonthlyCalls,
+    p_name: org.data.name,
+    p_industry: org.data.industry,
+    p_country: org.data.country,
+    p_expected_monthly_calls: org.data.expectedMonthlyCalls,
   });
   if (error || !data) {
-    return { message: error?.code === "54000" ? "You've reached the limit of organizations you can create." : "We couldn't create the organization. Please try again." };
+    return { message: error?.code === "54000" ? "You've reached the limit of workspaces you can create." : "We couldn't create the workspace. Please try again." };
+  }
+  // The creator is now the owner, so the update passes RLS. A failure here leaves a working
+  // workspace without its profile, which can be filled in later under Settings > Company.
+  const { error: profileError } = await supabase
+    .from("organizations")
+    .update({ ...profileColumns(profile.data), onboarded_at: new Date().toISOString() })
+    .eq("id", data.id);
+  if (profileError) {
+    logger.warn("onboarding.profile_not_saved", { orgId: data.id, err: profileError.message });
+  } else {
+    await audit({ action: "org.onboarded", actorId: user.id, orgId: data.id, entityType: "organization", entityId: data.id });
   }
   redirect(`/app/${data.slug}`);
 }

@@ -53,8 +53,23 @@ export type OrganizationRow = {
   review_sample_pct: number;
   /** Agent ranking methodology (weights, minimum calls); see lib/performance/ranking. */
   ranking_settings: Json;
+  /** Workspace profile from onboarding (all optional; see lib/validation/org). */
+  agent_count: number | null;
+  qa_analyst_count: number | null;
+  supervisor_count: number | null;
+  call_languages: CallLanguage[];
+  call_source: RecordingSource | null;
+  qa_coverage: QaCoverage | null;
+  primary_goal: PrimaryGoal | null;
+  contact_role: string | null;
+  onboarded_at: string | null;
   created_by: string | null;
 } & Timestamps;
+
+export type CallLanguage = "sw" | "en" | "sheng" | "fr" | "other";
+export type RecordingSource = "upload" | "avaya" | "genesys" | "cisco" | "3cx" | "asterisk" | "other";
+export type QaCoverage = "none" | "under_2" | "2_to_5" | "5_to_10" | "over_10";
+export type PrimaryGoal = "compliance" | "customer_experience" | "coaching" | "sales" | "efficiency";
 
 export type OrgMemberRow = {
   org_id: string;

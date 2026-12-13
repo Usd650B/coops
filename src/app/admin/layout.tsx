@@ -6,6 +6,7 @@ import { requireSuperAdmin } from "@/lib/admin/guard";
 export const metadata: Metadata = { title: "Admin", robots: { index: false, follow: false } };
 
 const NAV = [
+  { href: "/admin/workspaces", label: "Workspaces" },
   { href: "/admin/marketing", label: "UGC" },
   { href: "/admin/testimonials", label: "Testimonials" },
   { href: "/admin/pricing", label: "Pricing" },

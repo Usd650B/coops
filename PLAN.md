@@ -580,6 +580,13 @@ built into the existing product. Decisions taken with the user:
       the browser: search, every filter, sorting, the old link, selection and the bulk bar, the dialogs
       opening fresh and closing cleanly, and the page at 558px and 1440px wide.
 
+### Onboarding, admin workspaces and settings (2026-12-13)
+
+- New users set up their workspace in three steps at `/onboarding`: company (name, industry, country, their role), team (agents, QA analysts, supervisors, calls a month) and how they work (caller languages, where recordings come from, share of calls reviewed by hand, what they want first). Answers are kept in React state so Back and server errors lose nothing; each step is checked with the same zod rules the server uses (`lib/validation/org`).
+- Stored on `organizations` (migration `20261213000100_workspace_profile`, all columns optional; `onboarded_at` marks a finished onboarding). Workspaces made before this have no answers and are not sent back through onboarding.
+- `/admin/workspaces` (now the admin home) lists every workspace with its owner, members and onboarding answers, for super admins.
+- Settings rebuilt after the Supabase dashboard: a grouped menu that folds to a thin rail (state in the `coops_settings_menu` cookie, tabs on small screens), and bordered panels with label-left rows and a Save/Cancel footer that stays idle until something changes (`components/app/settings-panel`). General is split into Company details, Team and calls (the onboarding answers, editable) and Data and privacy, each saved on its own.
+
 ### Redesign, AssemblyAI-inspired (2026-12-13)
 
 - One palette for the site and the app: paper #FAF9F5, ink #1D1B16, graphite #57554F, rules #E6E3DB, indigo #3923C7 for actions and the data series. Lime and the separate app theme are gone; logo files, favicon, link-preview image and emails use the new colours (`npm run brand`).

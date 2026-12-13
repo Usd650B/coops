@@ -4,13 +4,7 @@ import { can } from "@/lib/orgs/roles";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { CONNECTOR_LABELS, type ConnectorKind } from "@/lib/connectors";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Panel, PanelContent, PanelDescription, PanelHeader, PanelTitle, SettingsHeader } from "@/components/app/settings-panel";
 import { AgentForm, AgentRow } from "./agent-forms";
 import { AgentImport } from "./agent-import";
 
@@ -75,39 +69,41 @@ export default async function AgentsPage({
     .map((m) => ({ id: m.user_id, email: m.profile!.email }));
 
   return (
+    <>
+      <SettingsHeader title="Agents" description="The people whose calls are scored. Import them from a spreadsheet or add them one by one." />
     <div className="grid gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Import agents</CardTitle>
-          <CardDescription>
+      <Panel>
+        <PanelHeader>
+          <PanelTitle>Import agents</PanelTitle>
+          <PanelDescription>
             Add your whole team at once from a spreadsheet, or straight from
             your phone system.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </PanelDescription>
+        </PanelHeader>
+        <PanelContent>
           <AgentImport
             orgId={org.id}
             existing={agents ?? []}
             members={memberEmails}
             connections={connections}
           />
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Add one agent</CardTitle>
-          <CardDescription>
+      <Panel>
+        <PanelHeader>
+          <PanelTitle>Add one agent</PanelTitle>
+          <PanelDescription>
             Calls are assigned to an agent when their ID appears in the file
             name (for example <code>20261201_AG102.wav</code>), or when the file
             name matches their pattern. Link an agent to a Coops login so they
             can see their own calls.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </PanelDescription>
+        </PanelHeader>
+        <PanelContent>
           <AgentForm orgId={org.id} people={people} />
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
 
       <section aria-labelledby="agents-heading" className="grid gap-3">
         <h2 id="agents-heading" className="font-medium">
@@ -129,5 +125,6 @@ export default async function AgentsPage({
         )}
       </section>
     </div>
+    </>
   );
 }

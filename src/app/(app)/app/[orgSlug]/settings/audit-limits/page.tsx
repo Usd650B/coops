@@ -2,13 +2,7 @@ import Link from "next/link";
 import { requireOrg } from "@/lib/auth/session";
 import { can } from "@/lib/orgs/roles";
 import { createClient } from "@/lib/supabase/server";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Panel, PanelContent, PanelDescription, PanelHeader, PanelTitle, SettingsHeader } from "@/components/app/settings-panel";
 import { AuditPolicyForm, type PolicyValues } from "./audit-policy-form";
 import type { AuditPeriod } from "@/lib/supabase/database.types";
 
@@ -66,16 +60,18 @@ export default async function AuditLimitsPage({
     cap && used != null ? Math.min(100, Math.round((used / cap) * 100)) : null;
 
   return (
+    <>
+      <SettingsHeader title="Audit limits" description="How many calls are scored each month, and what happens at the limit." />
     <div className="grid gap-6">
-      <Card>
-        <CardHeader>
-          <CardTitle>Usage {PERIOD_WORD[period]}</CardTitle>
-          <CardDescription>
+      <Panel>
+        <PanelHeader>
+          <PanelTitle>Usage {PERIOD_WORD[period]}</PanelTitle>
+          <PanelDescription>
             Periods follow your organization&apos;s local time. Weeks start on
             Monday.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-3">
+          </PanelDescription>
+        </PanelHeader>
+        <PanelContent className="grid gap-3">
           <p className="text-2xl font-semibold tabular-nums">
             {(used ?? 0).toLocaleString("en")}
             {cap ? (
@@ -119,13 +115,13 @@ export default async function AuditLimitsPage({
               </Link>
             ) : null}
           </p>
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Audit limits</CardTitle>
-          <CardDescription>
+      <Panel>
+        <PanelHeader>
+          <PanelTitle>Audit limits</PanelTitle>
+          <PanelDescription>
             Decide how many calls Coops transcribes and scores. Calls from your{" "}
             {can(role, "integrations.manage") ? (
               <Link
@@ -139,9 +135,9 @@ export default async function AuditLimitsPage({
             )}{" "}
             and the API follow these limits; changes apply to calls arriving
             from now on.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
+          </PanelDescription>
+        </PanelHeader>
+        <PanelContent>
           {canEdit ? (
             <AuditPolicyForm orgId={org.id} initial={initial} />
           ) : (
@@ -159,8 +155,9 @@ export default async function AuditLimitsPage({
               Only owners and admins can change this.
             </p>
           )}
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
     </div>
+    </>
   );
 }

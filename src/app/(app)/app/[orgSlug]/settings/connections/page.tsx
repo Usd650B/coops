@@ -6,13 +6,7 @@ import { createClient } from "@/lib/supabase/server";
 import { publicEnv } from "@/lib/env";
 import { secretsConfigured } from "@/lib/security/secrets";
 import { CONNECTOR_LABELS } from "@/lib/connectors";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Panel, PanelContent, PanelDescription, PanelHeader, PanelTitle, SettingsHeader } from "@/components/app/settings-panel";
 import { Badge } from "@/components/ui/badge";
 import {
   ConnectionActions,
@@ -123,6 +117,8 @@ curl -X POST ${base}/api/v1/calls/$CALL_ID/complete \\
   -H "Authorization: Bearer $COOPS_API_KEY"`;
 
   return (
+    <>
+      <SettingsHeader title="Phone systems" description="Connect your contact-center platform so recordings arrive on their own." />
     <div className="grid min-w-0 gap-6">
       <div className="grid gap-1">
         <h2 className="text-lg font-medium">Connect your phone system</h2>
@@ -202,16 +198,16 @@ curl -X POST ${base}/api/v1/calls/$CALL_ID/complete \\
         </section>
       ) : null}
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Amazon Connect</CardTitle>
-          <CardDescription>
+      <Panel>
+        <PanelHeader>
+          <PanelTitle>Amazon Connect</PanelTitle>
+          <PanelDescription>
             Coops reads new call recordings from your Connect S3 bucket every 5
             minutes, and the contact details (agent, queue, direction) when
             allowed. Only audited calls are downloaded.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-5">
+          </PanelDescription>
+        </PanelHeader>
+        <PanelContent className="grid gap-5">
           <details className="text-sm">
             <summary className="cursor-pointer font-medium">
               How to set it up
@@ -237,18 +233,18 @@ curl -X POST ${base}/api/v1/calls/$CALL_ID/complete \\
             </p>
           </details>
           <ConnectionForm orgId={org.id} kind="amazon_connect" />
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Genesys Cloud</CardTitle>
-          <CardDescription>
+      <Panel>
+        <PanelHeader>
+          <PanelTitle>Genesys Cloud</PanelTitle>
+          <PanelDescription>
             Coops lists finished voice conversations every 5 minutes and
             downloads the recording of each audited call.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-5">
+          </PanelDescription>
+        </PanelHeader>
+        <PanelContent className="grid gap-5">
           <details className="text-sm">
             <summary className="cursor-pointer font-medium">
               How to set it up
@@ -272,20 +268,20 @@ curl -X POST ${base}/api/v1/calls/$CALL_ID/complete \\
             </ol>
           </details>
           <ConnectionForm orgId={org.id} kind="genesys_cloud" />
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
 
-      <Card>
-        <CardHeader>
-          <CardTitle>Any other phone system (API)</CardTitle>
-          <CardDescription>
+      <Panel>
+        <PanelHeader>
+          <PanelTitle>Any other phone system (API)</PanelTitle>
+          <PanelDescription>
             For Asterisk, FreePBX, 3CX, Yeastar, Twilio, Africa&apos;s Talking
             and others: send each finished call to Coops from a script or
             webhook. Coops downloads the recording from an https link, or you
             upload the file directly.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="grid gap-5">
+          </PanelDescription>
+        </PanelHeader>
+        <PanelContent className="grid gap-5">
           <NewApiKey orgId={org.id} />
           {keys?.length ? (
             <ul className="divide-y rounded-lg border text-sm">
@@ -342,8 +338,9 @@ curl -X POST ${base}/api/v1/calls/$CALL_ID/complete \\
               {activeKeys.length ? "" : "Create a key above to start."}
             </p>
           </div>
-        </CardContent>
-      </Card>
+        </PanelContent>
+      </Panel>
     </div>
+    </>
   );
 }
