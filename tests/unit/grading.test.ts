@@ -19,7 +19,7 @@ import {
   type GradeOutput,
 } from "@/lib/grading/prompt";
 import { matchSource, toJudgements, UNGROUNDED_CONFIDENCE } from "@/lib/grading/grade";
-import { createAnthropicProvider } from "@/lib/providers/llm/anthropic";
+import { createOpenAIProvider } from "@/lib/providers/llm/openai";
 import { LLMError } from "@/lib/providers/llm/types";
 import type { Segment } from "@/lib/providers/transcription/types";
 
@@ -219,7 +219,7 @@ describe("grading prompt", () => {
   });
 });
 
-describe("Anthropic grading provider", () => {
+describe("OpenAI grading provider", () => {
   const output: GradeOutput = {
     summary: "Polite call.",
     contact_reason: "Blocked card",
@@ -229,16 +229,24 @@ describe("Anthropic grading provider", () => {
     coaching_tips: [],
     criteria: [{ key: "greet", requirement: "Greet", source: "Scorecard", verdict: "met", points_awarded: null, reasoning: "Greeted", evidence_quote: "Habari", turn: 0, confidence: 0.9 }],
   };
-  const message = (over: Record<string, unknown> = {}) => ({
-    id: "msg_1",
-    type: "message",
-    role: "assistant",
-    model: "claude-opus-5-5",
-    content: [{ type: "text", text: JSON.stringify(output) }],
-    stop_reason: "end_turn",
-    stop_sequence: null,
-    stop_details: null,
-    usage: { input_tokens: 100, output_tokens: 40, cache_read_input_tokens: 900, cache_creation_input_tokens: 0 },
+  const response = (over: Record<string, unknown> = {}) => ({
+    id: "resp_1",
+    object: "response",
+    created_at: 1,
+    status: "completed",
+    model: "gpt-6.3-astra",
+    incomplete_details: null,
+    error: null,
+    output: [
+      {
+        id: "msg_1",
+        type: "message",
+        role: "assistant",
+        status: "completed",
+        content: [{ type: "output_text", text: JSON.stringify(output), annotations: [] }],
+      },
+    ],
+    usage: { input_tokens: 1000, input_tokens_details: { cached_tokens: 900 }, output_tokens: 40, output_tokens_details: { reasoning_tokens: 10 }, total_tokens: 1040 },
     ...over,
   });
   const respond = (status: number, body: unknown) =>
@@ -249,54 +257,45 @@ describe("Anthropic grading provider", () => {
 
   afterEach(() => vi.unstubAllGlobals());
 
-  it("sends a cached rubric, structured output, effort and refusal fallbacks, and parses the reply", async () => {
-    const fetchMock = vi.fn(async () => respond(200, message()));
+  it("sends the rubric as instructions, a strict schema and high effort, and parses the reply", async () => {
+    const fetchMock = vi.fn(async () => respond(200, response()));
     vi.stubGlobal("fetch", fetchMock);
-    const provider = createAnthropicProvider({ apiKey: "test-key", model: "claude-opus-5-5" });
+    const provider = createOpenAIProvider({ apiKey: "test-key", model: "gpt-6.3-astra" });
     const res = await provider.grade({ system: "rubric", user: "transcript" });
     expect(res.output).toEqual(gradeOutputSchema.parse(output));
-    expect(res.model).toBe("claude-opus-5-5");
+    expect(res.model).toBe("gpt-6.3-astra");
     expect(res.inputTokens).toBe(1000);
     expect(res.outputTokens).toBe(40);
 
     const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(String(url)).toContain("/v1/messages");
+    expect(String(url)).toContain("/v1/responses");
     const body = JSON.parse(String(init.body));
-    expect(body.model).toBe("claude-opus-5-5");
-    expect(body.system[0].cache_control).toEqual({ type: "ephemeral" });
-    expect(body.output_config.effort).toBe("high");
-    expect(body.thinking).toEqual({ type: "adaptive" });
-    expect(body.output_config.format.type).toBe("json_schema");
-    expect(body.fallbacks).toBe("default");
-    const headers = new Headers(init.headers);
-    expect(headers.get("anthropic-beta")).toContain("server-side-fallback-2026-07-01");
-  });
-
-  it("leaves fallbacks off for models that do not support them", async () => {
-    const fetchMock = vi.fn(async () => respond(200, message({ model: "claude-haiku-5-5" })));
-    vi.stubGlobal("fetch", fetchMock);
-    await createAnthropicProvider({ apiKey: "k", model: "claude-haiku-5-5" }).grade({ system: "s", user: "u" });
-    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
-    expect(JSON.parse(String(init.body)).fallbacks).toBeUndefined();
+    expect(body.model).toBe("gpt-6.3-astra");
+    expect(body.instructions).toBe("rubric");
+    expect(body.input).toEqual([{ role: "user", content: "transcript" }]);
+    expect(body.reasoning).toEqual({ effort: "high" });
+    expect(body.text.format.type).toBe("json_schema");
+    expect(body.text.format.strict).toBe(true);
+    expect(body.store).toBe(false);
   });
 
   it("turns refusals, cut-off answers and auth errors into clear LLMErrors", async () => {
     // The SDK captures fetch when the client is built, so build it after each stub.
     const grade = () =>
-      createAnthropicProvider({ apiKey: "k", model: "claude-opus-5-5" }).grade({ system: "s", user: "u" });
-    vi.stubGlobal("fetch", vi.fn(async () => respond(200, message({ content: [], stop_reason: "refusal", stop_details: { type: "refusal", category: null, explanation: null } }))));
+      createOpenAIProvider({ apiKey: "k", model: "gpt-6.3-astra" }).grade({ system: "s", user: "u" });
+    vi.stubGlobal("fetch", vi.fn(async () => respond(200, response({ output: [{ id: "m", type: "message", role: "assistant", status: "completed", content: [{ type: "refusal", refusal: "I can't help with that." }] }] }))));
     await expect(grade()).rejects.toMatchObject({ name: "LLMError", retryable: false });
 
-    vi.stubGlobal("fetch", vi.fn(async () => respond(200, message({ content: [{ type: "text", text: '{"summary":' }], stop_reason: "max_tokens" }))));
+    vi.stubGlobal("fetch", vi.fn(async () => respond(200, response({ status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, output: [] }))));
     await expect(grade()).rejects.toMatchObject({ retryable: true });
 
-    vi.stubGlobal("fetch", vi.fn(async () => respond(401, { type: "error", error: { type: "authentication_error", message: "bad key" } })));
+    vi.stubGlobal("fetch", vi.fn(async () => respond(401, { error: { type: "invalid_request_error", code: "invalid_api_key", message: "bad key" } })));
     const err = await grade().catch((e) => e);
     expect(err).toBeInstanceOf(LLMError);
     expect(err.retryable).toBe(false);
-    expect(err.message).toContain("ANTHROPIC_API_KEY");
+    expect(err.message).toContain("OPENAI_API_KEY");
 
-    const limited = vi.fn(async () => respond(429, { type: "error", error: { type: "rate_limit_error", message: "slow down" } }));
+    const limited = vi.fn(async () => respond(429, { error: { type: "rate_limit_error", message: "slow down" } }));
     vi.stubGlobal("fetch", limited);
     await expect(grade()).rejects.toMatchObject({ retryable: true });
     expect(limited).toHaveBeenCalledTimes(4); // first try + 3 SDK retries

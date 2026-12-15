@@ -41,9 +41,9 @@ const serverSchema = z
     CONNECTOR_SECRET_KEY: z.string().optional(),
 
     // Grading
-    LLM_PROVIDER: z.enum(["anthropic"]).default("anthropic"),
-    ANTHROPIC_API_KEY: z.string().optional(),
-    ANTHROPIC_MODEL: z.string().default("claude-opus-5-5"),
+    OPENAI_API_KEY: z.string().optional(),
+    // gpt-6.3-astra is OpenAI's flagship; gpt-6.2-sol costs about a quarter as much.
+    OPENAI_MODEL: z.string().default("gpt-6.3-astra"),
 
     // Payments
     // Payments: a provider is offered once its keys are set. PAYMENT_PROVIDER is listed first.
@@ -74,7 +74,7 @@ const serverSchema = z
     need("RESEND_API_KEY", true);
     need("INNGEST_SIGNING_KEY", true);
     need("INNGEST_EVENT_KEY", true);
-    need("ANTHROPIC_API_KEY", true);
+    need("OPENAI_API_KEY", true);
     need("ASSEMBLYAI_API_KEY", true);
     need("CONNECTOR_SECRET_KEY", true);
   });

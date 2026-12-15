@@ -25,8 +25,8 @@ contact centers in East Africa with Swahili–English code-switching.
 └────────────────────────────┘   │  exports, digests, retention    │
                                  └──┬───────────┬──────────────┬───┘
                      TranscriptionProvider  LLMProvider   PaymentProvider
-                     AssemblyAI             Anthropic     DPO Pay /
-                     (Universal-2)          Claude        Flutterwave
+                     AssemblyAI             OpenAI        DPO Pay /
+                     (Universal-2)          GPT           Flutterwave
 ```
 
 ### Principles
@@ -237,7 +237,7 @@ tests/unit  tests/e2e
       order and permissions; Connect channel roles are still guessed from greetings
 - [ ] Amazon Connect uses IAM user keys; a cross-account role (external ID) needs a Coops AWS account
 - [ ] Production needs `CONNECTOR_SECRET_KEY` (32 bytes base64); rotating it means re-entering credentials
-### Phase 4 — Scorecards & grading ✅ (real Claude grading not yet verified)
+### Phase 4 — Scorecards & grading ✅ (real OpenAI grading not yet verified)
 - [x] Migration `…0800_scorecards_grading` — applied to `coop`: `scorecards`, immutable `scorecard_versions`
       (definition jsonb, pass mark, max score), `evaluations` (ai/human/calibration, provenance: prompt
       version, model, scorecard version, transcript), `criterion_scores` (verdict, reasoning, evidence quote,
@@ -245,7 +245,7 @@ tests/unit  tests/e2e
 - [x] Settings → Scorecards: template "General customer service" (100 pts, 2 critical) or blank; builder
       with sections, criteria (points, yes/no or partial credit, guidance, critical, N/A allowed), reorder;
       every save publishes version N+1; one default per org; archive/restore. Excel/PDF import not built
-- [x] Grading: Claude Opus 5.5 (`ANTHROPIC_MODEL`), structured output (zod), cached rubric system prompt,
+- [x] Grading: OpenAI `gpt-6.3-astra` (`OPENAI_MODEL`) via the Responses API, strict JSON schema from zod, high reasoning effort,
       effort "medium", server-side fallbacks on refusal. Transcript is treated as data; output cites a turn,
       mapped to audio time. Scoring done in code: partial only on scale criteria, N/A only where allowed,
       missed critical = 0 + alert, confidence < 0.6 or corrected verdicts → Needs review
@@ -256,7 +256,7 @@ tests/unit  tests/e2e
 - [x] Tested against `coop`: template create, builder validation, publish v2, no-key error path, full grading
       pipeline with a stand-in model reply (scores, alert, provenance, panel, evidence seek, resolve), then
       test data removed; 116 unit tests (API calls mocked)
-- [ ] **Needs ANTHROPIC_API_KEY + real transcripts** to judge grading quality on Swahili/English calls and
+- [ ] **Needs OPENAI_API_KEY + real transcripts** to judge grading quality on Swahili/English calls and
       to tune effort (medium) and the 0.6 review threshold
 - [x] Human review / overrides and the Review queue → done in Phase 5
 ### Agent bulk import ✅ (phone-system import not yet tried on a real Connect/Genesys)
@@ -712,3 +712,12 @@ Layout and UX from the inner-pages guide, in Coops' own colours, fonts and name.
       (production prefetches it), with the sidebar and top bar kept.
 - Note: `next dev` compiles each page on first visit and is far slower than production; judge
   speed on the deployed site.
+
+## AI providers: AssemblyAI + OpenAI only (2026-12-15)
+- Claude/Anthropic removed. Grading and scorecard reading call OpenAI (`openai` SDK, Responses API,
+  `zodTextFormat` strict schema, `store: false`). Transcription stays on AssemblyAI.
+- Settings: `OPENAI_API_KEY`, `OPENAI_MODEL` (default `gpt-6.3-astra`; `gpt-6.2-sol` is ~¼ the cost).
+  `LLM_PROVIDER` is no longer read, so leftover values on Vercel are harmless.
+- Subprocessor list on the privacy page names OpenAI.
+- [ ] Add `OPENAI_API_KEY` and `ASSEMBLYAI_API_KEY` on Vercel (Production); delete `ANTHROPIC_MODEL` and `LLM_PROVIDER` there.
+- [ ] First real graded call: check verdict quality on Swahili/English calls.

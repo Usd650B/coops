@@ -60,8 +60,8 @@ export const SUBPROCESSORS: string[][] = [
   ],
   ["AssemblyAI", "Speech-to-text transcription", "United States"],
   [
-    "Anthropic",
-    "AI grading of transcripts against your scorecard",
+    "OpenAI",
+    "AI grading of transcripts against your scorecard, and reading uploaded scorecards",
     "United States",
   ],
   [
