@@ -1,3 +1,4 @@
+import { Suspense } from "react";
 import { cookies } from "next/headers";
 import { getMemberships, getProfile, requireOrg } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
@@ -53,7 +54,10 @@ export default async function OrgLayout({
       savedPeriod={isPeriodKey(savedPeriod) ? savedPeriod : "30d"}
       openAlerts={alerts.count ?? 0}
     >
-      <BillingBanner orgId={org.id} slug={org.slug} role={membership.role} />
+      {/* Streams in on its own, so its queries never hold up the page. */}
+      <Suspense fallback={null}>
+        <BillingBanner orgId={org.id} slug={org.slug} role={membership.role} />
+      </Suspense>
       {children}
     </AppShell>
   );

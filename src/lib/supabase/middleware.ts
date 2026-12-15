@@ -40,10 +40,12 @@ export async function updateSession(request: NextRequest) {
     },
   });
 
-  // Do not put code between createServerClient and getUser(): it refreshes the token.
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // Do not put code between createServerClient and getClaims(): it refreshes the token.
+  // getClaims() checks the token's signature locally when the project signs with asymmetric
+  // keys, saving a round trip to Supabase Auth on every page; otherwise it asks Auth, as
+  // getUser() did. Pages and actions still verify the user themselves.
+  const { data: claims } = await supabase.auth.getClaims();
+  const user = claims?.claims ?? null;
 
   const path = request.nextUrl.pathname;
   const isProtected = PROTECTED_PREFIXES.some(

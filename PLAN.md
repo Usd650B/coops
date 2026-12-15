@@ -699,3 +699,16 @@ Layout and UX from the inner-pages guide, in Coops' own colours, fonts and name.
       grader titled by kind, e.g. "Opening script: …".
 - [ ] Excel export for QA reports (the briefing prints today).
 - [ ] Populated states not seen in a browser: the shared database has no audited calls.
+
+## Page-switch speed (2026-12-15)
+
+- [x] Server functions run in Frankfurt (`vercel.json` regions `fra1`), next to the Supabase
+      database (eu-central-1). They ran in Washington (iad1), so every query crossed the
+      Atlantic (~90 ms each, several in a row per page); users arrive via Cape Town.
+- [x] Middleware checks the session with `getClaims()` (local signature check with asymmetric
+      keys) instead of a round trip to Supabase Auth on every request.
+- [x] Billing banner streams in its own Suspense boundary instead of holding up each page.
+- [x] `loading.tsx` for workspace pages: an outline of the page shows at once on navigation
+      (production prefetches it), with the sidebar and top bar kept.
+- Note: `next dev` compiles each page on first visit and is far slower than production; judge
+  speed on the deployed site.
