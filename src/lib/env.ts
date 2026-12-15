@@ -42,8 +42,16 @@ const serverSchema = z
 
     // Grading
     OPENAI_API_KEY: z.string().optional(),
-    // gpt-6.3-astra is OpenAI's flagship; gpt-6.2-sol costs about a quarter as much.
-    OPENAI_MODEL: z.string().default("gpt-6.3-astra"),
+    // Grading calls. gpt-4o-mini is cheap but OpenAI retires it on 2027-01-14 (replacement:
+    // gpt-6-luna); gpt-6.3-astra is the flagship.
+    AI_REASONING_MODEL: z.string().min(1).default("gpt-4o-mini"),
+    // Reading uploaded scorecards.
+    AI_FAST_MODEL: z.string().min(1).default("gpt-4o-mini"),
+    // Used only by older chat models (gpt-4o family); reasoning models ignore it.
+    AI_TEMPERATURE: z.coerce.number().min(0).max(2).default(0.1),
+    AI_MAX_RETRIES: z.coerce.number().int().min(0).max(10).default(2),
+    // Milliseconds per AI request.
+    AI_TIMEOUT: z.coerce.number().int().min(10_000).default(300_000),
 
     // Payments
     // Payments: a provider is offered once its keys are set. PAYMENT_PROVIDER is listed first.

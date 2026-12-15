@@ -716,8 +716,12 @@ Layout and UX from the inner-pages guide, in Coops' own colours, fonts and name.
 ## AI providers: AssemblyAI + OpenAI only (2026-12-15)
 - Claude/Anthropic removed. Grading and scorecard reading call OpenAI (`openai` SDK, Responses API,
   `zodTextFormat` strict schema, `store: false`). Transcription stays on AssemblyAI.
-- Settings: `OPENAI_API_KEY`, `OPENAI_MODEL` (default `gpt-6.3-astra`; `gpt-6.2-sol` is ~¼ the cost).
-  `LLM_PROVIDER` is no longer read, so leftover values on Vercel are harmless.
+- Settings: `OPENAI_API_KEY`, `AI_REASONING_MODEL` (grading) and `AI_FAST_MODEL` (scorecard reading),
+  both default `gpt-4o-mini`; `AI_TEMPERATURE` 0.1, `AI_MAX_RETRIES` 2, `AI_TIMEOUT` 300000 ms.
+  gpt-4o-family models get temperature and a 16k answer cap; reasoning models get an effort level.
+  `LLM_PROVIDER`, `EMBEDDING_PROVIDER` and `AI_EMBEDDING_MODEL` are not read (no embedding features).
+- [ ] **gpt-4o-mini shuts down 2027-01-14** (OpenAI deprecations page). Switch both models to
+  `gpt-6-luna` (or another current model) before then.
 - Subprocessor list on the privacy page names OpenAI.
 - [ ] Add `OPENAI_API_KEY` and `ASSEMBLYAI_API_KEY` on Vercel (Production); delete `ANTHROPIC_MODEL` and `LLM_PROVIDER` there.
 - [ ] First real graded call: check verdict quality on Swahili/English calls.

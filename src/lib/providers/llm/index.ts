@@ -15,7 +15,10 @@ export function getLLMProvider(): LLMProvider {
     );
   return createOpenAIProvider({
     apiKey: env.OPENAI_API_KEY,
-    model: env.OPENAI_MODEL,
+    model: env.AI_REASONING_MODEL,
+    temperature: env.AI_TEMPERATURE,
+    maxRetries: env.AI_MAX_RETRIES,
+    timeoutMs: env.AI_TIMEOUT,
   });
 }
 

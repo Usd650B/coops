@@ -19,7 +19,7 @@ import {
   type GradeOutput,
 } from "@/lib/grading/prompt";
 import { matchSource, toJudgements, UNGROUNDED_CONFIDENCE } from "@/lib/grading/grade";
-import { createOpenAIProvider } from "@/lib/providers/llm/openai";
+import { createOpenAIProvider, isReasoningModel } from "@/lib/providers/llm/openai";
 import { LLMError } from "@/lib/providers/llm/types";
 import type { Segment } from "@/lib/providers/transcription/types";
 
@@ -255,12 +255,14 @@ describe("OpenAI grading provider", () => {
       headers: { "content-type": "application/json", "retry-after-ms": "0" },
     });
 
+  const opts = { apiKey: "test-key", temperature: 0.1, maxRetries: 2, timeoutMs: 300_000 };
+
   afterEach(() => vi.unstubAllGlobals());
 
   it("sends the rubric as instructions, a strict schema and high effort, and parses the reply", async () => {
     const fetchMock = vi.fn(async () => respond(200, response()));
     vi.stubGlobal("fetch", fetchMock);
-    const provider = createOpenAIProvider({ apiKey: "test-key", model: "gpt-6.3-astra" });
+    const provider = createOpenAIProvider({ ...opts, model: "gpt-6.3-astra" });
     const res = await provider.grade({ system: "rubric", user: "transcript" });
     expect(res.output).toEqual(gradeOutputSchema.parse(output));
     expect(res.model).toBe("gpt-6.3-astra");
@@ -277,12 +279,35 @@ describe("OpenAI grading provider", () => {
     expect(body.text.format.type).toBe("json_schema");
     expect(body.text.format.strict).toBe(true);
     expect(body.store).toBe(false);
+    expect(body.temperature).toBeUndefined();
+  });
+
+  it("sends temperature and a 16k answer cap, not a reasoning setting, to gpt-4o models", async () => {
+    const fetchMock = vi.fn(async () => respond(200, response({ model: "gpt-4o-mini-2024-07-18" })));
+    vi.stubGlobal("fetch", fetchMock);
+    const res = await createOpenAIProvider({ ...opts, model: "gpt-4o-mini" }).grade({ system: "s", user: "u" });
+    expect(res.model).toBe("gpt-4o-mini-2024-07-18");
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    const body = JSON.parse(String(init.body));
+    expect(body.model).toBe("gpt-4o-mini");
+    expect(body.temperature).toBe(0.1);
+    expect(body.reasoning).toBeUndefined();
+    expect(body.max_output_tokens).toBe(16_000);
+  });
+
+  it("tells reasoning models from older chat models", () => {
+    expect(isReasoningModel("gpt-4o-mini")).toBe(false);
+    expect(isReasoningModel("gpt-4o")).toBe(false);
+    expect(isReasoningModel("gpt-4.1-mini")).toBe(false);
+    expect(isReasoningModel("gpt-6-luna")).toBe(true);
+    expect(isReasoningModel("gpt-6.3-astra")).toBe(true);
+    expect(isReasoningModel("o4-mini")).toBe(true);
   });
 
   it("turns refusals, cut-off answers and auth errors into clear LLMErrors", async () => {
     // The SDK captures fetch when the client is built, so build it after each stub.
     const grade = () =>
-      createOpenAIProvider({ apiKey: "k", model: "gpt-6.3-astra" }).grade({ system: "s", user: "u" });
+      createOpenAIProvider({ ...opts, maxRetries: 3, model: "gpt-6.3-astra" }).grade({ system: "s", user: "u" });
     vi.stubGlobal("fetch", vi.fn(async () => respond(200, response({ output: [{ id: "m", type: "message", role: "assistant", status: "completed", content: [{ type: "refusal", refusal: "I can't help with that." }] }] }))));
     await expect(grade()).rejects.toMatchObject({ name: "LLMError", retryable: false });
 

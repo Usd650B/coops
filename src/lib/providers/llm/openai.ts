@@ -9,15 +9,50 @@ import {
   type LLMProvider,
 } from "./types";
 
-/** Grades calls with an OpenAI model through the Responses API and a strict JSON schema. */
-export function createOpenAIProvider(opts: {
+/** Older chat models (gpt-4o, gpt-4.1, gpt-3.5): no reasoning setting, temperature allowed. */
+const CHAT_MODEL = /^(chatgpt-4o|gpt-4o|gpt-4\.1|gpt-4-|gpt-4$|gpt-3\.5)/;
+
+export function isReasoningModel(model: string): boolean {
+  return !CHAT_MODEL.test(model);
+}
+
+/**
+ * Model-specific request settings. Reasoning models take an effort level and reject
+ * temperature; older chat models take temperature and cap their answer at 16,384 tokens.
+ */
+export function modelSettings(
+  model: string,
+  want: {
+    effort: "low" | "medium" | "high";
+    temperature: number;
+    maxOutputTokens: number;
+  },
+) {
+  return isReasoningModel(model)
+    ? {
+        reasoning: { effort: want.effort },
+        max_output_tokens: want.maxOutputTokens,
+      }
+    : {
+        temperature: want.temperature,
+        max_output_tokens: Math.min(want.maxOutputTokens, 16_000),
+      };
+}
+
+export type OpenAIOptions = {
   apiKey: string;
   model: string;
-}): LLMProvider {
+  temperature: number;
+  maxRetries: number;
+  timeoutMs: number;
+};
+
+/** Grades calls with an OpenAI model through the Responses API and a strict JSON schema. */
+export function createOpenAIProvider(opts: OpenAIOptions): LLMProvider {
   const client = new OpenAI({
     apiKey: opts.apiKey,
-    maxRetries: 3,
-    timeout: 5 * 60 * 1000,
+    maxRetries: opts.maxRetries,
+    timeout: opts.timeoutMs,
   });
 
   return {
@@ -32,8 +67,11 @@ export function createOpenAIProvider(opts: {
           instructions: req.system,
           input: [{ role: "user", content: req.user }],
           // Reading the scorecard and every reference document carefully before each verdict.
-          reasoning: { effort: "high" },
-          max_output_tokens: 32000,
+          ...modelSettings(opts.model, {
+            effort: "high",
+            temperature: opts.temperature,
+            maxOutputTokens: 32_000,
+          }),
           text: { format: zodTextFormat(gradeOutputSchema, "call_grade") },
           store: false,
         });

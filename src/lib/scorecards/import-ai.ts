@@ -4,7 +4,7 @@ import { zodTextFormat } from "openai/helpers/zod";
 import { z } from "zod/v4";
 import { serverEnv } from "@/lib/env";
 import { logger } from "@/lib/logger";
-import { refused } from "@/lib/providers/llm/openai";
+import { modelSettings, refused } from "@/lib/providers/llm/openai";
 import { normalizeScorecard, type ImportedScorecard } from "./import";
 
 /** What the model returns. Bounds are enforced in normalizeScorecard, not here. */
@@ -57,15 +57,14 @@ export async function scorecardFromText(
     );
   const client = new OpenAI({
     apiKey: env.OPENAI_API_KEY,
-    maxRetries: 2,
-    timeout: 3 * 60 * 1000,
+    maxRetries: env.AI_MAX_RETRIES,
+    timeout: env.AI_TIMEOUT,
   });
 
   let res;
   try {
     res = await client.responses.parse({
-      model: env.OPENAI_MODEL,
-      max_output_tokens: 16000,
+      model: env.AI_FAST_MODEL,
       instructions: SYSTEM,
       input: [
         {
@@ -73,7 +72,11 @@ export async function scorecardFromText(
           content: `Convert this scorecard.\n\n<document>\n${text.slice(0, 60_000)}\n</document>`,
         },
       ],
-      reasoning: { effort: "low" },
+      ...modelSettings(env.AI_FAST_MODEL, {
+        effort: "low",
+        temperature: env.AI_TEMPERATURE,
+        maxOutputTokens: 16_000,
+      }),
       text: { format: zodTextFormat(aiScorecardSchema, "scorecard") },
       store: false,
     });
