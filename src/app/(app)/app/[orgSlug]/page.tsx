@@ -1,34 +1,46 @@
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
-import { requireOrg } from "@/lib/auth/session";
+import { ArrowRight, FileCheck2, Upload } from "lucide-react";
+import { requireOrg, requireUser } from "@/lib/auth/session";
 import { can } from "@/lib/orgs/roles";
 import { createClient } from "@/lib/supabase/server";
 import type { CallStatus } from "@/lib/supabase/database.types";
-import { orgTimeZone, orgUtcOffsetHours } from "@/lib/analytics/period";
-import { localDayRange } from "@/lib/analytics/overview";
 import {
-  activityTotals,
-  readDailyActivity,
-  todayAndYesterday,
-} from "@/lib/analytics/daily";
-import { addDays } from "@/lib/dates";
-import { PageBody, PageHeader } from "@/components/app/page-header";
-import { Kpi, KpiGrid, pct } from "@/components/app/kpi";
+  bucketDates,
+  num,
+  orgTimeZone,
+  orgUtcOffsetHours,
+  type Period,
+} from "@/lib/analytics/period";
+import {
+  commonFailures,
+  localDayRange,
+  toCriterionStats,
+  trendPoints,
+} from "@/lib/analytics/overview";
+import { criterionInfo, criterionLabel } from "@/lib/analytics/criteria";
+import { defaultPassMark, reportScope } from "@/lib/analytics/scope";
+import type { TierKey } from "@/lib/analytics/tiers";
+import { PageBody } from "@/components/app/page-header";
 import { Panel } from "@/components/app/panel";
-import { ScoreTrendChart, VolumeChart } from "@/components/app/charts";
-import { Table, TBody, TD, TH, THead, TR } from "@/components/app/data-table";
+import { ScoreTrendChart } from "@/components/app/charts";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { OverviewBoard, type OverviewData } from "./overview-board";
+import { RefreshButton } from "./refresh-button";
 
 export const metadata = { title: "Overview" };
 
-const fmt = (n: number) => n.toLocaleString("en");
-const plural = (n: number, one: string, many = `${one}s`) =>
-  `${fmt(n)} ${n === 1 ? one : many}`;
-const DAY = 86_400_000;
-const DAYS_SHOWN = 14;
+const RANGES = [
+  { key: "7d", label: "7 days", days: 7 },
+  { key: "30d", label: "30 days", days: 30 },
+  { key: "90d", label: "90 days", days: 90 },
+  { key: "all", label: "All time", days: null },
+] as const;
 
-/** Where each call is in the audit pipeline right now. */
+/** Calls shown in the table; the Call library lists the rest. */
+const TABLE_LIMIT = 300;
+
+/** Where calls stand in the audit pipeline right now. */
 const STAGES: {
   key: string;
   label: string;
@@ -37,56 +49,105 @@ const STAGES: {
 }[] = [
   {
     key: "preparing",
-    label: "In preparation",
+    label: "Preparing",
     statuses: ["queued", "transcribing"],
     step: "prepare",
   },
   {
     key: "ready",
-    label: "Ready for audit",
+    label: "Ready to audit",
     statuses: ["transcribed"],
     step: "audit",
   },
-  {
-    key: "auditing",
-    label: "Being audited",
-    statuses: ["grading"],
-    step: "audit",
-  },
+  { key: "auditing", label: "Auditing", statuses: ["grading"], step: "audit" },
   { key: "failed", label: "Failed", statuses: ["failed"], step: "prepare" },
 ];
 
+const fmt = (n: number) => n.toLocaleString("en");
+const diff = (a: number | null, b: number | null) =>
+  a == null || b == null ? null : Math.round((a - b) * 10) / 10;
+
 /**
- * Overview: the day's activity. What arrived, what was prepared (transcribed, speakers separated)
- * and what was audited today, against yesterday; where calls stand in the pipeline right now; the
- * last two weeks day by day; and the calls audited today. Days are the organization's local days.
- * People who see only their own calls (agents) see only their own activity.
+ * Overview: the QA command centre for a period. Headline cards, the score trend, the quality,
+ * sentiment and language mix, top agents and recurring gaps, and the audited calls with a quick
+ * inspector. Row-level security limits agents to their own calls.
  */
 export default async function OverviewPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ orgSlug: string }>;
+  searchParams: Promise<{ range?: string }>;
 }) {
-  const { orgSlug } = await params;
+  const [{ orgSlug }, sp] = await Promise.all([params, searchParams]);
   const { organization: org, role } = await requireOrg(orgSlug);
+  const user = await requireUser();
   const supabase = await createClient();
+  const base = `/app/${org.slug}`;
   const offset = orgUtcOffsetHours(org.country);
   const tz = orgTimeZone(org.country);
-  const range = localDayRange(
-    { to: new Date().toISOString(), days: DAYS_SHOWN },
-    offset,
-  );
-  const todayStart = new Date(Date.parse(range.to) - DAY).toISOString();
-  const base = `/app/${org.slug}`;
-  const canRun = can(role, "calls.upload") || can(role, "reviews.score");
+  const canUpload = can(role, "calls.upload");
+  const canRun = canUpload || can(role, "reviews.score");
 
-  const [activityRes, stageCounts, auditedRes] = await Promise.all([
-    supabase.rpc("daily_activity", {
-      p_org: org.id,
-      p_from: range.from,
-      p_to: range.to,
-      p_offset_hours: offset,
+  const range = RANGES.find((r) => r.key === sp.range) ?? RANGES[1];
+  const now = new Date().toISOString();
+  const days = range.days;
+  const window = days
+    ? localDayRange({ to: now, days }, offset)
+    : {
+        from: "2000-01-01T00:00:00.000Z",
+        to: new Date(Date.now() + 86_400_000).toISOString(),
+        prevFrom: null,
+      };
+  const cur = { p_org: org.id, p_from: window.from, p_to: window.to };
+  const prev = window.prevFrom
+    ? { p_org: org.id, p_from: window.prevFrom, p_to: window.from }
+    : null;
+  const bucket: "day" | "week" | "month" =
+    days == null ? "month" : days > 31 ? "week" : "day";
+
+  const scope = await reportScope(org.id, role, user.id, undefined);
+  const agentArg = scope.agentId;
+  const showAgents = !scope.self;
+  const none = Promise.resolve({ data: null, error: null });
+
+  const [
+    { data: sumCur },
+    { data: sumPrev },
+    { data: compCur },
+    { data: compPrev },
+    { data: mixCur },
+    { data: mixPrev },
+    { data: trend },
+    { data: agentsRows },
+    { data: criteria },
+    { data: topics },
+    info,
+    passMark,
+    stageCounts,
+    { count: anyCalls },
+    callsRes,
+  ] = await Promise.all([
+    supabase.rpc("analytics_summary", { ...cur, p_agent: agentArg }),
+    prev
+      ? supabase.rpc("analytics_summary", { ...prev, p_agent: agentArg })
+      : none,
+    supabase.rpc("compliance_overview", { ...cur, p_agent: agentArg }),
+    prev
+      ? supabase.rpc("compliance_overview", { ...prev, p_agent: agentArg })
+      : none,
+    supabase.rpc("overview_mix", { ...cur, p_agent: agentArg }),
+    prev ? supabase.rpc("overview_mix", { ...prev, p_agent: agentArg }) : none,
+    supabase.rpc("score_trend", {
+      ...cur,
+      p_bucket: bucket,
+      p_agent: agentArg,
     }),
+    showAgents ? supabase.rpc("analytics_agents", cur) : none,
+    supabase.rpc("criterion_results", { ...cur, p_agent: agentArg }),
+    supabase.rpc("analytics_topics", { ...cur, p_agent: agentArg }),
+    criterionInfo(org.id),
+    defaultPassMark(org.id),
     Promise.all(
       STAGES.map((s) =>
         supabase
@@ -98,35 +159,25 @@ export default async function OverviewPage({
     ),
     supabase
       .from("calls")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", org.id),
+    supabase
+      .from("calls")
       .select(
-        "id, original_filename, status, graded_at, final_evaluation_id, agent:agents(display_name)",
+        "id, original_filename, agent_id, call_at, duration_ms, languages, status, final_evaluation_id, agent:agents(display_name)",
       )
       .eq("org_id", org.id)
       .in("status", ["scored", "needs_review"])
-      .gte("graded_at", todayStart)
-      .order("graded_at", { ascending: false })
-      .limit(10),
+      .not("final_evaluation_id", "is", null)
+      .gte("call_at", window.from)
+      .lt("call_at", window.to)
+      .order("call_at", { ascending: false })
+      .limit(TABLE_LIMIT),
   ]);
-  if (activityRes.error) throw new Error(activityRes.error.message);
-  if (auditedRes.error) throw new Error(auditedRes.error.message);
+  if (callsRes.error) throw new Error(callsRes.error.message);
 
-  const days = readDailyActivity(activityRes.data);
-  const { today, yesterday } = todayAndYesterday(
-    days,
-    range.toDay,
-    addDays(range.toDay, -1),
-  );
-  const totals = activityTotals(days);
-  const stages = STAGES.map((s, k) => ({
-    ...s,
-    count: stageCounts[k]?.count ?? 0,
-  }));
-  const inPipeline = stages
-    .filter((s) => s.key !== "failed")
-    .reduce((a, s) => a + s.count, 0);
-
-  const auditedCalls = auditedRes.data ?? [];
-  const evalIds = auditedCalls
+  const calls = callsRes.data ?? [];
+  const evalIds = calls
     .map((c) => c.final_evaluation_id)
     .filter((id): id is string => !!id);
   const { data: evals } = evalIds.length
@@ -137,299 +188,322 @@ export default async function OverviewPage({
     : { data: [] };
   const evalById = new Map((evals ?? []).map((e) => [e.id, e]));
 
-  const time = new Intl.DateTimeFormat("en-GB", {
-    hour: "2-digit",
-    minute: "2-digit",
-    timeZone: tz,
-  });
-  const longDay = new Intl.DateTimeFormat("en-GB", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    timeZone: "UTC",
-  });
-  const shortDay = new Intl.DateTimeFormat("en-GB", {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    timeZone: "UTC",
-  });
-  const dayDate = (d: string) => new Date(`${d}T12:00:00Z`);
-  const vsYesterday = "day before";
-  const diff = (a: number | null, b: number | null) =>
-    a == null || b == null ? null : Math.round((a - b) * 10) / 10;
+  // Agent names for the top-agents list.
+  const agentIds = (agentsRows ?? [])
+    .map((a) => a.agent_id)
+    .filter((id): id is string => !!id);
+  const names = new Map(scope.agents.map((a) => [a.id, a.name]));
+  const missing = agentIds.filter((id) => !names.has(id));
+  if (missing.length) {
+    const { data } = await supabase
+      .from("agents")
+      .select("id, display_name")
+      .in("id", missing);
+    for (const a of data ?? []) names.set(a.id, a.display_name);
+  }
 
-  const maxStage = Math.max(1, ...stages.map((s) => s.count));
+  const s = sumCur?.[0];
+  const sp0 = sumPrev?.[0];
+  const audited = num(s?.calls) ?? 0;
+  const avgScore = num(s?.avg_pct);
+  const compliance = (
+    row: { checked_calls: number; breached_calls: number } | undefined,
+  ) => {
+    const checked = num(row?.checked_calls) ?? 0;
+    return checked
+      ? Math.round(
+          (1000 * (checked - (num(row?.breached_calls) ?? 0))) / checked,
+        ) / 10
+      : null;
+  };
+  const m = mixCur?.[0];
+  const mp = mixPrev?.[0];
+  const aht = num(m?.avg_duration_ms);
+  const ahtPrev = num(mp?.avg_duration_ms);
+  const languages = Array.isArray(m?.languages)
+    ? (m.languages as { lang: string; calls: number }[]).map((l) => ({
+        lang: String(l.lang),
+        calls: Number(l.calls),
+      }))
+    : [];
+
+  const stats = toCriterionStats(criteria, (k) => ({
+    label: criterionLabel(info, k),
+    section: info.get(k)?.section ?? null,
+  }));
+
+  const data: OverviewData = {
+    orgSlug: org.slug,
+    timeZone: tz,
+    previousLabel: days ? `previous ${days} days` : "previous period",
+    kpis: {
+      avgScore,
+      avgScoreDelta: prev ? diff(avgScore, num(sp0?.avg_pct)) : null,
+      audited,
+      auditedDelta: prev ? audited - (num(sp0?.calls) ?? 0) : null,
+      compliance: compliance(compCur?.[0]),
+      complianceDelta: prev
+        ? diff(compliance(compCur?.[0]), compliance(compPrev?.[0]))
+        : null,
+      ahtMs: aht,
+      ahtDeltaSeconds:
+        prev && aht != null && ahtPrev != null
+          ? Math.round((aht - ahtPrev) / 1000)
+          : null,
+    },
+    tiers: {
+      excellent: num(m?.excellent) ?? 0,
+      good: num(m?.good) ?? 0,
+      review: num(m?.review) ?? 0,
+      poor: num(m?.poor) ?? 0,
+    } satisfies Record<TierKey, number>,
+    sentiment: {
+      positive: num(m?.positive) ?? 0,
+      neutral: num(m?.neutral) ?? 0,
+      negative: num(m?.negative) ?? 0,
+    },
+    languages,
+    flagged: num(m?.flagged) ?? 0,
+    topAgents: (agentsRows ?? [])
+      .filter((a) => a.agent_id && Number(a.calls) > 0)
+      .map((a) => ({
+        id: a.agent_id!,
+        name: names.get(a.agent_id!) ?? "Unnamed agent",
+        calls: Number(a.calls),
+        avg: Number(a.avg_pct),
+      }))
+      .sort((a, b) => b.avg - a.avg || b.calls - a.calls)
+      .slice(0, 6),
+    gaps: commonFailures(stats, 5).map((g) => ({
+      key: g.key,
+      label: g.label,
+      misses: g.misses,
+      share: g.share,
+    })),
+    themes: (topics ?? [])
+      .map((t) => ({
+        label: t.label,
+        calls: Number(t.calls),
+        negative: Number(t.negative),
+      }))
+      .filter((t) => t.calls > 0)
+      .slice(0, 8),
+    calls: calls.map((c) => {
+      const e = c.final_evaluation_id
+        ? evalById.get(c.final_evaluation_id)
+        : undefined;
+      const score = e ? Number(e.score_pct) : null;
+      const breach = !!e?.compliance_failed;
+      return {
+        id: c.id,
+        name: c.original_filename ?? "Call",
+        agentId: c.agent_id,
+        // The hand-kept types don't know the calls → agents join.
+        agentName:
+          (c.agent as unknown as { display_name: string } | null)
+            ?.display_name ?? null,
+        at: c.call_at,
+        durationMs: c.duration_ms,
+        languages: c.languages ?? [],
+        score,
+        breach,
+        flagged: c.status === "needs_review" || !!e?.auto_failed || breach,
+      };
+    }),
+    capped: calls.length >= TABLE_LIMIT,
+    showAgents,
+  };
+
+  // Trend points: every bucket in the range, gaps where nothing was audited.
+  const trendRows = trend ?? [];
+  const first = trendRows[0]?.bucket?.slice(0, 10);
+  const span: Period = {
+    key: "30d",
+    days: days ?? 0,
+    label: range.label,
+    from: days ? window.from : first ? `${first}T00:00:00.000Z` : now,
+    to: now,
+    prevFrom: window.from,
+    bucket: bucket === "month" ? "week" : bucket,
+  };
+  const { qa } = trendPoints(trendRows, bucketDates(span, offset, bucket));
+
+  const stages = STAGES.map((st, k) => ({
+    ...st,
+    count: stageCounts[k]?.count ?? 0,
+  }));
+  const inPipeline = stages
+    .filter((st) => st.key !== "failed")
+    .reduce((a, st) => a + st.count, 0);
+  const failed = stages.find((st) => st.key === "failed")?.count ?? 0;
+
+  const header = (
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3 border-b px-4 pt-6 pb-4 sm:px-6 lg:px-8">
+      <div className="grid min-w-0 gap-1">
+        <p className="text-muted-foreground text-xs">
+          Operations, {range.key === "all" ? "all time" : `last ${range.label}`}
+        </p>
+        <h1 className="flex items-center gap-3 font-serif text-[clamp(1.6rem,2.2vw,2rem)] leading-[1.1] tracking-[-0.035em]">
+          Overview
+          {inPipeline > 0 && (
+            <span className="bg-brand-soft text-brand-ink inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 font-sans text-xs font-medium tracking-normal">
+              <span className="bg-brand size-1.5 animate-pulse rounded-full" />
+              {fmt(inPipeline)} in the pipeline
+            </span>
+          )}
+        </h1>
+        <p className="text-muted-foreground text-sm">
+          Quality, compliance and coaching signals across audited calls.
+        </p>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        <nav
+          aria-label="Period"
+          className="bg-muted inline-flex rounded-lg p-0.5"
+        >
+          {RANGES.map((r) => (
+            <Link
+              key={r.key}
+              href={r.key === "30d" ? base : `${base}?range=${r.key}`}
+              aria-current={r.key === range.key ? "page" : undefined}
+              className={cn(
+                "rounded-md px-2.5 py-1 text-sm whitespace-nowrap",
+                r.key === range.key
+                  ? "bg-card text-foreground shadow-xs"
+                  : "text-muted-foreground hover:text-foreground",
+              )}
+            >
+              {r.key === "all" ? "All" : r.key}
+            </Link>
+          ))}
+        </nav>
+        <RefreshButton />
+        {canUpload && (
+          <Button size="sm" asChild>
+            <Link href={`${base}/calls/upload`}>
+              <Upload /> Audit calls
+            </Link>
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+
+  // A new workspace: nothing uploaded yet.
+  if (!anyCalls) {
+    return (
+      <>
+        {header}
+        <PageBody>
+          <div className="bg-card grid place-items-center rounded-xl border border-dashed px-6 py-16 text-center">
+            <span className="bg-brand-soft text-brand-ink mb-4 grid size-11 place-items-center rounded-xl">
+              <Upload className="size-5" />
+            </span>
+            <h2 className="font-serif text-2xl tracking-[-0.02em]">
+              Audit your first calls
+            </h2>
+            <p className="text-muted-foreground prose-measure mt-1 text-sm">
+              Upload recordings and set up the scorecard your QA team uses.
+              Scores, compliance and coaching signals appear here as calls are
+              audited.
+            </p>
+            <div className="mt-5 flex flex-wrap justify-center gap-2">
+              {canUpload && (
+                <Button asChild>
+                  <Link href={`${base}/calls/upload`}>
+                    <Upload /> Upload first calls
+                  </Link>
+                </Button>
+              )}
+              <Button variant="outline" asChild>
+                <Link href={`${base}/scorecards`}>
+                  <FileCheck2 /> Configure scorecard
+                </Link>
+              </Button>
+            </div>
+          </div>
+        </PageBody>
+      </>
+    );
+  }
 
   return (
     <>
-      <PageHeader
-        title="Overview"
-        description={`Today, ${longDay.format(dayDate(today.day))}: calls received, prepared and audited.`}
-        actions={
-          can(role, "calls.upload") ? (
-            <Button size="sm" asChild>
-              <Link href={`${base}/calls/upload`}>
-                Audit pipeline <ArrowRight />
+      {header}
+      <PageBody className="grid gap-4 pt-5">
+        {(inPipeline > 0 || failed > 0) && (
+          <div className="bg-card flex flex-wrap items-center gap-x-5 gap-y-2 rounded-xl border px-4 py-2.5 text-sm">
+            <span className="font-medium">Audit pipeline</span>
+            {stages.map((st) =>
+              st.count > 0 ? (
+                <Link
+                  key={st.key}
+                  href={
+                    canRun
+                      ? `${base}/calls/upload?step=${st.step}`
+                      : `${base}/calls`
+                  }
+                  className={cn(
+                    "inline-flex items-center gap-1.5 hover:underline",
+                    st.key === "failed"
+                      ? "text-alert"
+                      : "text-muted-foreground",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "size-1.5 rounded-full",
+                      st.key === "failed" ? "bg-alert" : "bg-series",
+                    )}
+                  />
+                  {st.label}
+                  <span className="text-foreground tabular-nums">
+                    {fmt(st.count)}
+                  </span>
+                </Link>
+              ) : null,
+            )}
+            {canRun && (
+              <Link
+                href={`${base}/calls/upload`}
+                className="text-brand-ink ml-auto inline-flex items-center gap-1 text-sm font-medium hover:underline"
+              >
+                Open pipeline <ArrowRight className="size-3.5" />
               </Link>
-            </Button>
-          ) : undefined
-        }
-      />
-      <PageBody className="grid gap-5">
-        <KpiGrid>
-          <Kpi
-            label="Calls received today"
-            value={fmt(today.received)}
-            change={{
-              value: today.received - yesterday.received,
-              unit: "",
-              good: "up",
-            }}
-            previousLabel={vsYesterday}
-            caption="Uploaded or from your phone system"
-          />
-          <Kpi
-            label="Prepared today"
-            value={fmt(today.prepared)}
-            change={{
-              value: today.prepared - yesterday.prepared,
-              unit: "",
-              good: "up",
-            }}
-            previousLabel={vsYesterday}
-            caption="Transcribed, speakers separated"
-          />
-          <Kpi
-            label="Audited today"
-            value={fmt(today.audited)}
-            change={{
-              value: today.audited - yesterday.audited,
-              unit: "",
-              good: "up",
-            }}
-            previousLabel={vsYesterday}
-            caption="Scored against your scorecard"
-            href={`${base}/calls`}
-          />
-          <Kpi
-            label="Average QA score today"
-            value={pct(today.avgQa)}
-            change={{
-              value: diff(today.avgQa, yesterday.avgQa),
-              unit: "pts",
-              good: "up",
-            }}
-            previousLabel={vsYesterday}
-          />
-          <Kpi
-            label="Critical failures today"
-            value={fmt(today.critical)}
-            tone={today.critical > 0 ? "alert" : undefined}
-            change={{
-              value: today.critical - yesterday.critical,
-              unit: "",
-              good: "down",
-            }}
-            previousLabel={vsYesterday}
-            caption="Failed on a critical criterion or rule"
-          />
-        </KpiGrid>
+            )}
+          </div>
+        )}
 
-        <div className="grid items-start gap-5 lg:grid-cols-3">
-          <div className="grid gap-5 lg:col-span-2">
+        {audited === 0 && range.key !== "all" && (
+          <div className="bg-brand-soft/50 flex flex-wrap items-center justify-between gap-3 rounded-xl border px-4 py-3 text-sm">
+            <span>No call was audited in the last {range.label}.</span>
+            <Button size="sm" variant="outline" asChild>
+              <Link href={`${base}?range=all`}>View all time</Link>
+            </Button>
+          </div>
+        )}
+
+        <OverviewBoard
+          data={data}
+          explorer={
             <Panel
-              title={`Calls audited, last ${DAYS_SHOWN} days`}
-              description={`${plural(totals.audited, "call")} audited in ${DAYS_SHOWN} days.`}
-            >
-              <VolumeChart
-                points={days.map((d) => ({
-                  date: d.day,
-                  calls: d.audited,
-                  value: d.avgQa,
-                }))}
-                bucket="day"
-                height={200}
-                empty="No call audited in the last two weeks."
-                label={`Calls audited each day, last ${DAYS_SHOWN} days`}
-              />
-            </Panel>
-            <Panel
-              title={`Average QA score, last ${DAYS_SHOWN} days`}
+              title="QA score trend"
               description={
-                totals.avgQa == null
-                  ? "Appears once calls are audited."
-                  : `${pct(totals.avgQa)} across the ${DAYS_SHOWN} days.`
+                audited
+                  ? `Average score per ${bucket}, ${fmt(audited)} audited ${audited === 1 ? "call" : "calls"}.`
+                  : "Appears once calls are audited."
               }
             >
               <ScoreTrendChart
-                points={days.map((d) => ({
-                  date: d.day,
-                  calls: d.audited,
-                  value: d.avgQa,
-                }))}
-                bucket="day"
-                empty="No scores yet in the last two weeks."
-                label={`Average QA score each day, last ${DAYS_SHOWN} days`}
+                points={qa}
+                bucket={bucket}
+                threshold={passMark}
+                empty="No scores in this period."
+                label={`Average QA score per ${bucket}`}
               />
             </Panel>
-          </div>
-
-          <div className="grid gap-5">
-            <Panel
-              title="Audit pipeline now"
-              description={
-                inPipeline > 0
-                  ? `${plural(inPipeline, "call")} on the way to an audit.`
-                  : "Nothing waiting: every call that arrived has been audited."
-              }
-            >
-              <ul className="grid gap-3">
-                {stages.map((s) => {
-                  const inner = (
-                    <>
-                      <span className="flex items-center justify-between gap-3 text-sm">
-                        <span>{s.label}</span>
-                        <span
-                          className={cn(
-                            "font-serif text-xl leading-none tracking-[-0.02em] tabular-nums",
-                            s.key === "failed" && s.count > 0 && "text-alert",
-                          )}
-                        >
-                          {fmt(s.count)}
-                        </span>
-                      </span>
-                      <span className="bg-muted mt-2 block h-1.5 overflow-hidden rounded-full">
-                        <span
-                          className={cn(
-                            "block h-full rounded-full",
-                            s.key === "failed" ? "bg-alert" : "bg-series",
-                          )}
-                          style={{ width: `${(s.count / maxStage) * 100}%` }}
-                        />
-                      </span>
-                    </>
-                  );
-                  return (
-                    <li key={s.key}>
-                      {canRun && s.count > 0 ? (
-                        <Link
-                          href={`${base}/calls/upload?step=${s.step}`}
-                          className="hover:bg-muted/60 -mx-2 block rounded-lg px-2 py-1.5"
-                        >
-                          {inner}
-                        </Link>
-                      ) : (
-                        <div className="text-muted-foreground -mx-2 px-2 py-1.5">
-                          {inner}
-                        </div>
-                      )}
-                    </li>
-                  );
-                })}
-              </ul>
-            </Panel>
-
-            <Panel
-              title="Audited today"
-              description={
-                auditedCalls.length
-                  ? "The latest calls audited today."
-                  : "No call audited yet today. Audits appear here as they finish."
-              }
-              actions={
-                <Button size="sm" variant="outline" asChild>
-                  <Link href={`${base}/calls`}>Call library</Link>
-                </Button>
-              }
-            >
-              {auditedCalls.length > 0 && (
-                <ul className="-mx-2 grid">
-                  {auditedCalls.map((c) => {
-                    const e = c.final_evaluation_id
-                      ? evalById.get(c.final_evaluation_id)
-                      : undefined;
-                    const critical = !!(e?.auto_failed || e?.compliance_failed);
-                    // The hand-kept types don't know the calls → agents join.
-                    const agent = (
-                      c.agent as unknown as { display_name: string } | null
-                    )?.display_name;
-                    return (
-                      <li key={c.id}>
-                        <Link
-                          href={`${base}/calls/${c.id}`}
-                          className="hover:bg-muted/60 flex items-center justify-between gap-3 rounded-lg px-2 py-2"
-                        >
-                          <span className="grid min-w-0 gap-0.5">
-                            <span className="truncate text-sm font-medium">
-                              {c.original_filename ?? "Call"}
-                            </span>
-                            <span className="text-muted-foreground truncate text-xs">
-                              {agent ?? "Unassigned"},{" "}
-                              {c.graded_at ? time.format(new Date(c.graded_at)) : "—"}
-                            </span>
-                          </span>
-                          <span
-                            className={cn(
-                              "shrink-0 rounded-full px-2 py-0.5 text-xs font-medium tabular-nums",
-                              critical
-                                ? "bg-alert-soft text-alert"
-                                : "bg-muted text-foreground",
-                            )}
-                          >
-                            {pct(e?.score_pct ?? null)}
-                            {critical && (
-                              <span className="sr-only"> (critical failure)</span>
-                            )}
-                          </span>
-                        </Link>
-                      </li>
-                    );
-                  })}
-                </ul>
-              )}
-            </Panel>
-          </div>
-        </div>
-
-        <Panel
-          title="Day by day"
-          description={`The last ${DAYS_SHOWN} days, newest first.`}
-        >
-          <Table bare label="Daily activity">
-            <THead>
-              <tr>
-                <TH>Day</TH>
-                <TH align="right">Received</TH>
-                <TH align="right">Prepared</TH>
-                <TH align="right">Audited</TH>
-                <TH align="right">Average QA score</TH>
-                <TH align="right">Critical failures</TH>
-              </tr>
-            </THead>
-            <TBody>
-              {[...days].reverse().map((d) => (
-                <TR key={d.day}>
-                  <TD className="whitespace-nowrap">
-                    {d.day === today.day
-                      ? "Today"
-                      : shortDay.format(dayDate(d.day))}
-                  </TD>
-                  <TD align="right">{fmt(d.received)}</TD>
-                  <TD align="right">{fmt(d.prepared)}</TD>
-                  <TD align="right">{fmt(d.audited)}</TD>
-                  <TD align="right">{pct(d.avgQa)}</TD>
-                  <TD
-                    align="right"
-                    className={cn(d.critical > 0 && "text-alert font-medium")}
-                  >
-                    {fmt(d.critical)}
-                  </TD>
-                </TR>
-              ))}
-            </TBody>
-          </Table>
-        </Panel>
+          }
+        />
       </PageBody>
     </>
   );

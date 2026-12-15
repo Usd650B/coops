@@ -1187,6 +1187,23 @@ export type Database = {
           reviewed: number;
         }[];
       };
+      /** The Overview's mix of audited calls: score tiers, sentiment, languages, call length. */
+      overview_mix: {
+        Args: Period & { p_agent?: string | null };
+        Returns: {
+          audited: number;
+          avg_duration_ms: number | null;
+          excellent: number;
+          good: number;
+          review: number;
+          poor: number;
+          positive: number;
+          neutral: number;
+          negative: number;
+          flagged: number;
+          languages: Json;
+        }[];
+      };
       analytics_trend: {
         Args: Period & { p_bucket: "day" | "week"; p_agent?: string | null };
         Returns: {
