@@ -26,6 +26,7 @@ export function StartAuditButton({
   return (
     <Button
       size="lg"
+      className="w-full"
       disabled={pending || n === 0}
       onClick={() =>
         start(async () => {

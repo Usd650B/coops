@@ -254,7 +254,10 @@ export function AppShell({
             onSearch={() => setPaletteOpen(true)}
           />
           <main id="main" className="min-w-0 flex-1">
-            {children}
+            {/* Pages sit in a centred column, so wide screens don't leave them hugging the left. */}
+            <div className="mx-auto w-full max-w-[86rem] print:max-w-none">
+              {children}
+            </div>
           </main>
         </div>
         <CommandPalette
