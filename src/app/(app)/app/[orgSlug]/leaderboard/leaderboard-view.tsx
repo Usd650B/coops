@@ -3,6 +3,7 @@ import type { PerformanceRow } from "@/lib/performance/load";
 import type { RankingSettings } from "@/lib/performance/ranking";
 import { Table, TBody, TD, TH, THead, TR } from "@/components/app/data-table";
 import { cn } from "@/lib/utils";
+import { TIER_FILL, tierOf } from "@/lib/analytics/tiers";
 import {
   AgentAvatar,
   PreviousRank,
@@ -94,7 +95,9 @@ export function Podium({
               className={cn(
                 "grid h-9 place-items-center rounded-b-xl border font-serif text-lg tabular-nums",
                 rows.length === 3 && steps[i],
-                i === 0 ? "bg-brand text-brand-foreground border-brand" : "bg-muted",
+                i === 0
+                  ? "bg-brand text-brand-foreground border-brand"
+                  : "bg-muted",
               )}
             >
               <span>
@@ -135,49 +138,82 @@ export function RankingTable({
       <Table label="Agent ranking">
         <THead>
           <tr>
-            <TH>Rank</TH>
+            <TH>#</TH>
             <TH>Agent</TH>
-            <TH>Team</TH>
             <TH align="right">Score</TH>
-            <TH align="right">QA score</TH>
-            <TH align="right">Compliance</TH>
-            <TH align="right">Resolution</TH>
-            <TH align="right">Communication</TH>
-            <TH align="right">Customer</TH>
+            <TH>QA score</TH>
+            <TH align="right" className="hidden lg:table-cell">
+              Compliance
+            </TH>
+            <TH align="right" className="hidden xl:table-cell">
+              Resolution
+            </TH>
+            <TH align="right" className="hidden xl:table-cell">
+              Communication
+            </TH>
+            <TH align="right" className="hidden xl:table-cell">
+              Customer
+            </TH>
             <TH align="right">Calls</TH>
-            <TH>Previous rank</TH>
-            <TH>Trend</TH>
+            <TH className="hidden md:table-cell">Previous rank</TH>
+            <TH className="hidden sm:table-cell">Trend</TH>
           </tr>
         </THead>
         <TBody>
           {rows.map((r) => (
             <TR key={r.id}>
-              <TD className="w-16 font-medium tabular-nums">
-                {r.rank ?? (
-                  <span className="text-muted-foreground text-xs font-normal whitespace-nowrap">
-                    Insufficient data
+              <TD className="w-14">
+                {r.rank != null ? (
+                  <span
+                    className={cn(
+                      "grid size-7 place-items-center rounded-full text-xs font-semibold tabular-nums",
+                      r.rank <= 3
+                        ? "bg-brand-soft text-brand-ink"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {r.rank}
+                  </span>
+                ) : (
+                  <span className="text-muted-foreground text-xs whitespace-nowrap">
+                    Not ranked
                   </span>
                 )}
               </TD>
               <TD className="whitespace-nowrap">
-                <Link
-                  href={profileHref(r.id)}
-                  className="font-medium underline-offset-4 hover:underline"
-                >
-                  {r.name}
-                </Link>
-              </TD>
-              <TD className="text-muted-foreground whitespace-nowrap">
-                {r.team ?? "No team"}
+                <span className="flex items-center gap-2.5">
+                  <AgentAvatar name={r.name} className="size-8" />
+                  <span className="grid min-w-0">
+                    <Link
+                      href={profileHref(r.id)}
+                      className="font-medium underline-offset-4 hover:underline"
+                    >
+                      {r.name}
+                    </Link>
+                    <span className="text-muted-foreground text-xs">
+                      {r.team ?? "No team"}
+                    </span>
+                  </span>
+                </span>
               </TD>
               <TD align="right" className="font-semibold">
                 {r.eligible ? scoreText(r.performance.score) : "—"}
               </TD>
-              <TD align="right">{metric(r, r.metrics.qa)}</TD>
-              <TD align="right">{metric(r, r.metrics.compliance)}</TD>
-              <TD align="right">{metric(r, r.metrics.resolution)}</TD>
-              <TD align="right">{metric(r, r.metrics.communication)}</TD>
-              <TD align="right">{metric(r, r.metrics.customer)}</TD>
+              <TD className="min-w-36">
+                <QaBar value={r.metrics.qa} muted={!r.eligible} />
+              </TD>
+              <TD align="right" className="hidden lg:table-cell">
+                {metric(r, r.metrics.compliance)}
+              </TD>
+              <TD align="right" className="hidden xl:table-cell">
+                {metric(r, r.metrics.resolution)}
+              </TD>
+              <TD align="right" className="hidden xl:table-cell">
+                {metric(r, r.metrics.communication)}
+              </TD>
+              <TD align="right" className="hidden xl:table-cell">
+                {metric(r, r.metrics.customer)}
+              </TD>
               <TD align="right">
                 {r.metrics.calls.toLocaleString("en")}
                 {!r.eligible && (
@@ -186,10 +222,10 @@ export function RankingTable({
                   </span>
                 )}
               </TD>
-              <TD>
+              <TD className="hidden md:table-cell">
                 <PreviousRank rank={r.rank} previous={r.previousRank} />
               </TD>
-              <TD>
+              <TD className="hidden sm:table-cell">
                 <TrendIndicator trend={r.trend} change={r.change} compact />
               </TD>
             </TR>
@@ -197,5 +233,34 @@ export function RankingTable({
         </TBody>
       </Table>
     </section>
+  );
+}
+
+/** The QA score with a bar in its tier's colour. */
+function QaBar({ value, muted }: { value: number | null; muted: boolean }) {
+  const t = tierOf(value);
+  return (
+    <span className="flex items-center gap-2">
+      <span className="bg-muted h-[5px] flex-1 overflow-hidden rounded-full">
+        {t && value != null && (
+          <span
+            className={cn(
+              "block h-full rounded-full",
+              TIER_FILL[t],
+              muted && "opacity-50",
+            )}
+            style={{ width: `${Math.max(2, Math.min(100, value))}%` }}
+          />
+        )}
+      </span>
+      <span
+        className={cn(
+          "w-11 text-right text-sm tabular-nums",
+          muted && "text-muted-foreground",
+        )}
+      >
+        {pctText(value)}
+      </span>
+    </span>
   );
 }

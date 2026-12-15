@@ -1,6 +1,13 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { Headphones, Upload, X } from "lucide-react";
+import {
+  CheckCheck,
+  Gauge,
+  Headphones,
+  TriangleAlert,
+  Upload,
+  X,
+} from "lucide-react";
 import { requireOrg } from "@/lib/auth/session";
 import { createClient } from "@/lib/supabase/server";
 import { can } from "@/lib/orgs/roles";
@@ -21,6 +28,7 @@ import {
   type CallSort,
 } from "@/lib/calls/list-params";
 import { EmptyState, PageBody, PageHeader } from "@/components/app/page-header";
+import { KpiCard, KpiStrip } from "@/components/app/kpi-strip";
 import { IN_PROGRESS, languageName } from "@/components/app/call-status";
 import { AutoRefresh } from "@/components/app/auto-refresh";
 import { Pager } from "@/components/app/pager";
@@ -73,6 +81,8 @@ export default async function CallsPage({
     viewsRes,
     missedNames,
     ruleRes,
+    summaryRes,
+    reviewRes,
   ] = await Promise.all([
     supabase.rpc("call_list", {
       p_org: org.id,
@@ -143,6 +153,17 @@ export default async function CallsPage({
           .eq("key", p.rule)
           .maybeSingle()
       : null,
+    // All-time figures for the headline cards.
+    supabase.rpc("analytics_summary", {
+      p_org: org.id,
+      p_from: "2000-01-01T00:00:00.000Z",
+      p_to: new Date(Date.now() + 86_400_000).toISOString(),
+    }),
+    supabase
+      .from("calls")
+      .select("id", { count: "exact", head: true })
+      .eq("org_id", org.id)
+      .eq("status", "needs_review"),
   ]);
   if (pageRes.error) throw new Error("Couldn't load the calls.");
 
@@ -234,6 +255,11 @@ export default async function CallsPage({
 
   const auditedCount = auditedRes.count ?? 0;
   const allCount = allRes.count ?? 0;
+  const avgScore =
+    summaryRes.data?.[0]?.avg_pct != null
+      ? Number(summaryRes.data[0].avg_pct)
+      : null;
+  const needsReview = reviewRes.count ?? 0;
   const listCount: Record<CallList, number> = {
     audited: auditedCount,
     waiting: Math.max(0, allCount - auditedCount),
@@ -273,6 +299,51 @@ export default async function CallsPage({
           />
         ) : (
           <>
+            <KpiStrip>
+              <KpiCard
+                label="Total recordings"
+                value={allCount.toLocaleString("en")}
+                icon={Headphones}
+                hint={`${listCount.waiting.toLocaleString("en")} waiting for audit`}
+                href={href({ list: "waiting", page: 1 })}
+              />
+              <KpiCard
+                label="Audited"
+                value={listCount.audited.toLocaleString("en")}
+                icon={CheckCheck}
+                tone="pass"
+                hint="Scored against your scorecard"
+                href={href({ list: "audited", page: 1 })}
+              />
+              <KpiCard
+                label="Average score"
+                value={
+                  avgScore == null
+                    ? "—"
+                    : `${avgScore.toLocaleString("en", { maximumFractionDigits: 1 })}%`
+                }
+                icon={Gauge}
+                hint="All audited calls, lowest first"
+                href={href({
+                  list: "audited",
+                  sort: "score",
+                  dir: "asc",
+                  page: 1,
+                })}
+              />
+              <KpiCard
+                label="Needs review"
+                value={needsReview.toLocaleString("en")}
+                icon={TriangleAlert}
+                tone={needsReview > 0 ? "review" : undefined}
+                hint="Flagged for a reviewer"
+                href={href({
+                  list: "audited",
+                  status: "needs_review",
+                  page: 1,
+                })}
+              />
+            </KpiStrip>
             <div className="flex flex-wrap items-center justify-between gap-3">
               <nav
                 aria-label="Call lists"

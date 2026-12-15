@@ -1,6 +1,15 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { ListOrdered, UsersRound } from "lucide-react";
+import {
+  ArrowRight,
+  Gauge,
+  ListOrdered,
+  PhoneCall,
+  Trophy,
+  UsersRound,
+} from "lucide-react";
+import { metricsOf } from "@/lib/performance/ranking";
+import { KpiCard, KpiStrip } from "@/components/app/kpi-strip";
 import { requireOrg } from "@/lib/auth/session";
 import { can } from "@/lib/orgs/roles";
 import { orgTimeZone, resolvePeriod } from "@/lib/analytics/period";
@@ -90,6 +99,13 @@ export default async function LeaderboardPage({
 
   const ranked = board.rows.filter((r) => r.eligible);
   const { settings } = board;
+  const floor = metricsOf(board.current);
+  const floorPrev = metricsOf(board.previous);
+  const top = ranked[0];
+  const pctOf = (v: number | null) =>
+    v == null
+      ? "—"
+      : `${v.toLocaleString("en", { maximumFractionDigits: 1 })}%`;
 
   return (
     <>
@@ -97,27 +113,34 @@ export default async function LeaderboardPage({
         title="Agent leaderboard"
         description="Agents ranked automatically on their audited calls."
         actions={
-          <nav
-            aria-label="Ranking period"
-            className="bg-muted inline-flex rounded-lg p-0.5"
-          >
-            {(Object.keys(RANGES) as Range[]).map((r) => (
-              <Link
-                key={r}
-                href={href({ range: r === "month" ? null : r })}
-                aria-current={r === range ? "page" : undefined}
-                scroll={false}
-                className={cn(
-                  "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-                  r === range
-                    ? "bg-card text-foreground shadow-sm"
-                    : "text-muted-foreground hover:text-foreground",
-                )}
-              >
-                {RANGES[r].label}
+          <>
+            <Button size="sm" variant="outline" asChild>
+              <Link href={`/app/${org.slug}/reports`}>
+                QA reports <ArrowRight />
               </Link>
-            ))}
-          </nav>
+            </Button>
+            <nav
+              aria-label="Ranking period"
+              className="bg-muted inline-flex rounded-lg p-0.5"
+            >
+              {(Object.keys(RANGES) as Range[]).map((r) => (
+                <Link
+                  key={r}
+                  href={href({ range: r === "month" ? null : r })}
+                  aria-current={r === range ? "page" : undefined}
+                  scroll={false}
+                  className={cn(
+                    "rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
+                    r === range
+                      ? "bg-card text-foreground shadow-sm"
+                      : "text-muted-foreground hover:text-foreground",
+                  )}
+                >
+                  {RANGES[r].label}
+                </Link>
+              ))}
+            </nav>
+          </>
         }
       />
       <PageBody className="grid gap-6">
@@ -176,6 +199,49 @@ export default async function LeaderboardPage({
             , previous rank from {spanText(period.prevFrom, period.from)}
           </p>
         </div>
+
+        {board.rows.length > 0 && (
+          <KpiStrip>
+            <KpiCard
+              label="Top performer"
+              value={top ? top.name : "—"}
+              icon={Trophy}
+              tone="pass"
+              hint={
+                top
+                  ? `QA ${pctOf(top.metrics.qa)}, ${top.metrics.calls.toLocaleString("en")} calls`
+                  : `Needs ${settings.minCalls} audited calls`
+              }
+              href={top ? profileHref(top.id) : undefined}
+            />
+            <KpiCard
+              label="Floor average QA"
+              value={pctOf(floor.qa)}
+              icon={Gauge}
+              delta={{
+                value:
+                  floor.qa != null && floorPrev.qa != null
+                    ? Math.round((floor.qa - floorPrev.qa) * 10) / 10
+                    : null,
+                unit: "pts",
+                good: "up",
+              }}
+              previousLabel={`previous ${RANGES[range].span}`}
+            />
+            <KpiCard
+              label="Evaluated calls"
+              value={floor.calls.toLocaleString("en")}
+              icon={PhoneCall}
+              hint={`In the last ${RANGES[range].span}`}
+            />
+            <KpiCard
+              label="Ranked agents"
+              value={`${ranked.length} of ${board.rows.length}`}
+              icon={UsersRound}
+              hint={`${settings.minCalls}+ audited calls to rank`}
+            />
+          </KpiStrip>
+        )}
 
         {directory.agents.length === 0 ? (
           <EmptyState

@@ -78,7 +78,7 @@ export function KpiCard({
           <Icon className="size-3.5" />
         </span>
       </span>
-      <span className="mt-3 block font-serif text-[clamp(1.75rem,2.4vw,2.25rem)] leading-none tracking-[-0.035em] tabular-nums">
+      <span title={value} className="mt-2.5 block truncate font-serif text-[clamp(1.75rem,2.4vw,2.25rem)] leading-[1.15] tracking-[-0.035em] tabular-nums">
         {value}
       </span>
       <span className="mt-2.5 flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs">
