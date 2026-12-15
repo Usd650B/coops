@@ -12,6 +12,7 @@ const en = {
   },
   nav: {
     product: "Product",
+    pricing: "Pricing",
     security: "Security",
     sales: "Talk to sales",
     login: "Log in",
@@ -210,6 +211,7 @@ const sw: MarketingDict = {
   },
   nav: {
     product: "Bidhaa",
+    pricing: "Bei",
     security: "Usalama",
     sales: "Wasiliana na mauzo",
     login: "Ingia",

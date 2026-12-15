@@ -18,6 +18,7 @@ import {
   tsh,
   usd,
 } from "@/lib/billing/format";
+import { DURATION_BANDS, formatRate } from "@/lib/pricing/calculate";
 import { cn } from "@/lib/utils";
 import { PayInvoiceForm } from "../../billing-forms";
 import { PrintButton } from "./print-button";
@@ -54,6 +55,12 @@ export default async function InvoicePage({
   if (!invoice) notFound();
 
   const billTo = (invoice.bill_to ?? {}) as Record<string, string | null>;
+  const bandLines = (Array.isArray(invoice.band_lines) ? invoice.band_lines : []) as {
+    band: number;
+    calls: number;
+    rate_usd: number;
+    amount_usd: number;
+  }[];
   const total = Number(invoice.total_usd);
   const totalTzs = paymentAmount(invoice, "TZS");
   const late = invoice.status === "open" && new Date(invoice.due_at) < new Date();
@@ -123,17 +130,49 @@ export default async function InvoicePage({
               </tr>
             </thead>
             <tbody>
-              <tr className="border-b">
-                <td className="py-2">
-                  Scored calls: {invoice.calls.toLocaleString("en")} × {usd(Number(invoice.price_per_call_usd))}
-                  {invoice.free_calls > 0 && (
-                    <span className="text-muted-foreground block text-xs">
-                      Plus {invoice.free_calls} free pilot calls, not charged
-                    </span>
-                  )}
-                </td>
-                <td className="py-2 text-right tabular-nums">{usd(Number(invoice.usage_usd))}</td>
-              </tr>
+              {bandLines.length > 0 ? (
+                bandLines.map((l, i) => (
+                  <tr key={l.band} className="border-b">
+                    <td className="py-2">
+                      Scored calls, {DURATION_BANDS[l.band]?.label ?? "any length"}: {l.calls.toLocaleString("en")} ×{" "}
+                      {formatRate(l.rate_usd)}
+                      {i === 0 && invoice.free_calls > 0 && (
+                        <span className="text-muted-foreground block text-xs">
+                          Plus {invoice.free_calls} free trial calls, not charged
+                        </span>
+                      )}
+                    </td>
+                    <td className="py-2 text-right tabular-nums">{usd(l.amount_usd)}</td>
+                  </tr>
+                ))
+              ) : (
+                <tr className="border-b">
+                  <td className="py-2">
+                    Scored calls: {invoice.calls.toLocaleString("en")} × {usd(Number(invoice.price_per_call_usd))}
+                    {invoice.free_calls > 0 && (
+                      <span className="text-muted-foreground block text-xs">
+                        Plus {invoice.free_calls} free trial calls, not charged
+                      </span>
+                    )}
+                  </td>
+                  <td className="py-2 text-right tabular-nums">{usd(Number(invoice.usage_usd))}</td>
+                </tr>
+              )}
+              {invoice.rescore_calls > 0 && (
+                <tr className="border-b">
+                  <td className="py-2">
+                    Calls scored again: {invoice.rescore_calls.toLocaleString("en")}
+                    <span className="text-muted-foreground block text-xs">Charged at a reduced share of each call&apos;s rate</span>
+                  </td>
+                  <td className="py-2 text-right tabular-nums">{usd(Number(invoice.rescore_usd))}</td>
+                </tr>
+              )}
+              {Number(invoice.discount_usd) > 0 && (
+                <tr className="border-b">
+                  <td className="py-2">Annual commitment discount ({Number(invoice.discount_pct)}%)</td>
+                  <td className="py-2 text-right tabular-nums">− {usd(Number(invoice.discount_usd))}</td>
+                </tr>
+              )}
               {invoice.minimum_applied && (
                 <tr className="border-b">
                   <td className="py-2">
@@ -143,10 +182,13 @@ export default async function InvoicePage({
                   <td className="py-2 text-right tabular-nums">{usd(Number(invoice.minimum_usd))}</td>
                 </tr>
               )}
-              {Number(invoice.discount_usd) > 0 && (
+              {Number(invoice.setup_fee_usd) > 0 && (
                 <tr className="border-b">
-                  <td className="py-2">Annual commitment discount ({Number(invoice.discount_pct)}%)</td>
-                  <td className="py-2 text-right tabular-nums">− {usd(Number(invoice.discount_usd))}</td>
+                  <td className="py-2">
+                    Setup fee
+                    <span className="text-muted-foreground block text-xs">One time, on the first monthly invoice</span>
+                  </td>
+                  <td className="py-2 text-right tabular-nums">{usd(Number(invoice.setup_fee_usd))}</td>
                 </tr>
               )}
               {Number(invoice.tax_usd) > 0 && (

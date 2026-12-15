@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireSuperAdmin } from "@/lib/admin/guard";
 import { bool, friendlyDbError, num, str, type AdminState } from "@/lib/admin/form";
 import { audit } from "@/lib/audit";
+import { BAND_COUNT } from "@/lib/pricing/calculate";
 import { createClient } from "@/lib/supabase/server";
 
 function revalidateMarketing() {
@@ -76,26 +77,42 @@ export async function savePricing(_prev: AdminState, fd: FormData): Promise<Admi
     invoice_due_days: num(fd, "invoice_due_days"),
     suspend_after_days: num(fd, "suspend_after_days"),
     tax_pct: num(fd, "tax_pct"),
+    setup_fee_usd: num(fd, "setup_fee_usd"),
+    rescore_rate_pct: num(fd, "rescore_rate_pct"),
+    audio_retention_days: num(fd, "audio_retention_days"),
+    max_call_minutes: num(fd, "max_call_minutes"),
+    enterprise_from_calls: num(fd, "enterprise_from_calls"),
   };
   if (Object.values(settings).some((v) => v === null || v < 0)) return { ok: false, message: "Every setting needs a number of 0 or more." };
   if (settings.annual_discount_pct! > 90) return { ok: false, message: "Annual discount must be 90% or less." };
   if (settings.invoice_due_days! < 1 || settings.invoice_due_days! > 90) return { ok: false, message: "Invoices must be due within 1 to 90 days." };
   if (settings.suspend_after_days! < 1 || settings.suspend_after_days! > 365) return { ok: false, message: "The overdue grace period must be 1 to 365 days." };
   if (settings.tax_pct! > 100) return { ok: false, message: "Tax must be 100% or less." };
+  if (settings.rescore_rate_pct! > 100) return { ok: false, message: "The re-score rate must be 100% or less." };
+  if (settings.audio_retention_days! < 1 || settings.max_call_minutes! < 1 || settings.enterprise_from_calls! < 1)
+    return { ok: false, message: "Audio retention, longest call and the custom-quote volume must be above 0." };
   const taxLabel = String(fd.get("tax_label") ?? "").trim() || "VAT";
   if (taxLabel.length > 20) return { ok: false, message: "Keep the tax name to 20 characters." };
 
-  // Tiers arrive as parallel arrays; ranges must be contiguous from 0 with one open-ended last tier.
+  // Tiers arrive as parallel arrays (a start and five length-band rates each); ranges must be
+  // contiguous from 0 with one open-ended last tier.
   const mins = fd.getAll("tier_min").map(Number);
-  const prices = fd.getAll("tier_price").map(Number);
-  if (mins.length === 0 || mins.length !== prices.length) return { ok: false, message: "Add at least one tier." };
-  if (mins.some((m) => !Number.isInteger(m) || m < 0) || prices.some((p) => !Number.isFinite(p) || p <= 0)) {
-    return { ok: false, message: "Tier minimums must be whole numbers and prices above 0." };
+  const bands = Array.from({ length: BAND_COUNT }, (_, b) => fd.getAll(`tier_rate_${b}`).map(Number));
+  if (mins.length === 0 || bands.some((r) => r.length !== mins.length)) return { ok: false, message: "Add at least one tier." };
+  if (mins.some((m) => !Number.isInteger(m) || m < 0) || bands.some((r) => r.some((p) => !Number.isFinite(p) || p <= 0))) {
+    return { ok: false, message: "Tier starts must be whole numbers and every rate above 0." };
   }
-  const sorted = mins.map((m, i) => ({ min: m, price: prices[i]! })).sort((a, b) => a.min - b.min);
+  const sorted = mins
+    .map((m, i) => ({ min: m, rates: bands.map((r) => r[i]!) }))
+    .sort((a, b) => a.min - b.min);
   if (sorted[0]!.min !== 0) return { ok: false, message: "The first tier must start at 0 calls." };
   if (new Set(sorted.map((t) => t.min)).size !== sorted.length) return { ok: false, message: "Two tiers start at the same volume." };
-  const tiers = sorted.map((t, i) => ({ min_calls: t.min, max_calls: sorted[i + 1]?.min ?? null, price_per_call_usd: t.price, sort_order: i }));
+  const tiers = sorted.map((t, i) => ({
+    min_calls: t.min,
+    max_calls: sorted[i + 1]?.min ?? null,
+    band_rates_usd: t.rates,
+    sort_order: i,
+  }));
 
   const supabase = await createClient();
   const { error: sErr } = await supabase

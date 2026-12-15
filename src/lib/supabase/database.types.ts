@@ -156,6 +156,11 @@ export type PricingSettingsRow = {
   suspend_after_days: number;
   tax_label: string;
   tax_pct: number;
+  setup_fee_usd: number;
+  rescore_rate_pct: number;
+  audio_retention_days: number;
+  max_call_minutes: number;
+  enterprise_from_calls: number;
   updated_by: string | null;
   updated_at: string;
 };
@@ -165,6 +170,8 @@ export type PricingTierRow = {
   min_calls: number;
   max_calls: number | null;
   price_per_call_usd: number;
+  /** USD per call by length band: 0-3, >3-6, >6-9, >9-12, >12 minutes. */
+  band_rates_usd: number[];
   sort_order: number;
 };
 
@@ -666,6 +673,10 @@ export type InvoiceRow = {
   voided_at: string | null;
   void_reason: string | null;
   created_at: string;
+  band_lines: Json;
+  rescore_calls: number;
+  rescore_usd: number;
+  setup_fee_usd: number;
 };
 
 export type PaymentRow = {
@@ -694,7 +705,12 @@ export type UsageEventRow = {
   occurred_at: string;
   free: boolean;
   invoice_id: string | null;
+  /** 0: up to 3 minutes … 4: over 12 minutes. */
+  duration_band: number;
 };
+
+/** A call scored again after its first score (charged at the re-score rate on paid plans). */
+export type RescoreEventRow = UsageEventRow;
 
 export type ReferenceDocumentRow = {
   id: string;
@@ -1084,6 +1100,10 @@ export type Database = {
       usage_events: Table<
         UsageEventRow,
         Pick<UsageEventRow, "org_id" | "free"> & Partial<UsageEventRow>
+      >;
+      rescore_events: Table<
+        RescoreEventRow,
+        Pick<RescoreEventRow, "org_id" | "free"> & Partial<RescoreEventRow>
       >;
       auth_rate_limits: Table<
         { key: string; window_start: string; hits: number },

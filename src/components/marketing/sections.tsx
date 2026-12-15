@@ -235,6 +235,7 @@ export function SiteFooter({
       title: dict.product,
       links: [
         { href: `${localePath(locale)}#product`, label: dict.links.features },
+        { href: localePath(locale, "/pricing"), label: dict.links.pricing },
         { href: localePath(locale, "/security"), label: dict.links.security },
         { href: "/login", label: dict.links.login },
       ],

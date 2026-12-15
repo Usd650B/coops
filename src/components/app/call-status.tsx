@@ -131,7 +131,7 @@ export const AUDIT_REASON: Record<string, string> = {
   too_short: "Shorter than the minimum length",
   limit_reached: "Audit limit reached for the period",
   not_selected: "Not picked by the audit sample",
-  pilot_used: "Free pilot used; set up billing",
+  pilot_used: "Free trial used; set up billing",
   billing_paused: "Paused: an invoice is overdue",
 };
 

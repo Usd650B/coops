@@ -58,6 +58,11 @@ export async function getPricing(): Promise<PricingData | null> {
         freePilotCalls: s.free_pilot_calls,
         monthlyMinimumUsd: Number(s.monthly_minimum_usd),
         annualDiscountPct: Number(s.annual_discount_pct),
+        setupFeeUsd: Number(s.setup_fee_usd),
+        rescoreRatePct: Number(s.rescore_rate_pct),
+        audioRetentionDays: s.audio_retention_days,
+        maxCallMinutes: s.max_call_minutes,
+        enterpriseFromCalls: s.enterprise_from_calls,
         usdToTzs: Number(s.usd_to_tzs),
         calculatorMaxCalls: s.calculator_max_calls,
         isDraft: s.is_draft,
@@ -65,7 +70,7 @@ export async function getPricing(): Promise<PricingData | null> {
       tiers: tiers.data.map((t) => ({
         minCalls: t.min_calls,
         maxCalls: t.max_calls,
-        pricePerCallUsd: Number(t.price_per_call_usd),
+        bandRatesUsd: (t.band_rates_usd ?? []).map(Number),
       })),
       plans: plans.data ?? [],
     };

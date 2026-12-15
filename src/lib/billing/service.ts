@@ -3,7 +3,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendEmail } from "@/lib/email";
 import { logger } from "@/lib/logger";
-import type { PricingTier } from "@/lib/pricing/calculate";
+import { BAND_COUNT, type PricingTier } from "@/lib/pricing/calculate";
 import { formatUsd } from "@/lib/pricing/calculate";
 import type {
   BillingCurrency,
@@ -31,7 +31,16 @@ const siteUrl = () => (process.env.NEXT_PUBLIC_SITE_URL ?? "").replace(/\/$/, ""
 export const billingUrl = (slug: string) => `${siteUrl()}/app/${slug}/settings/billing`;
 export const invoiceUrl = (slug: string, id: string) => `${billingUrl(slug)}/invoices/${id}`;
 
-export type Pricing = { tiers: PricingTier[]; terms: BillingTerms; freePilotCalls: number; dueDays: number; graceDays: number };
+export type Pricing = {
+  tiers: PricingTier[];
+  terms: BillingTerms;
+  freePilotCalls: number;
+  dueDays: number;
+  graceDays: number;
+  audioRetentionDays: number;
+  maxCallMinutes: number;
+  enterpriseFromCalls: number;
+};
 
 export async function loadPricing(db: Db): Promise<Pricing> {
   const [settings, tiers] = await Promise.all([
@@ -45,11 +54,13 @@ export async function loadPricing(db: Db): Promise<Pricing> {
     tiers: tiers.data.map((t) => ({
       minCalls: t.min_calls,
       maxCalls: t.max_calls,
-      pricePerCallUsd: Number(t.price_per_call_usd),
+      bandRatesUsd: (t.band_rates_usd ?? []).map(Number),
     })),
     terms: {
       monthlyMinimumUsd: Number(s.monthly_minimum_usd),
       annualDiscountPct: Number(s.annual_discount_pct),
+      setupFeeUsd: Number(s.setup_fee_usd),
+      rescoreRatePct: Number(s.rescore_rate_pct),
       usdToTzs: Number(s.usd_to_tzs),
       taxLabel: s.tax_label,
       taxPct: Number(s.tax_pct),
@@ -57,7 +68,52 @@ export async function loadPricing(db: Db): Promise<Pricing> {
     freePilotCalls: s.free_pilot_calls,
     dueDays: s.invoice_due_days,
     graceDays: s.suspend_after_days,
+    audioRetentionDays: s.audio_retention_days,
+    maxCallMinutes: s.max_call_minutes,
+    enterpriseFromCalls: s.enterprise_from_calls,
   };
+}
+
+type EventFilter = {
+  orgId: string;
+  free: boolean;
+  from?: string;
+  before?: string;
+  uninvoiced?: boolean;
+};
+
+/** Counts usage or re-score events by length band (head counts: no row limits). */
+export async function countByBand(db: Db, table: "usage_events" | "rescore_events", f: EventFilter): Promise<number[]> {
+  return Promise.all(
+    Array.from({ length: BAND_COUNT }, async (_, band) => {
+      let q = db
+        .from(table)
+        .select("id", { count: "exact", head: true })
+        .eq("org_id", f.orgId)
+        .eq("free", f.free)
+        .eq("duration_band", band);
+      if (f.from) q = q.gte("occurred_at", f.from);
+      if (f.before) q = q.lt("occurred_at", f.before);
+      if (f.uninvoiced) q = q.is("invoice_id", null);
+      const { count, error } = await q;
+      if (error) throw new Error(`Counting ${table} failed: ${error.message}`);
+      return count ?? 0;
+    }),
+  );
+}
+
+const sum = (xs: number[]) => xs.reduce((a, b) => a + b, 0);
+
+/** A monthly plan pays the setup fee once: on its first invoice that carries one. */
+async function setupFeeDue(db: Db, orgId: string, billing: SubscriptionRow["billing_period"]) {
+  if (billing !== "monthly") return false;
+  const { count } = await db
+    .from("invoices")
+    .select("id", { count: "exact", head: true })
+    .eq("org_id", orgId)
+    .gt("setup_fee_usd", 0)
+    .neq("status", "void");
+  return (count ?? 0) === 0;
 }
 
 export const annualInForce = (sub: Pick<SubscriptionRow, "billing_period" | "term_ends_at">, at = new Date()) =>
@@ -67,11 +123,12 @@ export const annualInForce = (sub: Pick<SubscriptionRow, "billing_period" | "ter
 export async function billingOverview(db: Db, orgId: string, now = new Date()) {
   const month = billingMonth(now);
   const from = eatMidnight(month.start).toISOString();
-  const [pricing, sub, billed, free, pilotUsed] = await Promise.all([
+  const [pricing, sub, bandCalls, freeBands, rescoreBands, pilotUsed] = await Promise.all([
     loadPricing(db),
     db.from("subscriptions").select("*").eq("org_id", orgId).maybeSingle(),
-    db.from("usage_events").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("free", false).gte("occurred_at", from),
-    db.from("usage_events").select("id", { count: "exact", head: true }).eq("org_id", orgId).eq("free", true).gte("occurred_at", from),
+    countByBand(db, "usage_events", { orgId, free: false, from }),
+    countByBand(db, "usage_events", { orgId, free: true, from }),
+    countByBand(db, "rescore_events", { orgId, free: false, from }),
     db
       .from("calls")
       .select("id", { count: "exact", head: true })
@@ -84,12 +141,14 @@ export async function billingOverview(db: Db, orgId: string, now = new Date()) {
     subscription && subscription.status !== "pilot"
       ? buildInvoice(
           {
-            calls: billed.count ?? 0,
-            freeCalls: free.count ?? 0,
+            bandCalls,
+            rescoreBandCalls: rescoreBands,
+            freeCalls: sum(freeBands),
             periodStart: month.start,
             periodEnd: month.end,
             activatedAt: subscription.activated_at,
             annual: annualInForce(subscription, now),
+            chargeSetupFee: await setupFeeDue(db, orgId, subscription.billing_period),
           },
           pricing.tiers,
           pricing.terms,
@@ -99,8 +158,11 @@ export async function billingOverview(db: Db, orgId: string, now = new Date()) {
     pricing,
     subscription,
     month,
-    billedCalls: billed.count ?? 0,
-    freeCallsThisMonth: free.count ?? 0,
+    billedCalls: sum(bandCalls),
+    /** Every scored call this month (trial and paid), by length band. */
+    bandMix: bandCalls.map((n, i) => n + (freeBands[i] ?? 0)),
+    rescoresThisMonth: sum(rescoreBands),
+    freeCallsThisMonth: sum(freeBands),
     pilotUsed: Math.min(pilotUsed.count ?? 0, pricing.freePilotCalls),
     estimate,
   };
@@ -131,31 +193,23 @@ export async function issueMonthlyInvoices(now = new Date(), period = previousBi
       .eq("period_start", period.start)
       .maybeSingle();
     if (existing) continue;
-    const [billed, free, org] = await Promise.all([
-      db
-        .from("usage_events")
-        .select("id", { count: "exact", head: true })
-        .eq("org_id", sub.org_id)
-        .eq("free", false)
-        .is("invoice_id", null)
-        .lt("occurred_at", periodEnd),
-      db
-        .from("usage_events")
-        .select("id", { count: "exact", head: true })
-        .eq("org_id", sub.org_id)
-        .eq("free", true)
-        .gte("occurred_at", periodStart)
-        .lt("occurred_at", periodEnd),
+    const [bandCalls, rescoreBands, freeBands, chargeSetupFee, org] = await Promise.all([
+      countByBand(db, "usage_events", { orgId: sub.org_id, free: false, before: periodEnd, uninvoiced: true }),
+      countByBand(db, "rescore_events", { orgId: sub.org_id, free: false, before: periodEnd, uninvoiced: true }),
+      countByBand(db, "usage_events", { orgId: sub.org_id, free: true, from: periodStart, before: periodEnd }),
+      setupFeeDue(db, sub.org_id, sub.billing_period),
       db.from("organizations").select("name, slug").eq("id", sub.org_id).single(),
     ]);
     const amounts = buildInvoice(
       {
-        calls: billed.count ?? 0,
-        freeCalls: free.count ?? 0,
+        bandCalls,
+        rescoreBandCalls: rescoreBands,
+        freeCalls: sum(freeBands),
         periodStart: period.start,
         periodEnd: period.end,
         activatedAt: sub.activated_at,
         annual: annualInForce(sub, eatMidnight(period.start)),
+        chargeSetupFee,
       },
       pricing.tiers,
       pricing.terms,
@@ -181,6 +235,15 @@ export async function issueMonthlyInvoices(now = new Date(), period = previousBi
         tax_usd: amounts.taxUsd,
         total_usd: amounts.totalUsd,
         usd_to_tzs: amounts.usdToTzs,
+        band_lines: amounts.bandLines.map((l) => ({
+          band: l.band,
+          calls: l.calls,
+          rate_usd: l.rateUsd,
+          amount_usd: l.amountUsd,
+        })),
+        rescore_calls: amounts.rescoreCalls,
+        rescore_usd: amounts.rescoreUsd,
+        setup_fee_usd: amounts.setupFeeUsd,
         bill_to: {
           name: sub.billing_name,
           email: sub.billing_email,

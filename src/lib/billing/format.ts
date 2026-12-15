@@ -18,7 +18,7 @@ export const periodLabel = (start: string) =>
   new Date(`${start}T12:00:00Z`).toLocaleDateString("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
 export const SUBSCRIPTION_LABEL: Record<SubscriptionStatus, string> = {
-  pilot: "Free pilot",
+  pilot: "Free trial",
   active: "Active",
   past_due: "Payment overdue",
   suspended: "Auditing paused",

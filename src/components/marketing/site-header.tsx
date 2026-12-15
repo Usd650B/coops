@@ -10,7 +10,7 @@ import type { Locale } from "@/lib/marketing/data";
 import { cn } from "@/lib/utils";
 import { WRAP } from "./primitives";
 
-export type NavPage = "security" | "demo" | "legal";
+export type NavPage = "security" | "pricing" | "demo" | "legal";
 
 /**
  * The public site's top bar: logo, three destinations, and the two ways in. It gains a
@@ -47,6 +47,11 @@ export function SiteHeader({
       href: `${localePath(locale)}#product`,
       label: dict.product,
       key: undefined,
+    },
+    {
+      href: localePath(locale, "/pricing"),
+      label: dict.pricing,
+      key: "pricing" as const,
     },
     {
       href: localePath(locale, "/security"),

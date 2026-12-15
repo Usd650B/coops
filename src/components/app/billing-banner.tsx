@@ -25,10 +25,10 @@ export async function BillingBanner({ orgId, slug, role }: { orgId: string; slug
     const free = settings?.free_pilot_calls ?? 0;
     const used = count ?? 0;
     if (used >= free) {
-      text = `Your ${free} free pilot calls are used, so new calls aren't being audited.`;
+      text = `Your ${free} free trial calls are used, so new calls aren't being audited.`;
       urgent = true;
     } else if (used >= free * 0.8) {
-      text = `${free - used} of your ${free} free pilot calls left.`;
+      text = `${free - used} of your ${free} free trial calls left.`;
     }
   } else if (sub.status === "past_due") {
     text = "An invoice is overdue. Pay it to keep calls being audited.";

@@ -6,6 +6,8 @@ import { Badge } from "@/components/ui/badge";
 import { Panel, PanelContent, PanelDescription, PanelHeader, PanelTitle, SettingsHeader } from "@/components/app/settings-panel";
 import { annualInForce, billingOverview } from "@/lib/billing/service";
 import { nextTier, tzsAmount } from "@/lib/billing/invoice";
+import { DURATION_BANDS, formatRate, tierFor, tierLabel } from "@/lib/pricing/calculate";
+import { RateTable } from "@/components/pricing/rate-table";
 import { billingDate, INVOICE_STATUS_LABEL, periodLabel, SUBSCRIPTION_LABEL, tsh, usd } from "@/lib/billing/format";
 import { cn } from "@/lib/utils";
 import { ActivateBillingForm, BillingDetailsForm } from "./billing-forms";
@@ -34,8 +36,8 @@ export default async function BillingPage({ params }: { params: Promise<{ orgSlu
   const annual = annualInForce(sub);
   const upcoming = nextTier(overview.billedCalls, pricing.tiers);
   const overdue = (invoices ?? []).filter((i) => i.status === "open" && new Date(i.due_at) < new Date());
-  const lowestRate = Math.min(...pricing.tiers.map((t) => t.pricePerCallUsd));
-  const highestRate = Math.max(...pricing.tiers.map((t) => t.pricePerCallUsd));
+  const currentTier = tierFor(overview.billedCalls, pricing.tiers);
+  const mixTotal = overview.bandMix.reduce((a, b) => a + b, 0);
 
   return (
     <>
@@ -76,7 +78,7 @@ export default async function BillingPage({ params }: { params: Promise<{ orgSlu
                 aria-valuenow={pilotPct}
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-label="Free pilot calls used"
+                aria-label="Free trial calls used"
               >
                 <div className={cn("h-full", pilotDone ? "bg-review" : "bg-brand-ink")} style={{ width: `${pilotPct}%` }} />
               </div>
@@ -88,7 +90,7 @@ export default async function BillingPage({ params }: { params: Promise<{ orgSlu
                 </p>
               ) : (
                 <p className="text-muted-foreground text-sm">
-                  Calls that fail to process don&apos;t count. After the pilot, an owner sets up billing to keep auditing.
+                  Calls that fail to process don&apos;t count. After the free trial, an owner sets up billing to keep auditing.
                 </p>
               )}
             </>
@@ -129,14 +131,54 @@ export default async function BillingPage({ params }: { params: Promise<{ orgSlu
           </PanelHeader>
           <PanelContent className="grid gap-4">
             <div className="grid gap-4 sm:grid-cols-3">
-              <Stat label="Scored calls" value={overview.billedCalls.toLocaleString("en")} note={overview.freeCallsThisMonth ? `+ ${overview.freeCallsThisMonth} free pilot calls` : undefined} />
-              <Stat label="Rate" value={`${usd(estimate.pricePerCallUsd)} / call`} note={upcoming ? `${upcoming.callsToGo.toLocaleString("en")} more calls for ${usd(upcoming.pricePerCallUsd)}` : "Best rate"} />
+              <Stat
+                label="Scored calls"
+                value={overview.billedCalls.toLocaleString("en")}
+                note={
+                  [
+                    overview.freeCallsThisMonth ? `+ ${overview.freeCallsThisMonth} free trial calls` : "",
+                    overview.rescoresThisMonth ? `${overview.rescoresThisMonth} re-scored` : "",
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || undefined
+                }
+              />
+              <Stat
+                label="Volume tier"
+                value={tierLabel(currentTier)}
+                note={upcoming ? `${upcoming.callsToGo.toLocaleString("en")} more calls for lower rates` : "Lowest rates"}
+              />
               <Stat label="Estimated total" value={usd(estimate.totalUsd)} note={`≈ ${tsh(estimate.totalTzs)}`} />
             </div>
+            {mixTotal > 0 && (
+              <div className="grid gap-2">
+                <p className="text-muted-foreground text-xs">Call length this month</p>
+                <ul className="flex flex-wrap gap-2" aria-label="Scored calls by length">
+                  {DURATION_BANDS.map((b, i) => (
+                    <li key={b.label} className="bg-muted rounded-md px-2.5 py-1 text-xs tabular-nums">
+                      {b.short} <span className="font-semibold">{(overview.bandMix[i] ?? 0).toLocaleString("en")}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
             <dl className="grid max-w-md gap-1 text-sm">
-              <Line label={`Usage (${estimate.calls.toLocaleString("en")} × ${usd(estimate.pricePerCallUsd)})`} value={usd(estimate.usageUsd)} />
-              {estimate.minimumApplied && <Line label="Monthly minimum applies" value={usd(estimate.minimumUsd)} />}
+              {estimate.bandLines.map((l) => (
+                <Line
+                  key={l.band}
+                  label={`${DURATION_BANDS[l.band]?.label ?? ""} (${l.calls.toLocaleString("en")} × ${formatRate(l.rateUsd)})`}
+                  value={usd(l.amountUsd)}
+                />
+              ))}
+              {estimate.rescoreCalls > 0 && (
+                <Line
+                  label={`Re-scores (${estimate.rescoreCalls.toLocaleString("en")} at ${terms.rescoreRatePct}% of the rate)`}
+                  value={usd(estimate.rescoreUsd)}
+                />
+              )}
               {estimate.discountUsd > 0 && <Line label={`Annual discount (${estimate.discountPct}%)`} value={`− ${usd(estimate.discountUsd)}`} />}
+              {estimate.minimumApplied && <Line label="Raised to the monthly minimum" value={usd(estimate.minimumUsd)} />}
+              {estimate.setupFeeUsd > 0 && <Line label="Setup fee (one time)" value={usd(estimate.setupFeeUsd)} />}
               {estimate.taxUsd > 0 && <Line label={`${estimate.taxLabel} (${estimate.taxPct}%)`} value={usd(estimate.taxUsd)} />}
               <Line label="Total" value={usd(estimate.totalUsd)} strong />
             </dl>
@@ -145,34 +187,17 @@ export default async function BillingPage({ params }: { params: Promise<{ orgSlu
       ) : (
         <Panel>
           <PanelHeader>
-            <PanelTitle>Pricing after the pilot</PanelTitle>
+            <PanelTitle>Pricing after the free trial</PanelTitle>
             <PanelDescription>
-              Per scored call, priced by the month&apos;s volume, from {usd(highestRate)} down to {usd(lowestRate)}.
-              Minimum {usd(terms.monthlyMinimumUsd)} a month (≈ {tsh(tzsAmount(terms.monthlyMinimumUsd, terms.usdToTzs))}),
-              prorated in the first month. {terms.annualDiscountPct}% off with an annual commitment.
+              Each scored call is priced by the month&apos;s volume and the call&apos;s length. Minimum{" "}
+              {usd(terms.monthlyMinimumUsd)} a month (≈ {tsh(tzsAmount(terms.monthlyMinimumUsd, terms.usdToTzs))}),
+              prorated in the first month. Monthly plans pay a one-time setup fee of {usd(terms.setupFeeUsd)}; annual
+              plans pay no setup fee and get {terms.annualDiscountPct}% off every rate. Scoring a call again costs{" "}
+              {terms.rescoreRatePct}% of its rate. Audio is kept for {pricing.audioRetentionDays} days.
             </PanelDescription>
           </PanelHeader>
           <PanelContent>
-            <table className="w-full max-w-md text-sm">
-              <thead className="text-muted-foreground text-left">
-                <tr>
-                  <th className="py-1 font-normal">Scored calls in the month</th>
-                  <th className="py-1 text-right font-normal">Per call</th>
-                </tr>
-              </thead>
-              <tbody>
-                {pricing.tiers.map((t) => (
-                  <tr key={t.minCalls} className="border-t">
-                    <td className="py-1.5 tabular-nums">
-                      {t.maxCalls === null
-                        ? `${t.minCalls.toLocaleString("en")}+`
-                        : `${t.minCalls.toLocaleString("en")} – ${(t.maxCalls - 1).toLocaleString("en")}`}
-                    </td>
-                    <td className="py-1.5 text-right tabular-nums">{usd(t.pricePerCallUsd)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <RateTable tiers={pricing.tiers} enterpriseFromCalls={pricing.enterpriseFromCalls} />
           </PanelContent>
         </Panel>
       )}
@@ -213,7 +238,7 @@ export default async function BillingPage({ params }: { params: Promise<{ orgSlu
             <PanelTitle>{sub.status === "pilot" ? "Set up billing" : "Commit for a year"}</PanelTitle>
             <PanelDescription>
               {sub.status === "pilot"
-                ? "Keep auditing after the free pilot. No card is stored: each month's invoice is paid by card or mobile money through DPO Pay or Flutterwave."
+                ? "Keep auditing after the free trial. No card is stored: each month's invoice is paid by card or mobile money through DPO Pay or Flutterwave."
                 : `Save ${terms.annualDiscountPct}% on every monthly invoice for the next 12 months.`}
             </PanelDescription>
           </PanelHeader>
@@ -275,7 +300,7 @@ export default async function BillingPage({ params }: { params: Promise<{ orgSlu
             </div>
           ) : (
             <p className="text-muted-foreground text-sm">
-              No invoices yet. {sub.status === "pilot" ? "Pilot calls are free." : "The first one is issued on the 1st of next month."}
+              No invoices yet. {sub.status === "pilot" ? "Trial calls are free." : "The first one is issued on the 1st of next month."}
             </p>
           )}
         </PanelContent>

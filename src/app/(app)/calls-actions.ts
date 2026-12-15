@@ -456,7 +456,7 @@ export async function auditCallNow(callId: string): Promise<ActionResult> {
       ok: false,
       message:
         block === "pilot_used"
-          ? "Your free pilot calls are used up. An owner can set up billing to audit more calls."
+          ? "Your free trial calls are used up. An owner can set up billing to audit more calls."
           : "Auditing is paused until the overdue invoice is paid.",
     };
   const { data: updated } = await admin

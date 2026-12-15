@@ -656,3 +656,20 @@ Overview. The "on the way" placeholder page is removed, as every sidebar page no
       was checked with zeros and one received call. Nothing was uploaded or audited to test it.
 
 ### Phase 8 — Hardening
+
+## Duration-based pricing (2026-12-15)
+
+Matches the reference price list; brand, colours and copy stay Coops.
+
+- [x] Migration `20261215000100_duration_pricing.sql` (applied): `pricing_tiers.band_rates_usd` (5 rates: 0–3, >3–6,
+      >6–9, >9–12, >12 min); settings `setup_fee_usd` 288, `rescore_rate_pct` 50, `audio_retention_days` 90,
+      `max_call_minutes` 15, `enterprise_from_calls` 100,000; minimum $192; published.
+- [x] Tiers: 0–1,000 / 1,001–5,000 / 5,001–10,000 / 10,001–30,000 / 30,001–100,000; custom quote above.
+- [x] Metering: `usage_events.duration_band`; new `rescore_events` (free on the trial, charged at 50% on paid plans).
+- [x] Invoices: `band_lines`, `rescore_calls`, `rescore_usd`, `setup_fee_usd`; setup fee once on a monthly plan's first
+      invoice, waived on annual; annual discount off usage, then the minimum, then tax.
+- [x] Public `/pricing` and `/sw/pricing`: calculator (volume, call length, monthly/annual), both rate tables, billing
+      rules and FAQ. Linked in the header, footer and sitemap.
+- [x] Billing settings: volume tier, call-length mix, per-band lines, re-scores, setup fee. Admin pricing edits the
+      rate grid. "Free pilot" is now "Free trial" everywhere.
+- [ ] Not checked in a browser: admin pricing form (needs the super-admin sign-in) and an issued invoice with bands.
