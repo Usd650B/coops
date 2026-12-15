@@ -673,3 +673,29 @@ Matches the reference price list; brand, colours and copy stay Coops.
 - [x] Billing settings: volume tier, call-length mix, per-band lines, re-scores, setup fee. Admin pricing edits the
       rate grid. "Free pilot" is now "Free trial" everywhere.
 - [ ] Not checked in a browser: admin pricing form (needs the super-admin sign-in) and an issued invoice with bands.
+
+## Inner pages to the blueprint (2026-12-15)
+
+Layout and UX from the inner-pages guide, in Coops' own colours, fonts and name.
+
+- [x] Overview as a QA command centre: period switcher (7/30/90 days, all time), pipeline strip,
+      four KPI cards that filter the audited-calls table, QA trend with pass-mark line, quality
+      mix (score tiers, sentiment, languages), top agents, recurring gaps, call themes, and a
+      side drawer to inspect a call (score ring, audio, summary and rubric). New RPC
+      `overview_mix` (applied).
+- [x] Score tiers shared app-wide: Excellent ≥85, Good 70–84, Needs review 50–69, Poor <50
+      (`src/lib/analytics/tiers.ts`).
+- [x] Call library: KPI strip (total recordings, audited, average score, needs review), each
+      card a shortcut into the list.
+- [x] Leaderboard: KPI strip (top performer, floor average QA, evaluated calls, ranked agents),
+      rank badges, monograms with team, tier-coloured QA bars, secondary columns hidden on
+      narrower screens.
+- [x] QA reports as a printable briefing: headline and recommended action, four figures against
+      the prior period, priority coaching queue, flagged calls, weakest checks, Calls/Agents
+      tabs, Print briefing (browser print / Save as PDF).
+- [x] Scorecard & SOPs: documents split into required "Product and SOP documents" and three
+      optional scripts (opening, closing, holding procedure). New column
+      `reference_documents.category` (applied; existing documents are SOPs). Scripts reach the
+      grader titled by kind, e.g. "Opening script: …".
+- [ ] Excel export for QA reports (the briefing prints today).
+- [ ] Populated states not seen in a browser: the shared database has no audited calls.

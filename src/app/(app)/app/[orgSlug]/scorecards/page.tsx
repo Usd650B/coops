@@ -13,6 +13,7 @@ import { Table, TBody, TD, TH, THead, TR } from "@/components/app/data-table";
 import { UploadScorecardDialog } from "./scorecard-upload";
 import { NewScorecardDialog, ScorecardMenu } from "./scorecard-list-actions";
 import { ReferenceDocuments } from "../documents/reference-documents";
+import { DOCUMENT_CATEGORIES } from "@/lib/documents/categories";
 
 export const metadata = { title: "Scorecard & SOPs" };
 
@@ -107,6 +108,9 @@ export default async function ScorecardsPage({
     .filter((r) => !r.card.archived)
     .sort((a, b) => Number(b.card.is_default) - Number(a.card.is_default));
   const archived = rows.filter((r) => r.card.archived);
+
+  const canDocs = can(role, "documents.manage");
+  const [sop, ...scripts] = DOCUMENT_CATEGORIES;
 
   const templates = TEMPLATES.map((t) => ({
     id: t.id,
@@ -291,18 +295,58 @@ export default async function ScorecardsPage({
               className="flex items-center gap-2 text-base font-semibold"
             >
               <FileText className="text-muted-foreground size-4" aria-hidden />
-              Knowledge base, SOPs and other documents
+              {sop.label}
+              <span className="bg-alert-soft text-alert rounded-full px-2 py-0.5 text-xs font-medium">
+                Required
+              </span>
             </h2>
             <p className="text-muted-foreground text-sm">
-              Policies, procedures, call scripts, product sheets, price lists
-              and QA guides, as PDF, Word, Excel or CSV. The AI checks what
-              agents say against them.
+              {sop.description} PDF, Word, Excel or CSV.
             </p>
           </div>
-          <ReferenceDocuments
-            orgId={org.id}
-            canEdit={can(role, "documents.manage")}
-          />
+          <ReferenceDocuments orgId={org.id} canEdit={canDocs} category="sop" />
+        </section>
+
+        <section
+          id="scripts"
+          aria-labelledby="scripts-heading"
+          className="grid scroll-mt-20 gap-3"
+        >
+          <div className="grid gap-0.5">
+            <h2
+              id="scripts-heading"
+              className="flex items-center gap-2 text-base font-semibold"
+            >
+              Call scripts
+              <span className="bg-muted text-muted-foreground rounded-full px-2 py-0.5 text-xs font-medium">
+                Optional
+              </span>
+            </h2>
+            <p className="text-muted-foreground text-sm">
+              Add a script and the AI checks the call against it too, by name.
+            </p>
+          </div>
+          <div className="grid gap-3 md:grid-cols-3">
+            {scripts.map((c) => (
+              <div
+                key={c.key}
+                className="bg-card grid content-start gap-3 rounded-xl border p-4"
+              >
+                <div className="grid gap-0.5">
+                  <h3 className="text-sm font-medium">{c.label}</h3>
+                  <p className="text-muted-foreground text-xs">
+                    {c.description}
+                  </p>
+                </div>
+                <ReferenceDocuments
+                  orgId={org.id}
+                  canEdit={canDocs}
+                  category={c.key}
+                  compact
+                />
+              </div>
+            ))}
+          </div>
         </section>
       </PageBody>
     </>

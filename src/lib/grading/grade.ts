@@ -1,4 +1,5 @@
 import "server-only";
+import { promptTitle } from "@/lib/documents/categories";
 import { closeReviewItems, enqueueReview } from "@/lib/reviews/queue";
 import { inSample } from "@/lib/reviews/review";
 import type { ReviewReason } from "@/lib/supabase/database.types";
@@ -46,12 +47,17 @@ const db = () => createAdminClient();
 async function activeReferences(orgId: string): Promise<ReferenceDoc[]> {
   const { data } = await db()
     .from("reference_documents")
-    .select("title, content")
+    .select("title, content, category")
     .eq("org_id", orgId)
     .eq("active", true)
     .order("created_at", { ascending: false })
     .limit(50);
-  return fitReferences(data ?? []);
+  return fitReferences(
+    (data ?? []).map((d) => ({
+      title: promptTitle(d.title, d.category),
+      content: d.content,
+    })),
+  );
 }
 
 /**

@@ -1,5 +1,6 @@
 "use server";
 
+import { isDocumentCategory } from "@/lib/documents/categories";
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -36,6 +37,8 @@ export async function uploadReferenceDocument(
   const orgId = formData.get("orgId");
   const file = formData.get("file");
   const rawTitle = String(formData.get("title") ?? "").trim();
+  const rawCategory = formData.get("category");
+  const category = isDocumentCategory(rawCategory) ? rawCategory : "sop";
   if (typeof orgId !== "string" || !uuid.safeParse(orgId).success)
     return { ok: false, message: "Invalid organization." };
   if (!(file instanceof File) || file.size === 0)
@@ -85,6 +88,7 @@ export async function uploadReferenceDocument(
       content: extracted.text,
       char_count: extracted.text.length,
       uploaded_by: ctx.user.id,
+      category,
     })
     .select("id")
     .single();
@@ -97,7 +101,7 @@ export async function uploadReferenceDocument(
     orgId,
     entityType: "reference_document",
     entityId: data.id,
-    metadata: { file_type: type, chars: extracted.text.length },
+    metadata: { file_type: type, chars: extracted.text.length, category },
   });
   revalidatePath(`/app/${ctx.org.slug}/scorecards`);
   return {

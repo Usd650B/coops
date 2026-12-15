@@ -114,7 +114,12 @@ export default async function LeaderboardPage({
         description="Agents ranked automatically on their audited calls."
         actions={
           <>
-            <Button size="sm" variant="outline" asChild>
+            <Button
+              size="sm"
+              variant="outline"
+              className="hidden sm:inline-flex"
+              asChild
+            >
               <Link href={`/app/${org.slug}/reports`}>
                 QA reports <ArrowRight />
               </Link>

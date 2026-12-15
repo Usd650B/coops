@@ -67,9 +67,11 @@ export type OrganizationRow = {
 } & Timestamps;
 
 export type CallLanguage = "sw" | "en" | "sheng" | "fr" | "other";
-export type RecordingSource = "upload" | "avaya" | "genesys" | "cisco" | "3cx" | "asterisk" | "other";
+export type RecordingSource =
+  "upload" | "avaya" | "genesys" | "cisco" | "3cx" | "asterisk" | "other";
 export type QaCoverage = "none" | "under_2" | "2_to_5" | "5_to_10" | "over_10";
-export type PrimaryGoal = "compliance" | "customer_experience" | "coaching" | "sales" | "efficiency";
+export type PrimaryGoal =
+  "compliance" | "customer_experience" | "coaching" | "sales" | "efficiency";
 
 export type OrgMemberRow = {
   org_id: string;
@@ -722,6 +724,8 @@ export type ReferenceDocumentRow = {
   content: string;
   char_count: number;
   active: boolean;
+  /** sop, opening_script, closing_script or hold_procedure. */
+  category: "sop" | "opening_script" | "closing_script" | "hold_procedure";
   uploaded_by: string | null;
   created_at: string;
   updated_at: string;
